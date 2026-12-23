@@ -31,3 +31,12 @@
 - 캐시 무효화: 웹 내보내기 후 반드시 `node tools/lan.cjs`를 실행할 것. index.html에 tinyBuild 버전이 박히고 index.js/index.pck/index.wasm을 `?v=<해시>`로 불러오며, pageshow 때 최신 빌드와 다르면 `?build=<해시>`로 자동 이동해 캐시를 지우지 않아도 최신 버전이 열림. 이번 빌드 tinyBuild=f21cd79f2d3f450e. lan.cjs 없이 내보낸 build/를 그대로 게시하면 캐시 무효화가 빠짐.
 - 테스트: Godot 4.5.1 헤드리스 웹 내보내기 + lan.cjs 적용 후, 헤드리스 Chrome 390×844에서 캐릭터 선택 카드(사자/토끼) 확인, 토끼 카드 터치 후 산책 화면(주인공, 수첩 버튼, 조이스틱, 장소 버튼) 확인. 1080×700에서 사자 선택 후 산책 화면 확인. 콘솔 오류 없음(SwiftShader ReadPixels 성능 경고만).
 - 미완료: 실기기(Android/iPhone) 확인, 장시간 성능. main push와 gh-pages 게시는 메인 에이전트가 진행.
+
+## 0.3.2 · BGM 뭉개짐 수정 + 도트 그래픽 + 모바일 성능 (2026-12-23, Muse 작업, push는 메인 에이전트)
+
+- BGM 원인: tools/music.cjs가 22050Hz 모노로 합성하고 게임 import가 QOA 손실 압축(compress/mode=2)이라 고음이 뭉개짐. 웹 단일 스레드 오디오 경로도 영향 가능.
+- BGM 수정: music.cjs를 44100Hz 스테레오(코드음 좌우 패닝, 피크 0.5 정규화)로 다시 쓰고 ffmpeg libvorbis q6으로 game/walk.ogg(234KB)·game/bell.ogg(37KB) 생성. 기존 walk.wav/bell.wav와 .import 삭제. street.gd 재생 경로를 .ogg로 바꾸고 볼륨 -11/-12dB → -15dB(소스 피크 상승분 보정, 체감 음량 비슷하게 유지). walk.ogg.import loop=true로 반복 틈 제거.
+- 도트 그래픽: 사용자 시안(픽셀아트 동네 골목) 느낌으로 원화 12장을 같은 크기·배치·투명도 유지한 채 픽셀화. 가게/집/소품 등 4px 블록, 사자·토끼·주민 3px 블록(캐릭터 크기·포즈 그대로), 하늘·포장·도로 6px 블록, 160색 양자화, 알파 임계값으로 가장자리 또렷하게. 간판 글자(은하슈퍼, 동네사진관, 붕어빵 등) 읽히는 수준 유지, 실제 브랜드 로고 없음(별빛 편의점 등 일반 가게). street.gd 텍스처 필터를 LINEAR_WITH_MIPMAPS → NEAREST_WITH_MIPMAPS로 바꿔 도트가 뭉개지지 않게 함. 0.3 원화 백업은 저장소 밖 workspace/github/tiny-adventure-art-backup-v03/.
+- 모바일 성능: Engine.max_fps=30(애니메이션 12fps라 충분), 화면 밖 정적 오브젝트(가게·나무·역 등)를 redraw 틱마다 visible=false로 숨겨 캔버스 그리기 생략, 도트 양자화로 art 약 2.8MB → 약 1.6MB, index.pck 약 11.9MB → 약 6.3MB.
+- 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, tools/lan.cjs 캐시 해시 적용. 헤드리스 Chrome 390×844에서 선택 화면(사자/토끼 카드)과 토끼 산책 화면 스크린샷 확인, 콘솔 오류 없음. BGM은 파일 스펙(44100Hz 스테레오 Vorbis)만 확인, 실제 청취는 미완료.
+- 미완료: 실기기(Android/iPhone) BGM 청취·렉·도트 화질 확인, 장시간 플레이. main push와 gh-pages 게시는 메인 에이전트가 진행. 다음 단계는 게시 후 버전 링크로 사용자 실기기 확인, 여전히 렉이면 텍스처 해상도 축소나 효과 축소 검토.

@@ -56,7 +56,7 @@ var until=0.0
 
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	o.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	o.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
@@ -65,10 +65,11 @@ func add_item(kind,x,y,data=[]):
 	return o
 
 func _ready():
+	Engine.max_fps=30 # mobile perf: 12fps sheets, 30fps render is enough
 	layer.show_behind_parent=true
 	layer.y_sort_enabled=true
 	add_child(layer)
-	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	var ground=add_item("street",0,0)
 	ground.z_index=-5
 	skyline=add_item("sky",0,-1017)
@@ -109,13 +110,13 @@ func _ready():
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
 	add_child(chime)
-	chime.stream=preload("res://bell.wav")
+	chime.stream=preload("res://bell.ogg")
 	chime.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	chime.volume_db=-12
+	chime.volume_db=-15
 	add_child(audio)
-	audio.stream=load("res://walk.wav")
+	audio.stream=load("res://walk.ogg")
 	audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	audio.volume_db=-11
+	audio.volume_db=-15
 	audio.finished.connect(func(): 
 		if sound: audio.play())
 	get_window().focus_exited.connect(reset_stick)
@@ -289,6 +290,11 @@ func _process(dt):
 		if home.distance_to(state.pos)<123: target=home+Vector2(80,-125)
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
+	if redraw:
+		# Hide off-screen static items so the canvas skips drawing them.
+		for o in layer.get_children():
+			if o.kind in ["street","sky","boundary","hero","car","walker","bird"]: continue
+			o.visible=abs(o.position.x-camera.x)<view_half.x+320 and abs(o.position.y-camera.y)<view_half.y+420
 	update_light(dt)
 	if redraw: queue_redraw()
 
