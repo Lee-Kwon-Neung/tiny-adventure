@@ -46,7 +46,7 @@ func prop(id,x,y,h):
 func _draw():
 	match kind:
 		"sky":
-			for i in range(-2,3):
+			for i in range(-1,2):
 				draw_texture_rect(SKY,Rect2(i*2100-1050,-700,-2100 if i%2 else 2100,700),false)
 		"boundary":
 			box(-2450,-72,4900,74,"8c8072")
@@ -80,14 +80,12 @@ func _draw():
 		"hero": animal(0,0,data[0],.57,data[1],data[2],data[3],data[4])
 
 func ground():
-	box(-3100,-2100,6200,4200,"ddd5c6")
-	for x in range(-4,4):
-		for y in range(-2,5):
-			draw_texture_rect(PAVING,Rect2(x*768,y*512,768,512),false)
+	for x in range(-3,3):
+		for y in range(-2,3):
+			draw_texture_rect(PAVING,Rect2(x*1024,y*1024,1024,1024),false)
 	for y in [-526,626]:
 		for r in range(-6,6):
 			draw_texture_rect(ROAD,Rect2(r*465,y-65,465,130),false)
-		box(-2400,y-65,4800,130,"b8ada399")
 		for a in [-1,1]: line(-2350,y+a*65,2350,y+a*65,W,3)
 		for x in [-1335,1160]:
 			for i in 8:
@@ -100,7 +98,6 @@ func ground():
 			detail(22,x,-443,51)
 	for x in [-1040,1040]:
 		for r in range(-4,7): draw_texture_rect(ROAD,Rect2(x-60,r*328,120,328),false)
-		box(x-60,-1024,120,3000,"bdaea699")
 		for y in range(-920,-400,100):
 			for i in 3: line(x-49,y+i*8,x+49,y+i*8,"efdfce",1.5)
 	for a in [-1,1]:
@@ -115,7 +112,7 @@ func ground():
 		draw_texture_rect(ROAD,Rect2(-133,i*328,266,328),false)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76
-	for i in 420:
+	for i in 140:
 		var x=rng.randf_range(-1800,1800)
 		var y=rng.randf_range(-980,1100)
 		if i%2: y*=.10
@@ -163,7 +160,7 @@ func ground():
 			detail(21,x-20,y+8,27)
 			brush([x+14,y+13,x+34,y+10,x+81,y+14,x+57,y+21,x+21,y+20],"79a49450",0)
 			line(x+34,y+16,x+55,y+15,"fff9e7b0",1.8)
-	for i in 270:
+	for i in 110:
 		var x=sin(i*37.3)*1650
 		var y=cos(i*19.73)*974
 		if abs(x)>160 and abs(y)>140:
@@ -179,8 +176,8 @@ func ground():
 
 func glow(x,y,r,power):
 	if power<=.01: return
-	for i in range(1,6):
-		draw_circle(Vector2(x,y),r*i*.2,Color(1,.78,.36,power*.092))
+	for i in range(1,4):
+		draw_circle(Vector2(x,y),r*i*.33,Color(1,.78,.36,power*.13))
 
 func shop(_title,j):
 	var f=FACADES[j]

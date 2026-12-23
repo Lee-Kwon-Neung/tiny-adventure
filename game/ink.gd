@@ -41,7 +41,7 @@ func box(x,y,b,h,col,w=0.0,r=0,ink=K):
 		if w: draw_rect(rect,c(ink),false,w*.8)
 func oval(x,y,rx,ry,col,w=0.0,ink=K):
 	var p=PackedVector2Array()
-	for i in 32: p.append(Vector2(x+rx*cos(i*PI/16),y+ry*sin(i*PI/16)))
+	for i in 20: p.append(Vector2(x+rx*cos(i*PI/10),y+ry*sin(i*PI/10)))
 	draw_colored_polygon(p,c(col))
 	if w:
 		p.append(p[0])

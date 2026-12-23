@@ -40,3 +40,10 @@
 - 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild는 게시 시점 build/index.html에서 확인. BGM 재생성 시 node tools/music.cjs 후 ffmpeg로 walk/bell OGG 변환하고 중간 WAV는 삭제할 것(게임은 .ogg만 참조).
 - 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음. 스크린샷은 workspace/tiny-adventure-pixel-title.png, tiny-adventure-pixel-walk.png (클라우드 작업본 기준).
 - 미완료: 실기기 BGM 청취·렉·화질, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크로 사용자 실기기 확인.
+
+## 0.3.3 칩튠 BGM + 강한 도트 + 성능 추가 (2026-12-24, Muse)
+
+- 현재 상태: BGM을 밝은 C장조 칩튠(네모파 멜로디/삼각파 베이스/아르페지오/노이즈 퍼커션, 23초 루프, 44100Hz 스테레오 OGG)으로 완전 교체. 원화 도트 강화(건물 6px·캐릭터 4px·배경 10px 블록, 96/64색, 캐릭터 크기 유지, 간판 읽힘). 성능: 오버드로 감소(베이스/오버레이 제거, 하늘·포장 타일 축소), 장식 개수 축소, 조명 갱신 3회/초, 글로우 단계 축소, oval 분할 축소. index.pck 약 5.8MB.
+- 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild=99ac9facd82160f0, build/에 적용 완료 상태로 둠. BGM 재생성 시 node tools/music.cjs 후 ffmpeg libvorbis(walk q4, bell q5)로 변환하고 중간 WAV 삭제.
+- 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음.
+- 미완료: 실기기 BGM 청취·렉·화질, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크(?build=99ac9facd82160f0)로 사용자 실기기 확인.

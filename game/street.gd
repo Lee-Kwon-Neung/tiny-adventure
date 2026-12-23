@@ -294,7 +294,7 @@ func _process(dt):
 		# Hide off-screen static items so the canvas skips drawing them.
 		for o in layer.get_children():
 			if o.kind in ["street","sky","boundary","hero","car","walker","bird"]: continue
-			o.visible=abs(o.position.x-camera.x)<view_half.x+320 and abs(o.position.y-camera.y)<view_half.y+420
+			o.visible=abs(o.position.x-camera.x)<view_half.x+180 and abs(o.position.y-camera.y)<view_half.y+260
 	update_light(dt)
 	if redraw: queue_redraw()
 
@@ -310,12 +310,12 @@ func update_light(dt):
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
 	hero.modulate=Color.WHITE.lerp(Color(1.52,1.48,1.23),night)
-	var tick=int(t*9)
+	var tick=int(t*3)
 	if tick==lighting_tick: return
 	lighting_tick=tick
 	for o in obstacles:
 		var d=o.position-camera
-		if abs(d.x)>screen.x/world_scale*.5+605 or d.y< -screen.y/world_scale*.64 or d.y>screen.y/world_scale*.38+410: continue
+		if abs(d.x)>screen.x/world_scale*.5+340 or d.y< -screen.y/world_scale*.64-60 or d.y>screen.y/world_scale*.38+200: continue
 		o.dark=night
 		o.sun=breeze
 		o.evening=clampf(1-abs(hour-17)/2.0,0,1)
@@ -361,14 +361,14 @@ func _draw():
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale
 				var energy=night*o.modulate.a
 				if o.kind=="shop" and o.data[1]!=9: energy*=1-o.late
-				for n in range(1,10):
-					draw_circle(at,lamp[2]*world_scale*.11*n,Color(1,.74,.29,energy*.054))
+				for n in range(1,5):
+					draw_circle(at,lamp[2]*world_scale*.25*n,Color(1,.74,.29,energy*.11))
 				if o.kind in ["cart","pole"]:
 					draw_circle(at,4*world_scale,Color(1,.95,.67,energy))
 	for i in 4:
 		var q=base+(spots[1]+Vector2((-50 if i<2 else -35)+16*(i%2)+sin(t*2+i)*6,-96-fposmod(t*19+i*13,47)))*world_scale
 		draw_circle(q,(5+i)*world_scale,Color(1,1,.93,.33))
-	for i in 17:
+	for i in 10:
 		var a=fposmod(i*157+t*19+sin(t+i)*16,u)
 		var b=fposmod(i*87+t*41,v)
 		poly([a,b,a-4,b-3,a+sin(i+t)*2,b-7,a+4,b-3],"edb84cad")
