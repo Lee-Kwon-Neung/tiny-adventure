@@ -1,0 +1,57 @@
+const { chromium } = require("playwright")
+const path = require("node:path")
+const output = process.argv[2]
+if (!output) throw Error("화면 확인용 폴더 경로가 필요합니다.")
+async function run(){
+ const b = await chromium.launch({channel:"chrome", args:["--enable-unsafe-swiftshader"]})
+ try {
+  const p = await b.newPage({viewport:{width:1080,height:700}})
+  const errors=[]
+  p.on("pageerror", e=>errors.push(e.message))
+  p.on("console", e=>{ if(e.type()==="error") errors.push(e.text()) })
+  const wait=ms=>p.waitForTimeout(ms)
+  const snap=async name=>{
+   await wait(400)
+   await p.screenshot({path:path.join(output,name+".png")})
+  }
+  await p.goto(process.env.TINY_URL||"http://localhost:8080/adventure/")
+  await wait(5000)
+  await p.keyboard.press("1")
+  await wait(300)
+  await p.keyboard.press("e")
+  await wait(300)
+  await p.keyboard.press("Space")
+  await wait(300)
+  await p.keyboard.press("Space")
+  await wait(300)
+  await p.keyboard.press("m")
+  await snap("notebook")
+  for(const name of ["day","sunset","night"]) {
+   await p.mouse.click(456,538)
+   await wait(450)
+   await p.keyboard.press("Escape")
+   await wait(780)
+   await snap(name)
+   await p.keyboard.press("m")
+   await wait(400)
+  }
+  await p.mouse.click(456,538)
+  await wait(400)
+  await p.keyboard.press("Escape")
+  await wait(800)
+  await p.keyboard.down("ArrowDown")
+  await wait(350)
+  await p.keyboard.up("ArrowDown")
+  await p.keyboard.down("ArrowLeft")
+  await wait(3110)
+  await p.keyboard.up("ArrowLeft")
+  await snap("junction")
+  await p.keyboard.down("ArrowUp")
+  await wait(7600)
+  await p.keyboard.up("ArrowUp")
+  await snap("skyline")
+  if(errors.length) throw Error(errors.slice(0,5).join("\n"))
+  console.log("데스크톱 화면 6장 저장, 브라우저 오류 없음")
+ }finally{await b.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

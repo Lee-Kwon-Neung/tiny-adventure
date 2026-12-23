@@ -1,0 +1,36 @@
+# 타이니 어드벤쳐 | Tiny Adventure
+
+**0.2 · 서울 산책 01 — 대흥역**  
+사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점에 들러 도장 다섯 개를 모아 보자. 현재 세션에서만 유지한다. 수채화로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
+
+## 산책하기
+
+Tomcat을 실행한 PC는 http://localhost:8080/adventure/ 로 접속한다. 같은 집 와이파이에서는 localhost 자리에 PC의 내부망 IPv4 주소를 쓴다. WebGL 2가 필요하다. 시작 화면에서 캐릭터를 누르거나 1 / 2를 누른다. WASD, 방향키 또는 드래그로 이동한다. 가게 앞에서 오른쪽 아래 버튼이나 E를 누른다. 대화는 화면 터치 또는 스페이스로 넘긴다. 수첩(M)에서 방향, 소리, 시간대와 캐릭터를 바꾼다.
+
+## 만들기
+
+game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체 장면을 실행한다. GDScript가 화면과 조작을 담당한다. HTML은 내보낼 때 생성된다. 소스는 game/에만 수정하고 Tomcat이나 build/를 직접 편집하지 않는다.
+
+- game/street.gd — 이동, 충돌, 대화, 수첩, 입력과 시간
+- game/ink.gd, town.gd — 선화, 캐릭터와 거리 장식
+- game/art/ — 배경, 가게, 소품, 인물 등 원화 12장과 Godot 가져오기 설정
+- tools/music.cjs — node tools/music.cjs로 산책곡과 종소리 재생성
+- tools/lan.cjs — Godot 4.5.1 단일 스레드용 웹 내보내기 후처리. 192.168.x.x의 HTTP 데모에서는 엔진의 HTTPS 요구 항목만 별도 처리하고 AudioWorklet이 없으면 엔진의 기존 오디오 경로를 쓴다. 이 경로는 브라우저에 따라 지원되지 않을 수 있다. 외부 서비스나 로그인은 HTTPS를 사용한다.
+- tests/route.gd — game 폴더에서 Godot 콘솔 실행 파일에 --headless --log-file ../build/route.log --script ../tests/route.gd 옵션을 준다.
+- tests/scene.cjs — Tomcat을 먼저 실행하고 Playwright와 Chrome을 준비한다. node tests/scene.cjs phone screens 또는 node tests/scene.cjs desk screens로 화면을 기록한다.
+
+## Windows 인수인계
+
+이 PC에서 Godot과 웹 템플릿은 사용자 문서의 Codex/DuoStudio/Godot 폴더에 배치했다. 다른 PC에서는 같은 버전, 같은 위치, _sc_ 파일, editor_data/export_templates/4.5.1.stable/web_nothreads_release.zip과 Node.js, Git, GitHub CLI가 필요하다. Tomcat 10.1의 webapps/adventure에만 배포한다. GitHub에는 엔진, 웹 빌드, 개인 설정을 올리지 않는다.
+
+1. 시작 전 check.bat로 변경 확인. 로컬 변경이 없을 때 pull.bat로 최신 커밋을 받고 빌드한다. 이미 최신이면 필요 시 apply.bat를 별도로 실행한다.
+2. 개발 후 apply.bat로 빌드하고 화면을 확인한다. 기존 배포본 백업 위치는 .git/deploy-backups다.
+3. 소유자가 push.bat에서 파일을 검토한다. 첫 YES는 로컬 커밋, 두 번째 YES는 공개 업로드다. 이미 커밋했다면 업로드만 확인한다.
+4. rollback.bat는 직전 버전으로 돌아가는 새 로컬 커밋을 만든다. 첫 커밋만 있으면 사용할 수 없다. 원격 전송은 별도다.
+
+공개 저장소의 임의 코드는 다운로드 전에 검토한다. 업데이트 중 오류가 나면 변경 상태를 확인하고 재빌드한다. 강제 덮어쓰기를 사용하지 않는다. 게임 코드 재료와 실제 배포본의 버전은 별도로 확인한다.
+
+[기획](GAME_DESIGN.md) · [지도와 출처](WORLD_MAP.md) · [인수인계](DEV_STATUS.md) · [변경 이력](CHANGELOG.md)
+
+제목과 대화에 [개구체](https://github.com/google/fonts/tree/main/ofl/gaegu)와 [개구체 OFL](game/fonts/Gaegu-OFL.txt)을 함께 배포한다. 작은 안내 글자는 [배달의민족 주아체](https://github.com/google/fonts/tree/main/ofl/jua)를 사용한다. [OFL](game/fonts/OFL.txt)과 [Godot 라이선스](https://godotengine.org/license/)를 참조한다.
+- v0.1.2부터 시작 카드의 버전을 확인할 수 있다. apply.bat는 배포 후 Tomcat 8080의 실제 응답을 검증한다. 이미 실행 중인 탭은 새 링크로 다시 연다.

@@ -1,0 +1,15 @@
+/build/
+/game/.godot/
+/game/.import/
+/game/export_credentials.cfg
+*.tmp
+*.log
+*.env
+*.bak
+*.key
+*.pem
+*.pfx
+*.dpapi
+.vscode/
+.DS_Store
+/screens/
