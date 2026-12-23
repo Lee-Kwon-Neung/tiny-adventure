@@ -50,6 +50,7 @@ var period=-1
 var night=0.0
 var completion=false
 var buttons={}
+var redraw_acc=1.0
 var bubble=""
 var until=0.0
 
@@ -260,21 +261,27 @@ func _process(dt):
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
 	hero.data=[state.hero,moving,face,back,eat_until>t]
 	hero.t=t
-	hero.queue_redraw()
+	# Mobile perf: animation sheets run at 12fps, so cap canvas redraws at 30fps
+	# and skip off-screen ambient actors entirely.
+	redraw_acc+=dt
+	var redraw=redraw_acc>=1.0/30.0
+	if redraw: redraw_acc=0.0
+	if redraw: hero.queue_redraw()
+	var view_half=screen/world_scale*.5+260
 	for i in 6:
 		var a=1 if i%2==0 else -1
 		var car=traffic[i]
 		car.position=Vector2(a*(fposmod(t*154+i*611,3666)-1833),a*61)
 		car.scale.x=a
 		car.dark=night
-		car.queue_redraw()
+		if redraw and abs(car.position.x-camera.x)<view_half.x and abs(car.position.y-camera.y)<view_half.y+220: car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
 		var f=folks[i]
 		f.position=Vector2(a*(fposmod(t*48+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
 		f.scale.x=a
 		f.modulate.a=move_toward(f.modulate.a,.34 if (f.position-state.pos).length()<58 else 1.0,dt*6)
 		f.t=t
-		f.queue_redraw()
+		if redraw and abs(f.position.x-camera.x)<view_half.x and abs(f.position.y-camera.y)<view_half.y+220: f.queue_redraw()
 	for i in birds.size():
 		var bird=birds[i]
 		var home=Vector2(122+i*35,311+sin(i*9)*20)
@@ -283,7 +290,7 @@ func _process(dt):
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
-	queue_redraw()
+	if redraw: queue_redraw()
 
 func update_light(dt):
 	hour=fposmod(9+elapsed/10,24)+2 if period==-1 else [11.0,17.0,22.0][period]

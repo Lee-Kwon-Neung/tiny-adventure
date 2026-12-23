@@ -14,3 +14,11 @@
 - 동네와 등장인물을 구분하기 쉽게 game/art 원화 12장, game/fonts 개구체와 OFL, ink.gd의 사자와 토끼 동작, town.gd의 상가와 소품, 주민과 차량을 변경했다.
 - street.gd의 시간별 빛, 시차와 가림, 손글씨 카드, 수첩과 말풍선을 수정했다. 세로 화면의 캐릭터 크기와 음식 위치, 깨진 수첩 구분자도 보정했다.
 - tests/route.gd에 시간, 이미지 범위와 방향 검사를 추가하고 tests/gallery.cjs로 Chrome에서 화면을 기록한다. 산책 규칙, 저장 방식과 DB는 그대로다.
+
+## 0.3 · 가족 일상 애니메이션풍 그래픽 + 모바일 최적화 (2026-12-23, Muse 작업, push 미실행)
+
+- 이유: 사용자가 아따맘마풍(따뜻한 가족 일상 애니메이션 느낌: 평평한 파스텔 색, 진한 갈색 굵은 외곽선, 단순한 둥근 형태, 한 단계 평면 그림자)으로 그래픽 교체를 요청하고 시안 이미지를 승인함. 저작권 캐릭터/장면은 베끼지 않고 느낌만 적용. 모바일 인게임 렉 개선도 함께 요청함.
+- game/art 원화 12장(blocks, bun, cars, details, homes, lion, locals, paving, props, road, shops, sky)을 같은 크기·같은 배치·같은 투명도로 스타일만 교체. shops/homes/blocks/props/details/cars/locals/lion/bun 9장은 이미지 편집 후 원본 크기로 리사이즈하고 원본 알파 채널을 재적용해 ink.gd FRAMES, town.gd CROPS/DETAILS_RECT/OBJECTS 좌표가 그대로 맞음. sky/paving/road 3장은 프로그램 변환(평활화+포스터라이즈+파스텔 보정). 원본 백업은 저장소 밖 workspace/github/tiny-adventure-art-backup/ (클라우드 작업본 기준, 로컬 PC에는 없음).
+- 모바일 최적화: 원화 12장을 256색 팔레트로 양자화해 art 총용량 약 28MB → 약 2.8MB. game/street.gd에서 주인공·차량·주민·UI 캔버스 다시 그리기를 30fps로 제한(애니메이션 시트 자체가 12fps)하고 화면 밖 차량·주민은 다시 그리지 않음. 오디오는 이미 QOA 압축(compress/mode=2)이라 변경 없음.
+- 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, index.pck 약 33.5MB → 약 11.9MB. 헤드리스 Chrome(390×844, 1080×700)에서 실제 화면 스크린샷 확인, 페이지 오류 없음. 실기기(Android/iPhone) 테스트와 장시간 성능·음량 청취는 미완료.
+- 인수인계: main push는 규칙대로 소유자가 직접 실행. 웹 게시(gh-pages)는 별도 작업. 다음 단계는 실기기에서 렉·화질 확인, 필요하면 채도가 강한 일부 색(파란 건물, 노란 은행나무) 파스텔 조정.
