@@ -50,13 +50,12 @@ var period=-1
 var night=0.0
 var completion=false
 var buttons={}
-var redraw_acc=1.0
 var bubble=""
 var until=0.0
 
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	o.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	o.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
@@ -65,11 +64,10 @@ func add_item(kind,x,y,data=[]):
 	return o
 
 func _ready():
-	Engine.max_fps=30 # mobile perf: 12fps sheets, 30fps render is enough
 	layer.show_behind_parent=true
 	layer.y_sort_enabled=true
 	add_child(layer)
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var ground=add_item("street",0,0)
 	ground.z_index=-5
 	skyline=add_item("sky",0,-1017)
@@ -110,13 +108,13 @@ func _ready():
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
 	add_child(chime)
-	chime.stream=preload("res://bell.ogg")
+	chime.stream=preload("res://bell.wav")
 	chime.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	chime.volume_db=-15
+	chime.volume_db=-12
 	add_child(audio)
-	audio.stream=load("res://walk.ogg")
+	audio.stream=load("res://walk.wav")
 	audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	audio.volume_db=-15
+	audio.volume_db=-11
 	audio.finished.connect(func(): 
 		if sound: audio.play())
 	get_window().focus_exited.connect(reset_stick)
@@ -262,27 +260,21 @@ func _process(dt):
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
 	hero.data=[state.hero,moving,face,back,eat_until>t]
 	hero.t=t
-	# Mobile perf: animation sheets run at 12fps, so cap canvas redraws at 30fps
-	# and skip off-screen ambient actors entirely.
-	redraw_acc+=dt
-	var redraw=redraw_acc>=1.0/30.0
-	if redraw: redraw_acc=0.0
-	if redraw: hero.queue_redraw()
-	var view_half=screen/world_scale*.5+Vector2(260,260)
+	hero.queue_redraw()
 	for i in 6:
 		var a=1 if i%2==0 else -1
 		var car=traffic[i]
 		car.position=Vector2(a*(fposmod(t*154+i*611,3666)-1833),a*61)
 		car.scale.x=a
 		car.dark=night
-		if redraw and abs(car.position.x-camera.x)<view_half.x and abs(car.position.y-camera.y)<view_half.y+220: car.queue_redraw()
+		car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
 		var f=folks[i]
 		f.position=Vector2(a*(fposmod(t*48+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
 		f.scale.x=a
 		f.modulate.a=move_toward(f.modulate.a,.34 if (f.position-state.pos).length()<58 else 1.0,dt*6)
 		f.t=t
-		if redraw and abs(f.position.x-camera.x)<view_half.x and abs(f.position.y-camera.y)<view_half.y+220: f.queue_redraw()
+		f.queue_redraw()
 	for i in birds.size():
 		var bird=birds[i]
 		var home=Vector2(122+i*35,311+sin(i*9)*20)
@@ -290,13 +282,8 @@ func _process(dt):
 		if home.distance_to(state.pos)<123: target=home+Vector2(80,-125)
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
-	if redraw:
-		# Hide off-screen static items so the canvas skips drawing them.
-		for o in layer.get_children():
-			if o.kind in ["street","sky","boundary","hero","car","walker","bird"]: continue
-			o.visible=abs(o.position.x-camera.x)<view_half.x+180 and abs(o.position.y-camera.y)<view_half.y+260
 	update_light(dt)
-	if redraw: queue_redraw()
+	queue_redraw()
 
 func update_light(dt):
 	hour=fposmod(9+elapsed/10,24)+2 if period==-1 else [11.0,17.0,22.0][period]
@@ -310,12 +297,12 @@ func update_light(dt):
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
 	hero.modulate=Color.WHITE.lerp(Color(1.52,1.48,1.23),night)
-	var tick=int(t*3)
+	var tick=int(t*9)
 	if tick==lighting_tick: return
 	lighting_tick=tick
 	for o in obstacles:
 		var d=o.position-camera
-		if abs(d.x)>screen.x/world_scale*.5+340 or d.y< -screen.y/world_scale*.64-60 or d.y>screen.y/world_scale*.38+200: continue
+		if abs(d.x)>screen.x/world_scale*.5+605 or d.y< -screen.y/world_scale*.64 or d.y>screen.y/world_scale*.38+410: continue
 		o.dark=night
 		o.sun=breeze
 		o.evening=clampf(1-abs(hour-17)/2.0,0,1)
@@ -361,14 +348,14 @@ func _draw():
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale
 				var energy=night*o.modulate.a
 				if o.kind=="shop" and o.data[1]!=9: energy*=1-o.late
-				for n in range(1,5):
-					draw_circle(at,lamp[2]*world_scale*.25*n,Color(1,.74,.29,energy*.11))
+				for n in range(1,10):
+					draw_circle(at,lamp[2]*world_scale*.11*n,Color(1,.74,.29,energy*.054))
 				if o.kind in ["cart","pole"]:
 					draw_circle(at,4*world_scale,Color(1,.95,.67,energy))
 	for i in 4:
 		var q=base+(spots[1]+Vector2((-50 if i<2 else -35)+16*(i%2)+sin(t*2+i)*6,-96-fposmod(t*19+i*13,47)))*world_scale
 		draw_circle(q,(5+i)*world_scale,Color(1,1,.93,.33))
-	for i in 10:
+	for i in 17:
 		var a=fposmod(i*157+t*19+sin(t+i)*16,u)
 		var b=fposmod(i*87+t*41,v)
 		poly([a,b,a-4,b-3,a+sin(i+t)*2,b-7,a+4,b-3],"edb84cad")
