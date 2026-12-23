@@ -56,3 +56,12 @@
 - 파일: ffmpeg libvorbis q5로 game/walk.ogg(546KB, 40초), game/bell.ogg(29KB, 2.6초) 생성. 종소리는 피아노+부드러운 차임의 C-E-G-C 아르페지오로 교체. 둘 다 44100Hz 스테레오. 평균 음량은 기존과 비슷하게 맞춤(walk mean -24.4dB, 기존 -24.5dB / bell mean -24.1dB, 기존 -24.2dB). street.gd 볼륨 -15dB 유지, 중간 WAV 삭제.
 - 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, index.pck 약 6.0MB, tools/lan.cjs 캐시 해시 적용(tinyBuild=f6c6ed36100e08d2). 헤드리스 Chrome 390×844 선택 화면→토끼 산책 화면 스크린샷 확인, 콘솔 오류 없음(SwiftShader ReadPixels 성능 경고만). 스크린샷 workspace/tiny-adventure-daily-title.png, tiny-adventure-daily-walk.png (클라우드 작업본 기준).
 - 미완료: 실기기(Android/iPhone) BGM·종소리 실제 청취와 체감 음량 확인, 장시간 플레이. main push와 gh-pages 게시는 메인 에이전트가 진행. 다음 단계는 버전 붙은 링크(?build=f6c6ed36100e08d2)로 사용자 실기기 청취 확인.
+
+## 0.3.5 · 메이플풍 마을 BGM + 진짜 도트 강화 (2026-12-24, Muse 작업, push는 메인 에이전트)
+
+- 이유: 사용자 피드백 "BGM 이상해 끊겨들려, 메이플처럼 제대로 만들어줘. 도트도 제대로 100배 도트감성으로, 캐릭터도 그렇고 인스타 대흥감성으로 100배 더 좋게". 저작권 곡/장면은 베끼지 않고 느낌만 적용한 오리지널.
+- BGM: tools/music.cjs를 새로 작곡. G장조 132BPM 24마디 43.64초 루프, A(후렴 훅)-A′(변주)-B(고음 후렴+턴어라운드), 진행 G-C-Em-D / G-C-Am-D / G-C-Em-D / Em-C-Am-D / C-D-G-Em / C-Am-D-D. 피아노 멜로디+디튠 현악 패드+피아노 8분 아르페지오+글로켄슈필 벨+루트-5도 바운스 베이스+가벼운 킥/스네어/하이햇. 끊김 방지: 멜로디 음 길이+1박 레가토, 패드는 마디보다 0.8박 길게 크로스페이드, 리버브 잔향이 루프 경계를 감싸 첫 마디로 이어짐, 마지막 마디 D(V) 하행 턴어라운드가 첫 마디 G(I)로 해결. 종소리는 G장조 피아노+글로켄슈필 아르페지오(D5-G5-B5-D6).
+- 파일: game/walk.ogg 788KB(43.636초), game/bell.ogg 37KB(2.6초), 44100Hz 스테레오 Vorbis. 평균 음량 기존과 동일(walk -24.4dB, bell -24.1dB). 루프 검증: silencedetect(-45dB) 무음 구간 0건, 가장 조용한 100ms도 -28.8dB, 경계 샘플 점프 28(-61.4dBFS, 곡 중간 중앙값 175보다 작음), 경계 걸친 100ms RMS -24.0dB로 곡 평균 수준. 중간 WAV 삭제.
+- 도트: 0.3 백업에서 재변환하되 블록 축소 시 어두운 픽셀(간판 글자·외곽선)과 채도 높은 픽셀을 우선해 색이 탁해지지 않게 함. 건물 7px·56색(8px은 간판 뭉개짐), 소품 8px·56/48색, 세부 6px·56색, 사자·토끼·주민 6px·48색(캐릭터 크기·포즈 그대로), 하늘·포장 10px·48/40색, 도로 12px·32색. 채도 ×1.3, 대비 ×1.1, 따뜻한 햇살 색감(적색↑ 청색↓), 하늘은 파스텔 유지, 실루엣·내부 경계 어두운 갈색 외곽선 강조, 알파 0/255 임계값. 크기·배치·투명 영역 원본 동일이라 코드 좌표 수정 없음. art 약 848KB → 약 563KB. 간판은 대부분 읽히는 수준, 동네사진관·목욕탕·붕어빵은 형태만 알아보는 수준.
+- 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, index.pck 약 5.8MB, tools/lan.cjs 캐시 해시 적용(tinyBuild=3318aa036f4a8ec5). 헤드리스 Chrome 390×844 선택 화면→토끼 산책 화면 스크린샷 확인, 콘솔 오류 없음(SwiftShader ReadPixels 성능 경고만). 스크린샷 workspace/tiny-adventure-maple-title.png, tiny-adventure-maple-walk.png (클라우드 작업본 기준).
+- 미완료: 실기기(Android/iPhone) BGM 청취·루프 체감·렉·도트 화질 확인, 장시간 플레이. main push와 gh-pages 게시는 메인 에이전트가 진행. 다음 단계는 버전 붙은 링크(?build=3318aa036f4a8ec5)로 사용자 실기기 확인.

@@ -54,3 +54,10 @@
 - 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild=f6c6ed36100e08d2, build/에 적용 완료 상태로 둠. BGM 재생성 시 node tools/music.cjs 후 ffmpeg libvorbis q5로 walk/bell OGG 변환하고 중간 WAV 삭제.
 - 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음. 오디오는 파일 스펙과 평균 음량만 확인.
 - 미완료: 실기기 BGM 청취·체감 음량, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크(?build=f6c6ed36100e08d2)로 사용자 실기기 확인.
+
+## 0.3.5 메이플풍 BGM + 진짜 도트 (2026-12-24, Muse)
+
+- 현재 상태: BGM을 G장조 132BPM 24마디 43.64초 밝은 마을곡으로 교체(피아노 훅+현악 패드+아르페지오+글로켄슈필+바운스 베이스, 레가토/패드 크로스페이드/리버브 감싸기로 루프 끊김 방지, 수치 검증 완료). 도트는 어두운·채도 픽셀 우선 축소+채도/대비/햇살 색감+갈색 외곽선으로 강화(건물 7px·캐릭터 6px·배경 10~12px, 32~56색, 캐릭터 크기 유지, art 약 563KB). index.pck 약 5.8MB.
+- 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild=3318aa036f4a8ec5, build/에 적용 완료 상태로 둠. BGM 재생성 시 node tools/music.cjs 후 ffmpeg libvorbis q5로 walk/bell OGG 변환하고 중간 WAV 삭제.
+- 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음. 오디오는 ffmpeg 수치 검증(무음 구간 0건, 경계 점프 -61.4dBFS)만 완료.
+- 미완료: 실기기 BGM 청취·렉·도트 화질, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크(?build=3318aa036f4a8ec5)로 사용자 실기기 확인.
