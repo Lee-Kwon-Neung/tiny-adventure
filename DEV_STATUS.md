@@ -47,3 +47,10 @@
 - 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild=99ac9facd82160f0, build/에 적용 완료 상태로 둠. BGM 재생성 시 node tools/music.cjs 후 ffmpeg libvorbis(walk q4, bell q5)로 변환하고 중간 WAV 삭제.
 - 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음.
 - 미완료: 실기기 BGM 청취·렉·화질, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크(?build=99ac9facd82160f0)로 사용자 실기기 확인.
+
+## 0.3.4 따뜻한 생활 BGM (2026-12-24, Muse)
+
+- 현재 상태: 칩튠 BGM을 따뜻한 일상 애니메이션풍 생활 BGM으로 교체 완료. 96BPM 16마디 40초 루프, 밝은 장조 진행(Cmaj7-Fmaj7-C/E-G6 등), 피아노 멜로디+약한 플루트, 기타 아르페지오, 현악 패드, 둥근 베이스, 부드러운 셰이커/브러시. 네모파 제거. 종소리도 피아노+차임으로 부드럽게 교체. walk.ogg 546KB, bell.ogg 29KB, 44100Hz 스테레오, 평균 음량 기존과 동일 수준(walk -24.4dB, bell -24.1dB). index.pck 약 6.0MB.
+- 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. 이번 빌드 tinyBuild=f6c6ed36100e08d2, build/에 적용 완료 상태로 둠. BGM 재생성 시 node tools/music.cjs 후 ffmpeg libvorbis q5로 walk/bell OGG 변환하고 중간 WAV 삭제.
+- 실제 테스트: 헤드리스 내보내기 성공, 헤드리스 Chrome 390×844 선택→토끼 산책 스크린샷 확인, 콘솔 오류 없음. 오디오는 파일 스펙과 평균 음량만 확인.
+- 미완료: 실기기 BGM 청취·체감 음량, 장시간 플레이, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 버전 붙은 링크(?build=f6c6ed36100e08d2)로 사용자 실기기 확인.

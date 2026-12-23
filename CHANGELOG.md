@@ -48,3 +48,11 @@
 - 모바일 성능 추가: town.gd 하늘 타일 5→3장, ground() 전면 베이스 박스와 도로 위 반투명 오버레이 2종 제거(화면 전체 오버드로 감소), 포장 타일 56→30장(1024px 타일), 바닥 얼룩 420→140개·꽃 270→110개, glow 단계 5→3. street.gd 조명 갱신 9회/초→3회/초 + 갱신 범위 축소, 화면 밖 정적 오브젝트 숨김 여백 축소(+320/+420→+180/+260), 밤 램프 글로우 9→4단계, 떨어지는 잎 17→10개. ink.gd oval 분할 32→20. Engine.max_fps=30과 다시 그리기 30fps 제한은 유지(낮추면 움직임이 끊겨 보임).
 - 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, index.pck 약 6.3MB → 약 5.8MB, tools/lan.cjs 캐시 해시 적용(tinyBuild=99ac9facd82160f0). 헤드리스 Chrome 390×844 선택 화면→토끼 산책 화면 스크린샷 확인, 콘솔 오류 없음. 스크린샷 workspace/tiny-adventure-chiptune-title.png, tiny-adventure-chiptune-walk.png (클라우드 작업본 기준).
 - 미완료: 실기기(Android/iPhone) BGM 청취·렉·도트 화질 확인, 장시간 플레이. main push와 gh-pages 게시는 메인 에이전트가 진행. 여전히 렉이면 다음 단계는 캔버스 해상도 스케일 하향이나 ground 정적 레이어 분리 검토.
+
+## 0.3.4 · 따뜻한 생활 BGM 교체 (2026-12-24, Muse 작업, push는 메인 에이전트)
+
+- 이유: 사용자가 0.3.3 칩튠 BGM도 무섭다고 피드백해, 아따맘마 같은 따뜻한 일상 애니메이션 느낌의 생활 BGM으로 교체 요청. 저작권 곡은 베끼지 않고 느낌만 적용한 오리지널 곡.
+- 곡 구성: tools/music.cjs를 새로 작곡. 96BPM, 16마디 40초 루프, Cmaj7-Fmaj7-C/E-G6-Fmaj7-C/E-Dm7-G7sus4 밝은 장조 진행. 부드러운 피아노 멜로디를 플루트풍 사인이 약하게 받치고, 나일론 기타풍 아르페지오, 디튠 현악 패드, 둥근 베이스, 고역을 눌러 부드럽게 만든 셰이커/브러시와 둥근 킥으로 가벼운 리듬 구성. 칩튠 네모파와 노이즈 하이햇/스네어는 제거. 작은 방 울림 딜레이를 루프 경계까지 감싸 적용.
+- 파일: ffmpeg libvorbis q5로 game/walk.ogg(546KB, 40초), game/bell.ogg(29KB, 2.6초) 생성. 종소리는 피아노+부드러운 차임의 C-E-G-C 아르페지오로 교체. 둘 다 44100Hz 스테레오. 평균 음량은 기존과 비슷하게 맞춤(walk mean -24.4dB, 기존 -24.5dB / bell mean -24.1dB, 기존 -24.2dB). street.gd 볼륨 -15dB 유지, 중간 WAV 삭제.
+- 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공, index.pck 약 6.0MB, tools/lan.cjs 캐시 해시 적용(tinyBuild=f6c6ed36100e08d2). 헤드리스 Chrome 390×844 선택 화면→토끼 산책 화면 스크린샷 확인, 콘솔 오류 없음(SwiftShader ReadPixels 성능 경고만). 스크린샷 workspace/tiny-adventure-daily-title.png, tiny-adventure-daily-walk.png (클라우드 작업본 기준).
+- 미완료: 실기기(Android/iPhone) BGM·종소리 실제 청취와 체감 음량 확인, 장시간 플레이. main push와 gh-pages 게시는 메인 에이전트가 진행. 다음 단계는 버전 붙은 링크(?build=f6c6ed36100e08d2)로 사용자 실기기 청취 확인.
