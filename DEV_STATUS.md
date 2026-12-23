@@ -26,3 +26,10 @@
 - 실제 테스트: Godot 4.5.1 헤드리스 웹 내보내기 성공. 헤드리스 Chrome 모바일/데스크톱 크기 스크린샷으로 제목·산책 화면과 간판 글자 확인, 페이지 오류 없음.
 - 미완료: 실기기(Android/iPhone) 렉·화질·음량, 장시간 플레이, GitHub push(소유자 직접), gh-pages 웹 게시(별도 작업).
 - 다음 단계: 소유자가 로컬에서 check.bat/apply.bat로 확인 후 push.bat 실행. 실기기에서 여전히 렉이 있으면 텍스처 VRAM 압축(ETC2/ASTC)이나 해상도 축소를 검토.
+
+## 0.3.1 UI 사라짐 수정 (2026-12-23, Muse)
+
+- 현재 상태: 0.3에서 캐릭터 선택·산책 UI가 사라지던 버그 수정 완료. 원인은 street.gd `_process`의 `screen/world_scale*.5+260`(Vector2+숫자) 연산 오류로 매 프레임 중단돼 `queue_redraw()`에 도달하지 못한 것. `+Vector2(260,260)`으로 수정, 30fps 제한 유지.
+- 빌드/게시 절차 주의: 웹 내보내기 후 `node tools/lan.cjs` 필수. tinyBuild 버전과 `?v=` 해시로 캐시 무효화, pageshow 자동 `?build=` 이동 포함. 이번 빌드 tinyBuild=f21cd79f2d3f450e, build/에 적용 완료 상태로 둠. 다시 내보내면 lan.cjs를 다시 실행해야 함(해시가 바뀜).
+- 실제 테스트: 헤드리스 Chrome 390×844 선택 카드→토끼 터치→산책 UI, 1080×700 사자 선택→산책 UI 스크린샷 확인, 콘솔 오류 없음.
+- 미완료: 실기기 확인, main push·gh-pages 게시(메인 에이전트 몫). 다음 단계는 게시 후 버전 붙은 링크(`?build=f21cd79f2d3f450e`)로 사용자 실기기 확인.

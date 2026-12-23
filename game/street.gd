@@ -267,7 +267,7 @@ func _process(dt):
 	var redraw=redraw_acc>=1.0/30.0
 	if redraw: redraw_acc=0.0
 	if redraw: hero.queue_redraw()
-	var view_half=screen/world_scale*.5+260
+	var view_half=screen/world_scale*.5+Vector2(260,260)
 	for i in 6:
 		var a=1 if i%2==0 else -1
 		var car=traffic[i]
