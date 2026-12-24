@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.8 배경 그리기: python tools/art.py  (Pillow, numpy 필요)
+"""1.0 배경 그리기: python tools/art.py  (Pillow, numpy 필요)
 가게, 건물, 소품, 차, 나무를 인물과 같은 만화 그림체로 모두 코드로 그려 game/toon/atlas.png에 모은다.
 화풍: 삐뚤한 손맛의 선, 몇 장만 툭툭 그린 벽돌, 두 단계 수채 얼룩, 바랜 색. 상호는 모두 지어낸 것이다.
 밤에 빛나는 유리와 간판은 알파 250으로 표시하고 street.gd의 셰이더가 읽는다. 인물은 tools/cast.py가 맡는다."""
@@ -389,4 +389,5 @@ def main():
         f.write('# tools/art.py가 만든다. 직접 고치지 않는다.\nconst AT={\n'+''.join(f'"{n}":[{at[n][0]},{at[n][1]},{at[n][2]},{at[n][3]}],\n' for n in sorted(at))+'}\nconst HEIGHTS={\n'+''.join(f'"{k}":{sorted(v)},\n' for k, v in sorted(sizes.items()))+'}\n')
     print('atlas', sheet.size, len(at), 'cells')
     cast.INK = (62, 40, 48); cast.main(); cast.INK = INK
+    import scene; scene.main()
 if __name__ == '__main__': main()

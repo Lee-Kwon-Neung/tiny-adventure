@@ -27,7 +27,7 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["3f4672","ffdcc0","ffffff","fff6e2","ffe2bf","d18f94","4d5584","3f4672"]
+const LIGHT=["3f4672","ffdcc0","ffffff","fffaf0","ffeedb","d18f94","4d5584","3f4672"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
 # 불빛은 더하기 합성으로 따로 그려 밤에도 맑게 보인다.
@@ -582,7 +582,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v0.9",13,"ffda8c")
+		txt(0,264,"v1.0",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -641,11 +641,13 @@ func _draw():
 		box(0,top,u*pop,206,K)
 		box(0,top+5,u*pop,196,tint[0])
 		if pop>=1.:
-			for i in int(u/38)+4:
-				var q=i*38-fposmod(t*22,38)-40
-				poly([q,top+201,q+18,top+201,q+66,top+5,q+48,top+5],tint[1])
+			# 가게 안 풍경. 넓은 화면에서는 옆으로 이어 붙인다.
+			for i in range(-1,2):
+				var span=480*1.6
+				draw_texture_rect_region(ROOMS,Rect2(cx-span/2+i*span,top+5,span,196),Rect2(0,near*124,480,122.5))
+			draw_rect(Rect2(0,top+5,u,196),Color(c(tint[0]),.3))
 			for i in int(u/14)+1:
-				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dc")
+				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dcb0")
 		var bob=roundf(absf(sin(t*7))*5) if e in [1,6,10] or (guest>=0 and e%2==1) else (roundf(sin(t*42)*2) if e in [2,8,9] else 0.)
 		var bx=cx-width/2+128
 		var cut=Vector2(e*150,k*152) if guest<0 else Vector2((e-100)*150,304)
@@ -659,6 +661,20 @@ func _draw():
 			var mx=minf(bx+178,u-62)
 			for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(mx+off.x,top+76+off.y+sin(t*5)*3,mark,34,K)
 			txt(mx,top+76+sin(t*5)*3,mark,34,"fffaf0")
+		# 음식과 그림 클로즈업: 둘째 줄에서 위에서 툭 떨어진다.
+		if page==1 and near>=1 and v>560:
+			var fall=1.-pow(1.-clampf((t-talk_at-.12)*3.4,0.,1.),3.)
+			var fw=minf(u-70,300.)
+			var fh=fw*124/168
+			var fx0=cx-fw/2 if u<560 else cx+20
+			var fy0=lerpf(-fh-40,maxf(84,top-fh-96),fall)+(roundf(sin(t*3)*3) if fall>=1 else 0.)
+			box(fx0-4,fy0+2,fw+16,fh+16,"2b1c2a50",0,6)
+			paper(fx0-8,fy0-8,fw+16,fh+16,"fffaf0")
+			draw_texture_rect_region(FOOD,Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168,0,168,124))
+			if fall>=1:
+				var word=["바삭!","매콤!","냠냠!","짜잔!"][near-1]
+				for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(fx0+fw-46+off.x,fy0+22+off.y,word,34,K)
+				txt(fx0+fw-46,fy0+22,word,34,"ffe08a")
 		paper(cx-width/2,v-150,width,130,W)
 		if page: hearts(cx+width/2-30,v-164,3)
 		txt(cx,v-114,PLACES[near],19,"b34732")

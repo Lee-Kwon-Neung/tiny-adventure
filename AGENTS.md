@@ -17,6 +17,7 @@
 
 - DEV_STATUS.md: "지금 상태"를 최신으로 고친다. 된 것, 테스트 결과, 못 한 것, 다음 할 일. 확인하지 않은 것은 테스트 미완료로 적는다.
 - CHANGELOG.md: 바꾼 내용, 이유, 주요 파일을 끝에 덧붙인다.
+- PATCH_NOTES.md: 버전을 올릴 때마다 달라진 점을 플레이어 눈높이로 맨 위에 적는다. 시작 화면의 버전 표시도 함께 올린다.
 - 해당할 때만: 설계 GAME_DESIGN.md, 사용법 README.md, 지도 WORLD_MAP.md, DB와 설정 DATABASE.md.
 
 ## 지킬 것

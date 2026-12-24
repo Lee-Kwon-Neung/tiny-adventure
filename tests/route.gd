@@ -46,6 +46,9 @@ func run():
 			if a.BUST.get_image().get_region(Rect2i(i*150,character*152,150,152)).is_invisible(): error=true
 		for i in 8:
 			if a.BUST.get_image().get_region(Rect2i(i*150,304,150,152)).is_invisible(): error=true
+		for i in 5:
+			if a.ROOMS.get_height()<(i+1)*124: error=true
+		if a.FOOD.get_width()!=672: error=true
 		a.mode="walk"
 		a.start_reels()
 		if not a.reels or a.intro<=0: error=true

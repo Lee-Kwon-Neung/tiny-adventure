@@ -70,3 +70,9 @@
 - tools/cast.py: 8컷 걷기와 눌림·늘어남(Cel.sx, sy), 표정 4종 추가(BULGE, PALE, HUGE, CRY), 가게 주인 컷인 npc. cast.png는 10칸 × 15줄, bust.png는 12칸 × 3줄로 바뀌었다.
 - game/ink.gd pose_cell과 FRAMES 배치 변경, street.gd FACES에 가게 주인(100번대) 추가, town.gd 주민 8컷 걷기. 대사와 도장 규칙은 그대로다.
 - tests/route.gd에 새 칸 검사를 추가했다.
+
+## 1.0 · 만화 장면 (2026-12-25)
+
+- tools/scene.py 추가. 가게 안 다섯 곳(game/toon/rooms.png)과 클로즈업 네 장(food.png)을 그린다. python tools/art.py가 배경, 인물, 장면을 한 번에 굽는다.
+- game/street.gd: 컷인 배경을 가게 안 그림으로 바꾸고 둘째 줄에 클로즈업을 띄운다. 대사, 순서, 도장 규칙은 그대로다.
+- 이유: 소유자가 고른 아이디어 9가지(배경 통일, 수채 색, 움직임, 망가지는 표정, 주민 컷인, 가게 안, 음식, 시작 화면, 밤 골목)를 0.8~1.0으로 나눠 모두 반영했다.

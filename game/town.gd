@@ -215,7 +215,7 @@ func shop(_title,j):
 	cell("shop%d"%j,0,0)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19]:
-		var tint=["a9cf8a","7fae78","d9774f"][season]
+		var tint=["b4d694","86b57d","eeb05c"][season]
 		var r=Cells.AT["ivy%d"%(j%2*2)]
 		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 		r=Cells.AT["ivy1"]
