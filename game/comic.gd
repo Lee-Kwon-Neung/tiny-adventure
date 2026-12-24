@@ -136,14 +136,18 @@ func paint(on,i):
 	# 인물: 칸마다 좌우를 바꿔 선다
 	var left=i%2==0
 	var k=game.state.hero if not g.has("mate") else 1-game.state.hero
-	if g.e>=0:
-		var size=h*(1.2 if g.e in [8,10] else 1.1)
-		var shake=Vector2(roundf(sin(t*46)*3),0) if g.e in [8,9] else Vector2(0,-roundf(absf(sin(t*7))*5) if g.e in [1,6,10] else 0.)
+	var e=g.e
+	# 크게 무너지는 얼굴은 점눈으로 한 박자 쉬었다가 터진다.
+	var hush=e in [8,10,11] and a<.42
+	if hush: e=14
+	if e>=0:
+		var size=h*(1.2 if e in [8,10] else 1.1)*(1.+.3*maxf(0.,1.-(a-.42)*6.) if g.e in [8,10,11] and not hush else 1.)
+		var shake=Vector2(roundf(sin(t*46)*3),0) if e in [8,9] else Vector2(0,-roundf(absf(sin(t*7))*5) if e in [1,6,10] else 0.)
 		if g.bg=="wind": shake.x+=8
 		var say=1 if g.has("text") and a<1.1 and int(t*9)%2 else 0
 		var bx=w*(.3 if left else .7)-size*BW/BH/2
-		on.draw_texture_rect_region(BUST,Rect2(Vector2(bx,h-size+6)+shake,Vector2(size*BW/BH,size)),Rect2(g.e*BW,(k+3*say)*BH,BW,BH))
-		if g.has("fx"): extra(on,g.fx,bx+size*BW/BH/2,h-size*([.46,.27][k] if g.fx=="fire" else .36),w,h,left)
+		on.draw_texture_rect_region(BUST,Rect2(Vector2(bx,h-size+6)+shake,Vector2(size*BW/BH,size)),Rect2(e*BW,(k+3*say)*BH,BW,BH))
+		if g.has("fx") and not hush: extra(on,g.fx,bx+size*BW/BH/2,h-size*([.46,.27][k] if g.fx=="fire" else .36),w,h,left)
 	var tx=w*(.7 if left else .3)
 	if g.has("text"):
 		var lines=split(g.text)
@@ -156,7 +160,7 @@ func paint(on,i):
 		on.poly([tx-(10 if left else -10),by+bh-4,tx+(4 if left else -4),by+bh-4,tx-(22 if left else -22),by+bh+13],"fffaf0")
 		on.path([tx-(10 if left else -10),by+bh-2,tx-(22 if left else -22),by+bh+13,tx+(4 if left else -4),by+bh-2],K,3)
 		for n in lines.size(): on.txt(tx,by+27+n*25,lines[n],19)
-	if g.has("word"):
+	if g.has("word") and not hush:
 		var size=int(minf(h*.26,46.)*(1.+maxf(0.,1.-a*5.)*.6))
 		while size>18 and SIGN.get_string_size(g.word,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>w*.62: size-=2
 		var half=SIGN.get_string_size(g.word,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2

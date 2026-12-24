@@ -18,6 +18,10 @@ var dark=0.0
 var sun=-.4
 var evening=0.0
 var late=0.0
+# 만졌을 때 잠깐 바뀌는 모습과 인사
+var act=""
+var act_until=0.0
+var bow=-9.0
 
 func c(value):
 	if value==K: return Color("402340")
@@ -88,11 +92,35 @@ func _draw():
 			strip(int(t*1.4)%2*2,13,120)
 		"keeper":
 			oval(0,0,24,6,"493b533d")
-			strip(8+int(t*.8)%2,10,72)
+			if act_until>t: strip(6 if act=="wake" else 7,14,72)
+			else: strip(8+int(t*.8)%2,10,72)
 		"cat":
 			oval(0,0,18,4,"493b533d")
 			var nap=fposmod(t,5.)
-			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+(2 if nap>4.7 else int(t*2)%2))*CW*HD,13*CH*HD,48*HD,40*HD))
+			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+({"belly":3,"startle":4}.get(act,5) if act_until>t else (2 if nap>4.7 else int(t*2)%2)))*CW*HD,13*CH*HD,48*HD,40*HD))
+		"actor":
+			var step=int(t*12)%8 if data[1] else 0
+			var how=data[2] if data.size()>2 else "folk"
+			if how=="bus":
+				oval(0,0,88,9,"4d385738")
+				cell("car3",0,1)
+			elif how=="cat":
+				oval(0,0,18,4,"493b533d")
+				draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+(int(t*7)%2 if data[1] else 2))*CW*HD,13*CH*HD,48*HD,40*HD))
+			else:
+				oval(0,0,20,5,"493b533d")
+				if data[0]==19: step=int(t*14)%4+(4 if how=="fish" else 0) if data[1] else (4 if how=="fish" else 0)
+				image_cell(CAST,[CW*step,CH*data[0],CW,CH],0,3/GRID,CW/GRID,CH/GRID)
+		"bloom":
+			# 행복이 번지면 길가에 꽃이 핀다.
+			for i in int(powder)*6:
+				var x=sin(i*37.3)*1540
+				var y=[-128,-210,136,505,742,770,896,545][i%8]+sin(i*7.1)*6
+				if absf(x)<172 or (absf(absf(x)-1040)<80 and y<700): continue
+				var col=["f6a9bd","ffd257","fffaf0","c6a0dc","f59a5c"][i%5] if season!=3 else ["ffffff","d8e8f6"][i%2]
+				line(x,y,x,y-9,"7f9f62",2)
+				for a in [[-4,-10],[4,-10],[0,-14],[0,-6]]: oval(x+a[0],y+a[1],3.4,3.2,col)
+				oval(x,y-10,2.4,2.2,"e8925a" if i%5!=4 else "fff0b0")
 		"thing":
 			cell(data[0],0,0)
 		"post":
@@ -260,6 +288,17 @@ func shop(_title,j):
 		var nx=-a+48+sin(t*.7+j)*10
 		oval(nx,-h*.79,5,6,"6a4a4a70")
 		oval(nx,-h*.74,8,6,"6a4a4a70")
+	# 밤에는 창문마다 다른 저녁: 밥 먹는 가족, 춤추는 아이
+	if j<14 and j!=7 and j!=12 and dark>.2 and j%3==1:
+		var nx=a-54
+		var b=absf(sin(t*5+j))*4 if j%2 else 0.
+		for q in ([-9,0,9] if j%2==0 else [0]):
+			oval(nx+q,-h*.785-b+absf(q)*.3,4,5,"6a4a4a78")
+			oval(nx+q,-h*.745-b,6,6,"6a4a4a78")
+		if j%2:
+			line(nx-5,-h*.75-b,nx-12,-h*(.80 if int(t*3)%2 else .73)-b,"6a4a4a78",3)
+			line(nx+5,-h*.75-b,nx+12,-h*(.73 if int(t*3)%2 else .80)-b,"6a4a4a78",3)
+		else: box(nx-15,-h*.735,30,4,"6a4a4a90")
 	if j==9: sized("det16",-84,17,102)
 	if j==4: sized("det13",98,7,38)
 	if j==8: sized("det9",88,7,43)

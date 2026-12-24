@@ -97,3 +97,12 @@
 - 이유: 숲길이 세로 방향으로 잘못 놓여 있었다. 구글 지도는 방향과 위치를 눈으로 확인하는 데만 썼고 지도 그림이나 데이터는 넣지 않았다.
 - tools/art.py: 백범빌딩(shop20), stairs, bench, stone, pampas, lamp, shelter, flyer. tools/scene.py: 숲길, 언덕 전망, 빈 승강장(rooms 5~7)과 클로즈업 2장. tools/cast.py: 이웃 2명 컷인(bust 8~11칸).
 - 장소를 늘리려면 PLACES, TALES, spots, FACES, KEEPERS, SOUNDS 옆의 손님 배열들과 comic.gd GAGS, tests/route.gd 경로를 함께 늘린다.
+
+## 1.4~1.6 · 반응, 콩트, 행복 (2026-12-25)
+
+- game/life.gd 추가. REACT와 SHOP 표가 누르기 반응, play_* 함수가 콩트, walk_together가 짝꿍, cheer와 run_dance가 행복과 춤을 맡는다.
+- game/street.gd: 짧게 누르고 떼면 life.poke, 끌면 걷기. F 키는 바로 앞을 건드린다. pencil 셰이더가 인물 선을 떨리게 한다.
+- game/stage.gd face_cut: 점눈 0.5초 뒤 표정이 터지는 얼굴 컷. life.take()가 부른다. 네 컷 만화에도 같은 박자를 넣었다.
+- tools/cast.py: 표정 5종(bust 12~16칸)과 동작 20종(cast 20~23줄), 혼자 뛰는 아저씨 18줄, 콩이 19줄, 고양이·가게 주인 추가 칸.
+- tools/music.py day(1), day(2): 낮 음악 위에 얹는 두 층. game/sound.gd가 AudioStreamSynchronized로 함께 튼다. tools/sfx.py 효과음 52가지.
+- 행복 게이지도 도장처럼 저장하지 않는다. DB와 저장 데이터는 그대로다.

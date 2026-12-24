@@ -4,6 +4,7 @@ const Index=preload("res://sfx.gd")
 var bank=preload("res://sound/sfx.wav")
 var game
 var tunes={}
+var layers
 var clips={}
 var decks=[]
 var deck=0
@@ -26,6 +27,15 @@ func _ready():
 	for n in LEVEL:
 		tunes[n]=load("res://sound/bgm_%s.ogg"%n)
 		tunes[n].loop=n!="finish"
+	# 낮 음악은 세 층. 행복이 번질수록 종과 손뼉, 현악이 차례로 더해진다.
+	layers=AudioStreamSynchronized.new()
+	layers.stream_count=3
+	for i in 3:
+		var part=load("res://sound/bgm_day%s.ogg"%["","1","2"][i])
+		part.loop=true
+		layers.set_sync_stream(i,part)
+		layers.set_sync_stream_volume(i,0. if i==0 else -60.)
+	tunes.day=layers
 	for i in 2:
 		var p=AudioStreamPlayer.new()
 		p.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
@@ -72,13 +82,17 @@ func pick():
 	if game.weather.moisture>.55: return "rain"
 	return "night" if game.night>.6 else "day"
 
-func celebrate(): party=17.0
+func celebrate():
+	party=17.0
+	resume.erase("finish")
 
 func silence():
 	for p in decks+pool+[drizzle,insects]: p.stop()
 	playing=""
 
 func update(dt):
+	var glad=game.life.glow
+	for i in 2: layers.set_sync_stream_volume(i+1,linear_to_db(maxf(.001,smoothstep([.12,.45][i],[.4,.8][i],glad))))
 	party=maxf(0.,party-dt)
 	if not game.sound:
 		if playing!="": silence()
@@ -123,6 +137,7 @@ func walk(stride):
 	var n=int(stride*1.35/4.0)
 	if n==last_step: return
 	last_step=n
+	game.life.step(ground())
 	hit("step_%s%d"%[ground(),1+n%2],-5,randf_range(.94,1.07))
 
 # 거리에서 가끔 들리는 소리: 새, 고양이, 신호등, 지나가는 차

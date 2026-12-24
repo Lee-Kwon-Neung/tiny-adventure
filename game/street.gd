@@ -79,6 +79,10 @@ var lag=.016
 var lag_for=0.0
 var stage=Node2D.new()
 var comic=preload("res://comic.gd").new()
+var life=preload("res://life.gd").new()
+var pencil=ShaderMaterial.new()
+var tap_at=-9.0
+var tap_from=Vector2.ZERO
 # 이야기마다 첫 줄과 둘째 줄의 얼굴. 0~11은 주인공 표정, 100부터는 가게 주인(두 칸씩: 보통, 웃음)
 const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6],[6,109],[4,111]]
 const KEEPERS=["붕어빵 할머니","분식집 사장님","편의점 알바","문구점 주인","콩이네 아저씨","지각한 학생"]
@@ -90,6 +94,8 @@ var until=0.0
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
 	if kind in ["shop","station","cart","boundary","car","thing","stairs","lamp"]: o.material=lights
+	if kind in ["hero","walker","ladies","keeper","cat","npc","actor"]: o.material=pencil
+	if kind=="thing": life.things.append(o)
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
@@ -112,6 +118,18 @@ func _ready():
 		COLOR=vec4(mix(src.rgb*tint.rgb,lamp,glow*dusk),(glow>.5?1.:src.a)*tint.a);
 	}"""
 	lights.shader=lit
+	# 손으로 그린 만화처럼 인물의 선이 초당 다섯 번 살짝 떨린다.
+	var hand=Shader.new()
+	hand.code="""shader_type canvas_item;
+	varying vec4 tint;
+	void vertex(){tint=COLOR;}
+	void fragment(){
+		vec2 px=UV/TEXTURE_PIXEL_SIZE;
+		float beat=floor(TIME*5.)*2.4;
+		vec2 o=vec2(sin(px.y*.21+beat),sin(px.x*.19+beat*1.7));
+		COLOR=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*sign(o)*step(.6,abs(o)))*tint;
+	}"""
+	pencil.shader=hand
 	make_cels()
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	scene_pixels.disable_3d=true
@@ -135,6 +153,9 @@ func _ready():
 	lamps.material=shine
 	lamps.draw.connect(weather.draw_lamps.bind(lamps))
 	add_child(lamps)
+	life.show_behind_parent=true
+	life.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(life)
 	stage.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	stage.set_script(preload("res://stage.gd"))
 	stage.game=self
@@ -218,6 +239,7 @@ func _ready():
 		folks.append(add_item("walker",0,0,[i]))
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
+	life.setup(self)
 	audio.game=self
 	add_child(audio)
 	get_window().focus_exited.connect(reset_stick)
@@ -243,7 +265,7 @@ func choose(k):
 	mode="walk"
 	intro=3.0
 	feel(6,3.4)
-	notice("5초 쉬면 풍경만 보여요")
+	notice("뭐든 톡톡 눌러 보세요!")
 	audio.hit("sparkle")
 
 func feel(face_id,secs):
@@ -294,6 +316,7 @@ func advance():
 		mode="album" if completion else "walk"
 		feel(17 if completion else [16,6,16,1,6,1,4][maxi(near,0)],2.2 if completion else 1.6)
 		audio.hit("stamp")
+		life.cheer(8)
 		if completion:
 			burst("완주!",1.8)
 			audio.celebrate()
@@ -333,9 +356,18 @@ func press(p,id):
 	if mode=="walk" and joy==-2:
 		joy=id
 		origin=p
+		tap_at=t
+		tap_from=p
 		if p.distance_to(Vector2(87,screen.y-89))<78:
 			origin=Vector2(87,screen.y-89)
 			stick=((p-origin)/47).limit_length()
+
+# 짧게 톡 누르면 그 자리에 있는 것을 건드린다. 끌면 걷기.
+func release(p):
+	if mode=="walk" and t-tap_at<.35 and p.distance_to(tap_from)<12 and p.distance_to(Vector2(87,screen.y-89))>78:
+		life.poke((p-base_px)/world_scale)
+	tap_at=-9.
+	reset_stick()
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -355,15 +387,16 @@ func _input(e):
 		elif e.keycode==KEY_ESCAPE and mode!="select":
 			mode="walk"
 			reset_stick()
+		elif e.keycode==KEY_F and mode=="walk": life.poke(state.pos+Vector2(face*52,-14))
 		elif e.keycode==KEY_M and mode=="walk": mode="album"
 	if e is InputEventScreenTouch:
 		if e.pressed: press(e.position/factor,e.index)
-		elif e.index==joy: reset_stick()
+		elif e.index==joy: release(e.position/factor)
 	elif e is InputEventScreenDrag and joy==e.index:
 		stick=((e.position/factor-origin)/47).limit_length()
 	elif e is InputEventMouseButton and e.button_index==1 and e.device!=-1:
 		if e.pressed: press(e.position/factor,-1)
-		elif joy==-1: reset_stick()
+		elif joy==-1: release(e.position/factor)
 	elif e is InputEventMouseMotion and joy==-1: stick=((e.position/factor-origin)/47).limit_length()
 
 func attempt(v):
@@ -433,7 +466,7 @@ func _process(dt):
 	view.position=pivot*(1.-zoom)
 	view.scale=Vector2.ONE*pixel*zoom/fine
 	view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if (pixel==1 and fine==2) or zoom>1. else CanvasItem.TEXTURE_FILTER_NEAREST
-	for o in [weather,lamps]:
+	for o in [weather,lamps,life]:
 		o.scale=Vector2.ONE*zoom
 		o.position=pivot*(1.-zoom)
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS if view.visible else SubViewport.UPDATE_DISABLED
@@ -462,10 +495,10 @@ func _process(dt):
 			if absf(gap.y)<34 and gap.x*car.scale.x<0 and absf(gap.x)<130:
 				horn_at=t+5
 				scares+=1
-				feel(14 if scares%2 else 15,1.0)
-				burst("빵!",.7)
 				audio.hit("honk")
-				audio.hit("boing" if scares%2 else "gasp",-2)
+				life.say("빵빵!",car.position+Vector2(0,-84),34,"ff8f7d")
+				life.take([14,38,15,26][scares%4],1.7,["헉!!","펑!","…","야아!"][scares%4])
+				audio.hit(["boing","zap","fall","roar"][scares%4],-3)
 				break
 	# 놀란 뒤에는 잠깐 납작해졌다가 돌아온다.
 	hero.mood=(react if t<react_until else (18 if react in [14,16] and t<react_until+.14 else -1)) if mode=="walk" else -1
@@ -503,11 +536,16 @@ func _process(dt):
 				target+=Vector2(sin(p*PI)*424,sin(p*TAU)*155+sin(p*PI)*188)
 			bird.flying=fly>7
 		else: bird.flying=target.y<240
+		var follow=life.parade(i)
+		if follow!=null:
+			target=follow
+			bird.flying=false
 		bird.t=t+i
 		bird.queue_redraw()
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
+	life.update(dt)
 	audio.update(dt)
 	weather.mask_actors()
 	queue_redraw()
@@ -521,7 +559,7 @@ func update_light(dt):
 	var target=Color(LIGHT[i]).lerp(Color(LIGHT[i+1]),blend)
 	hue=hue.lerp(target,k)
 	var filters=[Color("fff2f6"),Color("f4fff4"),Color("fff8ec"),Color("e6eefa")]
-	layer.modulate=hue*filters[weather.season]
+	layer.modulate=hue*filters[weather.season]*Color(1.+.05*life.glow,1.+.025*life.glow,1.-.02*life.glow)
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
 	hero.modulate=Color.WHITE.lerp(Color(2.0,1.9,1.62),night)
@@ -625,7 +663,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v1.3",13,"ffda8c")
+		txt(0,264,"v1.6",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67),Vector2(0,-60),Vector2(0,-40)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -672,6 +710,12 @@ func _draw():
 	paper(24,24,36,38,"a65c28")
 	txt(42,51,"6",21,W)
 	txt(112,51,"대흥역",23)
+	# 행복 게이지
+	if mode=="walk":
+		paper(15,75,156,24,"fff2c7ee")
+		hearts(30,80,2)
+		box(45,83,116,9,"d9c39a")
+		box(45,83,116*life.glow,9,"ee5f78" if life.dance<=0 else ["ee5f78","ffd257","6fb08c"][int(t*6)%3])
 	if mode=="talk" and page>=lines.size(): return
 	if mode=="talk":
 		var width=min(554,u-26)
@@ -743,8 +787,8 @@ func _draw():
 	for i in 3: line(u-142,35+6*i,u-136,35+6*i,"c88069",2)
 	line(u-131,31,u-131,52,"c88069",1)
 	if until>t:
-		paper(cx-148,84,296,38,"fff6dbef")
-		txt(cx,111,bubble,17)
+		paper(cx-148,108,296,38,"fff6dbef")
+		txt(cx,135,bubble,17)
 	var p=origin if joy!=-2 else Vector2(87,v-89)
 	for a in [-1,1]:
 		box(p.x-18,p.y+17*a-18,36,36,"35214191")

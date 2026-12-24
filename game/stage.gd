@@ -2,15 +2,53 @@ extends "res://ink.gd"
 # 화면 맨 위 만화 효과: 집중선, 효과 글자, 감정 표시, 릴스 자막 여백
 var game
 var seen=false
+# 얼굴 컷: 멈칫(점눈)했다가 확 무너진다
+var slam_at=-9.0
+var slam_face=8
+var flash=0.0
 
-func _process(_dt):
-	var busy=game.fx_until>game.t or game.reels or game.react_until>game.t or game.intro>0
+func slam(face):
+	slam_at=game.t
+	slam_face=face
+
+func _process(dt):
+	flash=maxf(0.,flash-dt*2.2)
+	var busy=flash>0 or game.t-slam_at<1.7 or game.fx_until>game.t or game.reels or game.react_until>game.t or game.intro>0
 	if busy or seen: queue_redraw()
 	seen=busy
 
 func outlined(x,y,s,size,col):
 	for d in [Vector2(-3,0),Vector2(3,0),Vector2(0,-3),Vector2(0,4),Vector2(-2,-2),Vector2(2,-2),Vector2(-2,3),Vector2(2,3)]: txt(x+d.x,y+d.y,s,size,K)
 	txt(x,y,s,size,col)
+
+func face_cut(u,v):
+	var a=t-slam_at
+	if a<0 or a>1.65 or game.mode!="walk": return
+	var burst=a>.5
+	var h=minf(v*.27,210.)
+	var open=minf(1.,a*9.)*(1. if a<1.45 else maxf(0.,1.-(a-1.45)*5.))
+	var y=v*(.2 if game.reels else .13)+h*(1.-open)*.5
+	h*=open
+	if h<8: return
+	draw_rect(Rect2(0,y-5,u,h+10),c(K))
+	draw_rect(Rect2(0,y,u,h),c("d9dee6" if not burst else ["ffd76e","9fb0d8","ff9f7a"][0 if slam_face in [8,10,13] else (1 if slam_face in [9,11,5,12] else 2)]))
+	if burst:
+		var mid=Vector2(u*.5,y+h*.5)
+		for i in 18:
+			var g=i*TAU/18+floorf(t*9)*.13
+			var pts=PackedVector2Array([mid,mid+Vector2.from_angle(g)*u,mid+Vector2.from_angle(g+.16)*u])
+			for clip in Geometry2D.intersect_polygons(pts,PackedVector2Array([Vector2(0,y),Vector2(u,y),Vector2(u,y+h),Vector2(0,y+h)])): draw_colored_polygon(clip,Color(1,1,.95,.5))
+	# 얼굴만 크게: 컷인 그림의 위쪽만 잘라 쓴다.
+	var col=slam_face if burst else 14
+	var top=[3.,60.][game.state.hero]
+	var tall=[150.,136.][game.state.hero]
+	var pop=1.+.32*maxf(0.,1.-(a-.5)*6.) if burst else 1.
+	var w=h*BW/tall*pop
+	var shake=roundf(sin(t*60)*4) if burst and slam_face in [8,9,16] else 0.
+	var grow=(h*pop-h)*.5
+	var cut=clampf(grow/(h*pop),0.,.4)*tall
+	draw_texture_rect_region(BUST,Rect2(u*.5-w*.5+shake,y,w,h),Rect2(col*BW,game.state.hero*BH+top+cut,BW,tall-cut*2))
+	if not burst: outlined(u*.5+minf(u*.34,170.),y+h*.55,"…",44,"fffaf0")
 
 func focus_lines(u,v,at,power):
 	# 네 박자마다 자리를 바꾸는 삼각형 집중선. 한 번에 묶어 그린다.
@@ -40,6 +78,8 @@ func _draw():
 		# 위 14%, 아래 20%는 자막과 버튼이 겹치는 자리라 비워 둔다.
 		draw_rect(Rect2(0,0,u,v*.14),Color("191316"))
 		draw_rect(Rect2(0,v*.8,u,v*.2),Color("191316"))
+	face_cut(u,v)
+	if flash>0: draw_rect(Rect2(0,0,u,v),Color(1,1,.94,flash*1.5))
 	var left=game.fx_until-t
 	if left>0:
 		if game.mode!="talk": focus_lines(u,v,head,minf(.85,left*2.2))

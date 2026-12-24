@@ -98,6 +98,9 @@ var coast=0.0
 var side=false
 var mood=-1
 var umbrella=false
+# 몸 개그용 늘이기와 좌우 뒤집기
+var sq=Vector2.ONE
+var mirror=false
 
 func make_cels():
 	if ACTORS.size()>0: return
@@ -129,7 +132,9 @@ func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 
 # 걷기 0~7, 서기 8, 눈 감기 9가 앞·옆·뒤 세 줄, 그 아래 두 줄이 표정과 동작이다.
 # 표정과 생활 동작 칸: 0 기본 1 폭소 2 놀람 3 삐짐 4 당황 5 졸림 6 반짝 7·8 호호 9·10 신발끈 11·12 하품 13 우산 들기 14 눈 튀어나옴 15 하얗게 질림 16 입 절반 웃음 17 눈물 폭포 18 납작
+# 20부터는 녹음 20·21, 하트 22, 어질 23, 정색 24, 음흉 25, 버럭 26, 손 흔들기 27·28, 뾰로통 29, 춤 30~33, 손뼉 36, 나눠 주기 37, 새까맣게 38, 영혼 39
 func pose_cell(k,i):
+	if i>=20: return [(i%10)*CW,(20+k*2+int((i-20)/10))*CH,CW,CH]
 	return [(i%10)*CW,(k*5+3+int(i/10))*CH,CW,CH]
 
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
@@ -149,11 +154,12 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		elif rest>5. and rest<7.4: pose=9+int(t*4)%2
 		elif rest>9. and rest<11.2: pose=11+int(t*3)%2
 		elif rest>15. and rest<17.: pose=3
-	if pose>=0: flip=1
-	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio)
+	if pose>=0: flip=-1 if mirror else 1
+	if pose==20: pose+=int(t*3)%2
+	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq)
 	var cut=pose_cell(k,pose) if pose>=0 else FRAMES[k][10*row+step]
-	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6,16] else 0.
-	var shake=roundf(sin(t*40)*1.4)*px if pose in [2,14,15] else 0.
+	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6,16,22] else 0.
+	var shake=roundf(sin(t*40)*1.4)*px if pose in [2,14,15,26,38] else 0.
 	# 숨쉬기: 다리는 그대로 두고 윗몸만 한 도트 내려온다.
 	var dip=px if not run and phase<1.6 and pose not in [9,10] else 0.
 	image_cell(CAST,[cut[0],cut[1],CW,66],shake,-15*px+dip-hop,CW*px,66*px)

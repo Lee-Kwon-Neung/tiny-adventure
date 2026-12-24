@@ -109,7 +109,7 @@ r/3''')
     s.lead(0, 88); s.lead(1, 74, 0, 8, 32); s.arp(2, 58, 50, [0, 1, 2, 3, 2, 1], .5); s.hits(3, 46, 57, [0], 2.9, 8); s.bass(4, 70, 33, [(0, 'r')], 4, 32, 2.4); s.hits(5, 54, 62, [1, 2], .3, 16)
     s.drums([(81, 40, [0]), (70, 26, [1, 2])], 16); return s
 
-def day():
+def day(layer=0):
     s = Song(124, 4, 'F C/E Dm7 Am7 Bb F/A Gm7 C7 F C/E Dm7 Am7 Bb C F C7 Bb C/Bb Am7 Dm7 Gm7 C7 F F7 Bb Bbm6 Am7 D7 Gm7 C7 F C7', '''
 C5/.5 F5/.5 A5/.5 C6/1 A5/.5 C6/1
 G5/1.5 A5/.5 G5/1 E5/1
@@ -143,6 +143,12 @@ Bb5/.5 A5/.5 G5/.5 Bb5/1 D6/.5 F6/1
 E6/.5 D6/.5 C6/.5 Bb5/1 G5/.5 E5/1
 F5/.5 A5/.5 C6/.5 F6/2.5
 r/1 C5/.5 D5/.5 E5/.5 G5/.5 r/1''', .06)
+    if layer == 1:                                             # 행복 1층: 종, 손뼉, 휘파람
+        s.inst(0, 9, 84, 84, 65); s.inst(1, 78, 74, 40, 70); s.inst(2, 13, 78, 96, 40); s.inst(9, 0, 88, 64, 35)
+        s.lead(0, 66, 12, 0, 99, .5); s.lead(1, 58, 12, 16, 32); s.arp(2, 62, 65, [0, 2, 3, 1, 2, 4, 3, 2], .5, d=.2); s.drums([(39, 62, [1, 3]), (54, 48, [.5, 1.5, 2.5, 3.5])]); return s
+    if layer == 2:                                             # 행복 2층: 현악, 금관, 큰 북
+        s.inst(0, 48, 92, 50, 75); s.inst(1, 61, 72, 84, 60); s.inst(2, 52, 60, 64, 80); s.inst(3, 11, 72, 30, 60); s.inst(9, 0, 96, 64, 40)
+        s.hits(0, 66, 57, [0], 3.9); s.lead(3, 62, 0); s.hits(1, 60, 53, [0, 1.5, 3], .4); s.hits(2, 48, 65, [0], 3.8); s.drums([(36, 74, [0, 1.5, 2]), (38, 52, [1, 3]), (49, 40, [0])]); return s
     s.inst(0, 79, 100, 62, 55); s.inst(1, 9, 74, 80, 60); s.inst(2, 25, 82, 40, 35); s.inst(3, 45, 84, 90, 45); s.inst(4, 32, 100, 64, 15); s.inst(5, 48, 52, 70, 70); s.inst(6, 12, 78, 34, 45); s.inst(9, 0, 92, 64, 30)
     s.lead(0, 88); s.lead(1, 62, 12, 8, 16); s.lead(6, 70, 0, 16, 32, .5); s.hits(2, 60, 53, [0, 1.5, 2.5, 3], .5, strum=.02); s.arp(3, 62, 60, [None, 0, None, 2, None, 1, None, 2], .5, d=.25)
     s.arp(6, 50, 60, [0, 2, 1, 3, 2, 1, 2, 1], .5, 0, 16, .3); s.hits(5, 44, 57, [0], 3.9, 16); s.bass(4, 86, 29, [(0, 'r'), (1.5, 'r'), (2, '5'), (3, 'o'), (3.5, 'n')], d=.45)
@@ -237,7 +243,7 @@ C6/3 r/1''')
     s.lead(0, 88, -12); s.lead(1, 80, 0); s.hits(2, 70, 57, [0], 3.8); s.hits(3, 66, 53, [0, 1.5, 3], .5, 0, 9); s.bass(4, 90, 29, [(0, 'r'), (1.5, 'r'), (2, '5'), (3, 'o')], 0, 9, .5)
     s.drums([(36, 86, [0, 1.5, 2]), (38, 70, [1, 3]), (54, 52, [.5, 1.5, 2.5, 3.5])], 0, 8); s.drums([(49, 84, [0])], 0, 1); s.drums([(49, 84, [0]), (36, 90, [0, 2])], 8, 10); return s
 
-def bake(name, s, loop=True):
+def bake(name, s, loop=True, loud=.11):
     with tempfile.TemporaryDirectory() as d:
         open(d+'/a.mid', 'wb').write(s.midi(2 if loop else 1))
         subprocess.run(['fluidsynth', '-ni', '-g', '.5', '-r', '44100', '-o', 'synth.reverb.room-size=.5', '-F', d+'/a.wav', SF, d+'/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -245,7 +251,7 @@ def bake(name, s, loop=True):
         n = round(s.len*60/s.bpm*44100)
         if loop: a = a[n:2*n]                                  # 둘째 바퀴를 잘라 앞 바퀴의 울림이 자연스럽게 이어지게
         else: a = a[:n+44100]; a[-44100:] *= np.linspace(1, 0, 44100)[:, None]
-        a *= .11/np.sqrt((a**2).mean()); a = np.tanh(a*1.1)/1.1; peak = abs(a).max()
+        a *= loud/np.sqrt((a**2).mean()); a = np.tanh(a*1.1)/1.1; peak = abs(a).max()
         with wave.open(d+'/b.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes((np.clip(a, -.99, .99)*32767).astype('<i2').tobytes())
         os.makedirs(OUT, exist_ok=True); f = f'{OUT}/bgm_{name}.ogg'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', d+'/b.wav', '-ar', '32000', '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '1.5', f], check=True)
         # 강박에서 멜로디가 화음과 부딪히는 비율
@@ -254,3 +260,4 @@ def bake(name, s, loop=True):
 if __name__ == '__main__':
     for f in (title, day, night, rain, shop, finish):
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: bake(f.__name__, f(), f is not finish)
+    if len(sys.argv) < 2 or 'day' in sys.argv[1:]: bake('day1', day(1), loud=.05); bake('day2', day(2), loud=.065)

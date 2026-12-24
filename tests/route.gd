@@ -73,6 +73,46 @@ func run():
 		a.weather.moisture=0.
 		for f in a.audio.Index.AT:
 			if a.audio.clip(f).get_length()<.03: error=true
+		# 만질 수 있는 것을 모두 네 번씩 눌러 보고, 콩트 여덟 편과 춤을 끝까지 돌린다.
+		a.mode="walk"
+		var life=a.life
+		var kinds={}
+		for o in a.obstacles+life.things+a.folks+a.traffic+a.birds+[a.hero,life.buddy]:
+			for n in 4: life.respond(life.key_of(o),o,o.position+Vector2(0,-20))
+			kinds[life.key_of(o)]=1
+			if life.key_of(o)!="shop" and not life.REACT.has(life.key_of(o)):
+				print("No reaction ",life.key_of(o))
+				error=true
+		for table in life.REACT.values():
+			for row in table:
+				if not a.audio.Index.AT.has(row[1]): 
+					print("No sound ",row[1])
+					error=true
+		for row in life.SHOP.values():
+			for n in [1,4]:
+				if not a.audio.Index.AT.has(row[n]):
+					print("No sound ",row[n])
+					error=true
+		if kinds.size()<40: error=true
+		for n in 200: a._process(.05)
+		if life.springs.size()>0: error=true
+		for n in life.SKITS:
+			life.dance=0.
+			a.state.pos=a.HOME
+			life.start_skit(n)
+			for q in 400:
+				a.quiet=7.
+				a._process(.05)
+				if life.skit!=n: break
+			if life.skit==n:
+				print("Skit never ends ",n)
+				error=true
+		life.joy=100.
+		life.party()
+		for n in 380: a._process(.05)
+		if life.dance>0 or life.joy>60 or a.obstacles[0].scale!=Vector2.ONE: error=true
+		if a.audio.layers.stream_count!=3: error=true
+		print("reactions ",kinds.size()," skits ",life.SKITS)
 		a.mode="walk"
 		a.start_reels()
 		if not a.reels or a.intro<=0: error=true
