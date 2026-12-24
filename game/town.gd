@@ -1,29 +1,12 @@
 extends "res://ink.gd"
 
 static var ROAD
-const CARS=preload("res://pixel/cars.png")
-const LOCALS=preload("res://pixel/locals.png")
-const SHOPS=preload("res://pixel/shops.png")
-const HOMES=preload("res://pixel/homes.png")
-const BLOCKS=preload("res://pixel/blocks.png")
-const PROPS=preload("res://pixel/props.png")
-const DETAILS=preload("res://pixel/details.png")
 static var PAVING
 const SKY=preload("res://pixel/sky.png")
-const DETAILS_RECT=[
-[68,11,152,244],[317,45,142,209],[581,11,122,245],[813,57,168,186],[1072,23,155,233],[1312,23,185,232],
-[18,308,235,190],[290,351,199,127],[509,317,256,173],[796,298,202,201],[1061,286,171,210],[1289,317,232,167],
-[21,534,220,226],[292,546,192,199],[571,528,138,234],[797,535,173,221],[1027,528,236,235],[1323,572,168,185],
-[35,786,204,231],[277,786,223,230],[540,782,192,234],[763,821,221,174],[1008,802,269,196],[1314,785,205,227]]
 const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
  [0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],
  [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357]]
-const CROPS=[
- [[31,14,457,489],[534,10,458,493],[1045,12,461,489],[19,518,465,491],[528,519,473,488],[1037,521,468,488]],
- [[43,11,453,483],[528,11,474,487],[1039,8,473,492],[28,525,452,485],[513,521,490,489],[1041,521,462,489]],
- [[40,60,432,443],[562,11,418,490],[1041,5,468,496],[17,550,463,458],[512,536,512,469],[1054,514,453,501]]]
-const OBJECTS=[[38,38,451,466],[526,32,498,476],[1025,13,496,494],[23,521,472,479],[512,573,482,402],[1025,598,487,376]]
 var kind=""
 var data=[]
 var rain=0.
@@ -41,12 +24,10 @@ func c(value):
 	return super.c(value)
 
 func detail(id,x,y,h):
-	var src=DETAILS_RECT[id]
-	image_cell(DETAILS,src,x,y,h*src[2]/float(src[3]),h)
+	sized("det%d"%id,x,y,h)
 
 func prop(id,x,y,h):
-	var src=OBJECTS[id]
-	image_cell(PROPS,src,x,y,h*src[2]/float(src[3]),h)
+	sized("prop%d"%id,x,y,h)
 
 func _draw():
 	match kind:
@@ -86,30 +67,30 @@ func _draw():
 			detail(data[0],0,0,data[1])
 		"car": car(data[0])
 		"walker":
-			draw_set_transform(Vector2.ZERO,0,Vector2(.78,.78))
 			walker(data[0])
 		"bird": bird()
-		"hero": animal(0,0,data[0],.3965,data[1],data[2],data[3],data[4])
+		"hero": animal(0,0,data[0],1.0/GRID,data[1],data[2],data[3],data[4])
 
 func ground():
 	if not ROAD:
 		ROAD=Pixel.terrain(true)
 		PAVING=Pixel.terrain(false)
 	box(-3100,-2100,6200,4200,"e3a486")
-	for x in range(-8,8):
-		for y in range(-4,9):
-			draw_texture_rect(PAVING,Rect2(x*384,y*256,384,256),false)
+	for x in range(-15,15):
+		for y in range(-10,15):
+			draw_texture_rect(PAVING,Rect2(x*168,y*112,168,112),false)
 	for y in [-526,626]:
-		for r in range(-6,6):
-			draw_texture_rect(ROAD,Rect2(r*465,y-65,465,130),false)
-		box(-2400,y-65,4800,130,"aa718344")
+		draw_texture_rect(ROAD,Rect2(-2400,y-65,4800,130),true)
 		for a in [-1,1]: line(-2350,y+a*65,2350,y+a*65,W,3)
 		for x in [-1335,1160]:
 			for i in 8:
 				poly([x,y-62+i*16,x+32,y-62+i*16,x+24,y-46+i*16,x-8,y-46+i*16],W if i%2 else "efbb56")
 	for x in [-1040,1040]:
-		for r in range(-4,7): draw_texture_rect(ROAD,Rect2(x-60,r*328,120,328),false)
-		box(x-60,-1024,120,3000,"aa718344")
+		box(x-68,-1024,136,3000,"b98d78")
+		box(x-60,-1024,120,3000,"d8c3b4")
+		for i in 38:
+			line(x-60,-1000+i*76,x+60,-1000+i*76,"c4aa9c",2)
+		line(x,-1024,x,1976,"c4aa9c",2)
 		for y in range(-920,-400,100):
 			for i in 3: line(x-49,y+i*8,x+49,y+i*8,"efdfce",1.5)
 	for a in [-1,1]:
@@ -118,10 +99,12 @@ func ground():
 		for i in range(-33,34):
 			line(i*70,122*a-8,i*70,122*a+8,"968b80",1.3)
 			line(133*a,i*70,151*a,i*70,"968b80",1.3)
-	for i in range(-6,6):
-		draw_texture_rect(ROAD,Rect2(i*465,-114,465,228),false)
-	for i in range(-4,7):
-		draw_texture_rect(ROAD,Rect2(-133,i*328,266,328),false)
+	for i in range(-15,15):
+		for j in 3:
+			var tall=112 if j<2 else 4
+			draw_texture_rect_region(ROAD,Rect2(i*168,-114+j*112,168,tall),Rect2(0,0,96,tall*GRID))
+	for i in range(-10,18):
+		for j in 2: draw_texture_rect_region(ROAD,Rect2(-133+j*168,i*112,168 if j==0 else 98,112),Rect2(0,0,96 if j==0 else 56,64))
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76
 	for i in 110:
@@ -186,11 +169,6 @@ func ground():
 			detail(22,a*1612,i*111-782,66)
 	for i in 20: prop(3,-1620+i*174,1145,178)
 
-func glow(x,y,r,power):
-	if power<=.01: return
-	for i in range(1,6):
-		draw_circle(Vector2(x,y),r*i*.2,Color(1,.78,.36,power*.092))
-
 func shop(_title,j):
 	var f=FACADES[j]
 	var w=f[2]
@@ -199,7 +177,7 @@ func shop(_title,j):
 	var dx=sun*78
 	poly([-a,0,a,0,a+dx,26,-a+dx,26],"64576b32")
 	oval(0,0,a,8,"59465435")
-	image_cell([SHOPS,HOMES,BLOCKS][f[0]],CROPS[f[0]][f[1]],0,0,w,h)
+	cell("shop%d"%j,0,0)
 	if j==7:
 		for n in 8: line(-91+n*7,-82,-91+n*7,-49,"845c49",1.3)
 		line(-95,-54,-37,-54,"825443",2)
@@ -216,8 +194,6 @@ func shop(_title,j):
 		box(41,-24,57,16,"a15348",2)
 		for n in 6: line(46+n*9,-22,46+n*9,-10,"db835f",2)
 		for x in [45,89]: box(x,-8,5,8,"5d3440")
-		detail(7,-69,-h+28,23)
-		prop(4,41,-h+26,33)
 	if j==4:
 		box(-97,-45,69,44,"bae7e9",2)
 		box(-94,-42,63,10,"6593ac",1)
@@ -232,12 +208,6 @@ func shop(_title,j):
 			var fy=-h*.565+sin(n*13)*5
 			oval(fx,fy,6,4,"e9739e")
 			box(fx-2,fy-4,5,5,"ffdae5")
-	if season==1:
-		for n in 13:
-			var fx=-108+n*5
-			var fy=-h*.83+sin(n*13)*5
-			oval(fx,fy,9,6,"247860")
-			oval(fx,fy-4,6,4,"76bc62")
 	if season==3 or powder>.1:
 		var roof=-h*.872
 		for n in 12:
@@ -290,7 +260,6 @@ func shop(_title,j):
 				if sin(position.x+col*4+row*37+floor(local_hour))>.16:
 					draw_rect(Rect2(x-14,y-13,28,26),Color(1,.68,.22,dark*.65))
 					line(x,y-13,x,y+13,K,1)
-					glow(x,y,36,dark)
 	if evening>.01:
 		draw_rect(Rect2(-a,-h*.77,a*2,h*.74),Color(1,.48,.25,.055*evening))
 	if j in [0,1,2,3,4,5,6,8,9,10,11,13,15]:
@@ -314,19 +283,15 @@ func shop(_title,j):
 			draw_colored_polygon(PackedVector2Array([Vector2(-86,-82),Vector2(-50,-82),Vector2(32,-7),Vector2(-11,-7)]),Color(1,.62,.28,.21*evening))
 		draw_rect(Rect2(-xx-20,yy-16,42,32),Color(1,.82,.39,lit*.55))
 		line(-xx,yy-16,-xx,yy+16,"67534778",1.4)
-		glow(-xx,yy,48,lit)
 		if j!=15:
-			glow(0,-h*.46,94,lit*.78)
 			draw_rect(Rect2(-54,-h*.3,91,2),Color(1,.94,.68,lit*.72))
 			poly([5,-h*.32,40,-h*.32,-6,-17,-24,-17],"fffbdf20")
-			if j==9: glow(3,-44,114,dark)
 
 func station(n):
 	oval(0,-1,105,8,"56465243")
-	prop(0,0,0,168)
-	box(44,-120,26,25,"ffda66",2)
-	txt(57,-100,str(n),20)
-	glow(0,-72,68,dark)
+	prop(0,0,0,150)
+	box(42,-108,26,25,"ffda66",2)
+	txt(55,-88,str(n),20)
 
 func tree():
 	oval(sun*51,0,84,16,"50465a33")
@@ -339,12 +304,11 @@ func tree():
 
 func cart():
 	oval(0,0,106,11,"47394a3d")
-	prop(1,0,0,190)
-	detail(14,-90,4,56)
-	detail(15,75,-59,27)
+	prop(1,0,0,158)
+	detail(14,-82,4,56)
+	detail(15,66,-48,27)
 	for x in [-49,49]:
-		glow(x,-111,43,.26+dark+.12*sin(t*3))
-		if dark>.25: oval(x,-111,4,5,"fff8ab")
+		if dark>.25: oval(x*.84,-92,4,5,"fff8ab")
 func pole():
 	box(-6,-213,12,215,"92877a",3)
 	for i in 4: line(-5,-17-i*12,5,-29-i*12,"ffbc48",5)
@@ -360,34 +324,28 @@ func pole():
 
 	box(-6,-89,12,24,"f9eddb",1)
 	for i in 4: line(-4,-86+i*5,4,-86+i*5,"a94e35" if i==0 else "918270",1)
-	glow(44,-168,91,dark)
-const CAR_CELLS=[[28,154,469,293],[551,157,432,290],[1037,154,472,293],[14,652,473,298],[540,664,444,286],[1036,623,483,327]]
-const CAR_H=[88,81,91,93,82,95]
 func car(index):
-	var r=CAR_CELLS[index]
-	var h=CAR_H[index]
-	oval(0,0,70,10,"4d385738")
-	image_cell(CARS,r,0,1,h*r[2]/float(r[3]),h)
+	oval(0,0,64,9,"4d385738")
+	cell("car%d"%index,0,1)
 	if rain>.1:
 		for x in [-41,41]:
 			for i in 7:
 				var p=fposmod(t*2.8+i*.14,1.)
 				box(x-p*35,2-52*p*(1.-p),4,3,"b5ddea95")
 	if dark>.1:
-		glow(62,-26,24,dark)
 		draw_colored_polygon(PackedVector2Array([Vector2(62,-28),Vector2(168,-24),Vector2(172,7),Vector2(62,-18)]),Color(1,.88,.6,.15*dark))
 
 func walker(index):
 	var i=(int(t*7)+index)%4
-	oval(0,0,25,6,"493b533d")
-	image_cell(LOCALS,[384*i,341*index,384,341],0,0,110,97)
+	oval(0,0,20,5,"493b533d")
+	image_cell(CAST,[CW*i,CH*(6+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
 
 	if rain>.1:
 		var color=["e55561","fad274","78c8cd"][index]
-		line(21,-44,21,-98,K,4)
-		poly([-25,-86,-18,-103,0,-115,21,-119,43,-113,58,-100,65,-86],color,3)
-		path([-7,-86,0,-106,21,-119,38,-106,49,-86],"7b405876",2)
-		box(19,-122,4,6,K)
+		line(20,-42,20,-100,K,3)
+		poly([-34,-98,-26,-114,-6,-125,14,-128,36,-123,52,-111,60,-98],color,3)
+		path([-12,-98,-4,-115,14,-128,32,-115,42,-98],"7b405876",2)
+		box(12,-132,4,6,K)
 
 func bird():
 	var up=int(t*3)%6>1 or flying

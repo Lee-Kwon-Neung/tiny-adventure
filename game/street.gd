@@ -14,6 +14,7 @@ var layer=Node2D.new()
 var lights=ShaderMaterial.new()
 var scene_pixels=SubViewport.new()
 var view=Sprite2D.new()
+var floor_view=SubViewport.new()
 var base_px=Vector2.ZERO
 var hero
 var traffic=[]
@@ -26,9 +27,11 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["635e9e","ffd9b8","fffef7","fff1d8","ffe3d1","dd9dbe","9885bc","635e9e"]
+const LIGHT=["6f6cb4","ffd9b8","fffef7","fff1d8","ffe6cf","e3a3bd","a08fd0","6f6cb4"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
+# 불빛은 더하기 합성으로 따로 그려 밤에도 맑게 보인다.
+var lamps=Node2D.new()
 var weather=preload("res://weather.gd").new()
 var season_pick=-1
 var weather_pick=-1
@@ -102,9 +105,32 @@ func _ready():
 	add_child(view)
 	weather.show_behind_parent=true
 	add_child(weather)
+	lamps.show_behind_parent=true
+	lamps.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	var shine=CanvasItemMaterial.new()
+	shine.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+	lamps.material=shine
+	lamps.draw.connect(weather.draw_lamps.bind(lamps))
+	add_child(lamps)
 	weather.setup(self)
-	var ground=add_item("street",0,0)
-	ground.z_index=-5
+	# 바닥은 시작할 때 한 번만 그려 두고 이후에는 그림 한 장으로 쓴다.
+	var land=Rect2(-2205,-1024,4410,2730.0)
+	floor_view.size=Vector2i(land.size*GRID)
+	floor_view.disable_3d=true
+	floor_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(floor_view)
+	var ground=Town.new()
+	ground.kind="street"
+	ground.scale=Vector2.ONE*GRID
+	ground.position=-land.position*GRID
+	floor_view.add_child(ground)
+	var carpet=Sprite2D.new()
+	carpet.centered=false
+	carpet.texture=floor_view.get_texture()
+	carpet.position=land.position
+	carpet.scale=Vector2.ONE/GRID
+	carpet.z_index=-5
+	layer.add_child(carpet)
 	add_item("grove",0,0).z_index=-4
 	skyline=add_item("sky",0,-1017)
 	skyline.z_index=-4
@@ -269,9 +295,11 @@ func _process(dt):
 	dt=min(dt,.08)
 	t+=dt
 	var res=get_viewport_rect().size
-	factor=clamp(min(res.x/410.0,res.y/650.0),.68,1.65)
+	factor=clamp(min(res.x/410.0,res.y/650.0),.68,3.4)
 	screen=res/factor
-	world_scale=clamp(min(screen.x/690.0,screen.y/625.0),.83 if screen.y>screen.x else .62,1.09)
+	# 세로 화면은 릴스처럼 인물 가까이, 가로 화면은 거리가 넓게 보이도록 정수 배율을 고른다.
+	var pixel=maxi(1,roundi(min(res.x/270.0,res.y/480.0) if res.y>res.x else min(res.x/560.0,res.y/330.0)))
+	world_scale=pixel*GRID/factor
 	moving=0
 	if mode=="walk":
 		elapsed+=dt
@@ -299,13 +327,12 @@ func _process(dt):
 	var cam_goal=state.pos if mode!="select" else Vector2(611,-149)
 	camera=camera.lerp(cam_goal,1-exp(-dt*9))
 	# Keep movement in world units. Present a pixel grid independently of the HUD.
-	var pixel=maxi(1,roundi(world_scale*factor*1.68))
 	var extent=Vector2i((res/pixel).ceil())
 	if scene_pixels.size!=extent: scene_pixels.size=extent
 	view.scale=Vector2.ONE*pixel
 	view.visible=mode!="select"
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS if view.visible else SubViewport.UPDATE_DISABLED
-	layer.scale=Vector2.ONE*world_scale*factor/pixel
+	layer.scale=Vector2.ONE*GRID
 	layer.position=((screen*Vector2(.5,.63)-camera*world_scale)*factor/pixel).round()
 	base_px=layer.position*pixel/factor
 	hero.visible=mode!="select"
@@ -322,23 +349,24 @@ func _process(dt):
 	hero.idle=quiet
 	hero.cold=weather.season==3 or weather.snow>.1
 	hero.queue_redraw()
+	var beat=int(t*8)!=int((t-dt)*8)
 	for i in 6:
 		var a=1 if i%2==0 else -1
 		var car=traffic[i]
 		car.position=Vector2(a*(fposmod(t*154+i*611,3666)-1833),a*61)
-		car.scale=Vector2(a*.9,.9)
+		car.scale=Vector2(a,1)
 		car.t=t
 		car.rain=weather.moisture
 		car.dark=night
-		car.queue_redraw()
+		if beat: car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
 		var f=folks[i]
 		f.position=Vector2(a*(fposmod(t*48+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
-		f.scale=Vector2(a*.75,.75)
+		f.scale=Vector2(a,1)
 		f.rain=weather.moisture
 		f.modulate.a=move_toward(f.modulate.a,.34 if (f.position-state.pos).length()<58 else 1.0,dt*6)
 		f.t=t
-		f.queue_redraw()
+		if beat: f.queue_redraw()
 	for i in birds.size():
 		var bird=birds[i]
 		var home=Vector2(122+i*35,311+sin(i*9)*20)
@@ -375,7 +403,7 @@ func update_light(dt):
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
 	hero.modulate=Color.WHITE.lerp(Color(1.52,1.48,1.23),night)
-	var tick=int(t*9)
+	var tick=int(t*6)
 	if tick==lighting_tick: return
 	lighting_tick=tick
 	lights.set_shader_parameter("dusk",night)
@@ -464,17 +492,17 @@ func _draw():
 				var a=x-60+fposmod(n*47,120)
 				var b=-14+fposmod(n*13,107)
 				if abs(a-x)>39: star(a,b,1.3,W)
-			animal(x,108,i,.86,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
+			animal(x,107,i,2.5,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
 			paper(x-66,119,132,39,K)
 			txt(x,146,["사자","토끼"][i],22,W)
 			buttons[["lion","bun"][i]]=Rect2(Vector2(cx,cy)+Vector2(x-82,-38)*s,Vector2(164,211)*s)
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v0.5",13,"ffda8c")
+		txt(0,264,"v0.6",13,"ffda8c")
 		return
 	for i in spots.size():
-		var q=base+(spots[i]-Vector2(0,(186 if i==0 else 209 if i==1 else 67)+sin(t*3+i)*4))*world_scale
+		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
 		if mode!="walk" or i in state.stamps or q.x<14 or q.x>u-14 or q.y<18: continue
 		paper(q.x-13,q.y-15,26,30,"ffcf58")
 		txt(q.x,q.y+7,"!",19)
@@ -526,8 +554,8 @@ func _draw():
 		oval(px,v-137,33,33,"ffdb92",1.6)
 		var k=state.hero
 		var cut=FRAMES[k][1].duplicate()
-		cut[3]=32
-		image_cell(ACTORS[k],cut,px,v-115,65,52)
+		cut[3]=36
+		image_cell(ACTORS[k],cut,px,v-112,72,54)
 		if page: hearts(px+20,v-164,3)
 		txt(cx,v-114,PLACES[near],19,"b34732")
 		var size=21

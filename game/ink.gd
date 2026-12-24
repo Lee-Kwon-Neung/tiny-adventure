@@ -34,6 +34,10 @@ func box(x,y,b,h,col,w=0.0,r=0,ink=K):
 		draw_rect(rect,c(col))
 		if w: draw_rect(rect,c(ink),false,w*.8)
 func oval(x,y,rx,ry,col,w=0.0,ink=K):
+	# 같은 그림판을 쓰는 사각형은 한 번에 묶여 그려져 다각형보다 훨씬 가볍다.
+	if DISC and w==0.0:
+		draw_texture_rect(DISC,Rect2(x-rx,y-ry,rx*2,ry*2),false,c(col))
+		return
 	var p=PackedVector2Array()
 	for i in 32: p.append(Vector2(x+rx*cos(i*PI/16),y+ry*sin(i*PI/16)))
 	draw_colored_polygon(p,c(col))
@@ -68,8 +72,17 @@ func brush(a,fill="",width=2.5,ink=K):
 	if width: draw_polyline(out,c(ink),width,false)
 
 const Pixel=preload("res://pixel.gd")
+const Cells=preload("res://cells.gd")
+const CAST=preload("res://toon/cast.png")
+const ATLAS=preload("res://toon/atlas.png")
+# 월드 1 단위를 화면 도트 4/7개로 고정해 원화 도트와 화면 도트를 1:1로 맞춘다.
+const GRID=4.0/7.0
+const CW=48.0
+const CH=56.0
 static var FRAMES=[]
 static var ACTORS=[]
+static var DISC
+static var HALO
 var idle=0.0
 var cold=false
 var stride=0.0
@@ -78,12 +91,28 @@ var side=false
 
 func make_cels():
 	if ACTORS.size()>0: return
+	DISC=Pixel.disc()
+	HALO=Pixel.halo()
 	for k in 2:
-		ACTORS.append(Pixel.new().bake(k==1))
+		ACTORS.append(CAST)
 		var cells=[]
 		for row in 3:
-			for col in 5: cells.append([col*40,row*44,40,44])
+			for col in 5: cells.append([col*CW,(k*3+row)*CH,CW,CH])
 		FRAMES.append(cells)
+
+# 원화 한 도트가 화면 한 도트가 되는 크기로만 그린다. (x, y)는 바닥 중앙.
+func cell(id,x,y):
+	var r=Cells.AT[id]
+	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/GRID,y-(r[3]-1)/GRID,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]))
+
+func sized(id,x,y,h):
+	var best=0
+	for v in Cells.HEIGHTS[id]:
+		if best==0 or abs(v-h)<abs(best-h): best=v
+	cell(id+"_%d"%best,x,y)
+
+func halo(x,y,r,color):
+	draw_texture_rect(HALO,Rect2(x-r,y-r,r*2,r*2),false,color)
 
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0],area[1],area[2],area[3]),shade)
@@ -91,40 +120,36 @@ func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
 	var row=2 if back else (1 if side else 0)
 	var phase=fposmod(t+k*.7,3.8)
-	var step=int(stride*.74)%4 if run else (4 if phase>3.55 else 1)
+	var step=int(stride*.74)%4 if run else (4 if phase>3.4 or phase<1.7 else 1)
 	var flip=face if side else 1
-	var px=scale1*3.64
-	var shift=px if (run and step%2==1) or (not run and phase<.95) else 0
-	oval(x,y-1,px*11,px*2,"40294361")
+	var px=scale1
+	oval(x,y-1,px*12,px*2.6,"40294361")
 	var pivot=Vector2(x,y)
-	draw_set_transform((offset+pivot*ratio).round(),0,Vector2(flip,1)*ratio)
-	var cell=FRAMES[k][5*row+step]
+	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio)
+	var cut=FRAMES[k][5*row+step]
 	var rest=fposmod(idle,12.)
 	var trick=not run and not back and not eat and rest>5. and rest<6.6
-	if k and trick:
-		var fold=round(6*sin((rest-5.)*PI/1.6))
-		image_cell(ACTORS[k],[cell[0],cell[1],40,14],-fold*px*.45,-29*px,40*px,(14-fold)*px)
-		image_cell(ACTORS[k],[cell[0],cell[1]+14,40,30],0,px,40*px,30*px)
-	else:
-		image_cell(ACTORS[k],cell,0,px,40*px,44*px-shift)
-	if trick and not k:
-		var lift=sin((rest-5.)*PI/1.6)
-		var palm=Vector2(9,-11-10*lift)*px
-		box(palm.x-3*px,palm.y-3*px,6*px,6*px,"ffcc62",1)
-		if lift>.8:
-			box(4*px,-26*px,px,7*px,W)
-			box(px,-23*px,7*px,px,W)
+	var hop=roundf(absf(sin((rest-5.)*PI/.8))*3)*px if trick else 0.
+	# 숨쉬기: 머리와 몸통 위쪽만 한 도트 내려온다.
+	var dip=px if not run and not trick and phase<.95 else 0.
+	image_cell(ACTORS[k],[cut[0],cut[1],CW,40],0,-13*px+dip-hop,CW*px,40*px)
+	image_cell(ACTORS[k],[cut[0],cut[1]+40,CW,16],0,3*px-hop,CW*px,16*px)
+	if trick:
+		# 만화식 반짝 표정선
+		for i in 3:
+			var a=-PI*.5+(i-1)*.55
+			var p=Vector2(cos(a),sin(a))*px
+			for n in [31,34]: box((p.x*n)-px,-19*px+p.y*n-px-hop,px*2,px*2,W)
 	if not back and not eat and rest>8 and rest<9.6:
-		oval((11 if side else 1)*px,-17*px,2*px,3*px,K)
-		txt(14*px,-32*px,"z",13,W)
+		txt(17*px,-42*px,"z",13,W)
 	if not back and (cold or eat):
 		for n in 3:
 			var breath=fposmod(t*1.25+n*.23,1.)
 			if breath<.74:
-				var at=Vector2((13 if side else 5)+breath*14,-18-9*breath)*px
-				draw_rect(Rect2(at,Vector2.ONE*px*(2+4*breath)),Color(1,.98,.92,.8-breath))
+				var at=(Vector2((14 if side else 6)+breath*14,-22-9*breath)).round()*px
+				draw_rect(Rect2(at,Vector2.ONE*px*roundf(2+4*breath)),Color(1,.98,.92,.8-breath))
 	if eat and not back:
-		var bite=Vector2(10 if side else 1,-15+int(t*5)%2)*px
-		draw_set_transform(offset+(pivot+Vector2(bite.x*flip,bite.y))*ratio,0,Vector2(flip,1)*ratio*px*.56)
+		var bite=Vector2(11 if side else 1,-20+int(t*5)%2)*px
+		draw_set_transform(offset+(pivot+Vector2(bite.x*flip,bite.y))*ratio,0,Vector2(flip,1)*ratio*px*.62)
 		fish(0,0)
 	draw_set_transform(offset,0,Vector2.ONE*ratio)

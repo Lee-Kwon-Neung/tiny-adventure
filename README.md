@@ -1,6 +1,6 @@
 # 타이니 어드벤쳐 | Tiny Adventure
 
-**0.5 · 서울 산책 01 — 대흥역의 사계절**
+**0.6 · 서울 산책 01 — 대흥역의 사계절**
 사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점에 들러 도장 다섯 개를 모아 보자. 현재 세션에서만 유지한다. 픽셀로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
 
 ## 산책하기
@@ -19,9 +19,10 @@ game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체
 
 - game/street.gd — 이동, 충돌, 대화, 수첩, 입력과 시간
 - game/ink.gd, town.gd — 선화, 캐릭터와 거리 장식
-- game/pixel/ — 거리와 인물 도트 원화 8장. [원화 제작 기록](ART_PROMPTS.md)
-- game/weather.gd — 거리용 64색 팔레트, 계절과 강수, 반사와 조명
-- game/pixel.gd — 주인공 30컷, 보도와 도로 타일. 기존 game/art는 0.2 보존용이다.
+- game/toon/, cells.gd — 게임이 실제로 쓰는 1:1 도트 그림과 위치표. tools/art.py가 만든다.
+- game/pixel/ — 굽기 전 원화 8장. 하늘만 게임에서 직접 쓴다. [원화 제작 기록](ART_PROMPTS.md)
+- game/weather.gd — 계절과 강수, 반사와 조명
+- game/pixel.gd — 보도와 도로 타일, 원과 불빛 무늬. 기존 game/art는 0.2 보존용이다.
 - tools/music.cjs — node tools/music.cjs로 산책곡과 종소리 재생성
 - tools/lan.cjs — Godot 4.5.1 단일 스레드용 웹 내보내기 후처리. 192.168.x.x의 HTTP 데모에서는 엔진의 HTTPS 요구 항목만 별도 처리하고 AudioWorklet이 없으면 엔진의 기존 오디오 경로를 쓴다. 이 경로는 브라우저에 따라 지원되지 않을 수 있다. 외부 서비스나 로그인은 HTTPS를 사용한다.
 - tests/route.gd — game 폴더에서 Godot 콘솔 실행 파일에 --headless --log-file ../build/route.log --script ../tests/route.gd 옵션을 준다.
@@ -31,10 +32,12 @@ game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체
 
 이 PC에서 Godot과 웹 템플릿은 사용자 문서의 Codex/DuoStudio/Godot 폴더에 배치했다. 다른 PC에서는 같은 버전, 같은 위치, _sc_ 파일, editor_data/export_templates/4.5.1.stable/web_nothreads_release.zip과 Node.js, Git, GitHub CLI가 필요하다. Tomcat 10.1의 webapps/adventure에만 배포한다. GitHub에는 엔진, 웹 빌드, 개인 설정을 올리지 않는다.
 
+**평소에는 AI가 적용과 업로드까지 하므로 아래 배치 파일을 누를 필요가 없다.** 순서는 [AGENTS.md](AGENTS.md)에 있다. 배치 파일은 직접 하고 싶을 때나 복구할 때 쓴다.
+
 1. 시작 전 check.bat로 변경 확인. 로컬 변경이 없을 때 pull.bat로 최신 커밋을 받고 빌드한다. 이미 최신이면 필요 시 apply.bat를 별도로 실행한다.
 2. 개발 후 apply.bat로 빌드하고 화면을 확인한다. 기존 배포본 백업 위치는 .git/deploy-backups다.
-3. 소유자가 push.bat에서 파일을 검토한다. 첫 YES는 로컬 커밋, 두 번째 YES는 공개 업로드다. 이미 커밋했다면 업로드만 확인한다.
-4. rollback.bat는 직전 버전으로 돌아가는 새 로컬 커밋을 만든다. 첫 커밋만 있으면 사용할 수 없다. 원격 전송은 별도다.
+3. 소유자가 push.bat에서 파일을 검토한다. 첫 YES는 로컬 커밋, 두 번째 YES는 GitHub 업로드다. 두 번째 확인 문구에 공개 또는 비공개가 표시된다. 이미 커밋했다면 업로드만 확인한다.
+4. rollback.bat는 최근 게임 버전 목록에서 번호를 고르면 game과 tests만 그 버전으로 되돌리는 새 로컬 커밋을 만들고 빌드한다. 문서와 도구는 유지한다. 원격 전송은 별도다.
 
 공개 저장소의 임의 코드는 다운로드 전에 검토한다. 업데이트 중 오류가 나면 변경 상태를 확인하고 재빌드한다. 강제 덮어쓰기를 사용하지 않는다. 게임 코드 재료와 실제 배포본의 버전은 별도로 확인한다.
 
