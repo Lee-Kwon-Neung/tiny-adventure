@@ -1,7 +1,7 @@
 # 타이니 어드벤쳐 | Tiny Adventure
 
-**1.0 · 서울 산책 01 — 대흥역의 사계절**
-사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점에 들러 도장 다섯 개를 모아 보자. 현재 세션에서만 유지한다. 픽셀로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
+**1.3 · 서울 산책 01 — 대흥역의 사계절**
+사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점, 경의선숲길, 언덕 계단에 들러 도장 일곱 개를 모아 보자. 현재 세션에서만 유지한다. 픽셀로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
 
 ## 산책하기
 
@@ -21,12 +21,13 @@ game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체
 
 - game/street.gd — 이동, 충돌, 대화, 수첩, 입력과 시간
 - game/ink.gd, town.gd — 선화, 캐릭터와 거리 장식
-- game/toon/, cells.gd — 게임이 실제로 쓰는 1:1 도트 그림과 위치표. tools/art.py(배경), cast.py(인물), scene.py(가게 안과 음식)가 만든다.
+- game/toon/, cells.gd — 게임이 실제로 쓰는 도트 그림과 위치표. tools/art.py(배경), cast.py(인물), scene.py(가게 안과 음식)가 만든다.
 - game/stage.gd — 집중선, 효과 글자, 릴스 자막 여백
 - game/pixel/ — 옛 원화 8장. 보존만 하고 쓰지 않는다. [원화 제작 기록](ART_PROMPTS.md)
 - game/weather.gd — 계절과 강수, 반사와 조명
 - game/pixel.gd — 보도와 도로 타일, 원과 불빛 무늬. 기존 game/art는 0.2 보존용이다.
-- tools/music.cjs — node tools/music.cjs로 산책곡과 종소리 재생성
+- game/comic.gd — 이야기 끝의 네 컷 만화
+- game/sound.gd, sound/, sfx.gd — 배경음 여섯 곡과 효과음. tools/music.py와 tools/sfx.py가 만든다. 악기 소리는 [FluidR3 GM](https://packages.debian.org/fluid-soundfont-gm)(MIT, Frank Wen)을 썼고 멜로디는 새로 썼다. 옛 tools/music.cjs와 walk.wav, bell.wav는 보존용이다.
 - tools/lan.cjs — Godot 4.5.1 단일 스레드용 웹 내보내기 후처리. 192.168.x.x의 HTTP 데모에서는 엔진의 HTTPS 요구 항목만 별도 처리하고 AudioWorklet이 없으면 엔진의 기존 오디오 경로를 쓴다. 이 경로는 브라우저에 따라 지원되지 않을 수 있다. 외부 서비스나 로그인은 HTTPS를 사용한다.
 - tests/route.gd — game 폴더에서 Godot 콘솔 실행 파일에 --headless --log-file ../build/route.log --script ../tests/route.gd 옵션을 준다.
 - tests/scene.cjs — Tomcat을 먼저 실행하고 Playwright와 Chrome을 준비한다. node tests/scene.cjs phone screens 또는 node tests/scene.cjs desk screens로 화면을 기록한다.

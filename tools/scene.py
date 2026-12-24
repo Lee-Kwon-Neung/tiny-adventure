@@ -9,9 +9,15 @@ W, H = 480, 124
 def base(wall, floor, seed, fy=92):
     c = Cel(W, H); m = c.mask(R(0, 0, W, H)); c.fill(m, wall); c.wash(m, seed, 40, 7); f = c.mask(R(0, fy, W, H)); c.fill(f, floor); c.wash(f, seed+1, 30, 7); c.pen([(0, fy), (W, fy)], w=1.6); return c
 
-def subway():
+def tracks():
+    """열차가 들어오기 전의 승강장"""
+    c = subway(False); return c
+def subway(train=True):
     c = base('cfd8d6', 'b9b3ab', 1, 98); [c.pen([(q, 0), (q, 97)], 'b4c0be') for q in range(0, W, 30)]; [c.pen([(0, q), (W, q)], 'b4c0be') for q in (22, 44, 66)]
     c.shape('c98d3f', R(-4, 6, W+8, 9)); text(c, W/2, 18, '대흥', '5a4436', 26); c.shape('e8d3b0', R(168, 20, 144, 30, 3), line=False) if False else None
+    if not train:
+        c.fill(c.mask(R(0, 46, W, 52)), '6f6a72'); [c.fill(c.mask(R(q, 46, 8, 46)), '615c65') for q in range(10, W, 60)]; c.fill(c.mask(R(0, 88, W, 3), R(0, 94, W, 2)), 'b9b4b0'); [c.lit(LIT2, R(q, 54, 26, 5, 1)) for q in range(34, W, 120)]
+        c.fill(c.mask(R(0, 100, W, 5)), 'f0c95e'); return c
     m = c.shape('d8d4c8', R(-6, 46, W+12, 46, 6)); c.fill(m & c.mask(R(-6, 74, W+12, 7)), 'b5793a')
     for q in range(8, W, 78): c.shape('f0c98a', R(q, 50, 26, 40, 1)); c.pen([(q+13, 50), (q+13, 89)]); c.lit(LIT2, R(q+34, 53, 34, 16, 3)); c.shape('6a5a58', E(q+44, 63, 4, 4), E(q+58, 62, 4, 4), line=False)
     c.fill(c.mask(R(0, 100, W, 5)), 'f0c95e'); [c.pen([(q, 34+(q*7) % 50), (q+26, 34+(q*7) % 50)], 'f7f4ea') for q in range(0, W, 47)]; return c
@@ -46,13 +52,23 @@ def paper():
             u += k+3; i += 1
     for i, q in enumerate(range(20, W, 54)): c.pen([(q, 0), (q, 4)]); cast.star(c, q, 9, 6, ('f0c04f', 'e8a0a4', '9ccab0')[i % 3])
     return c
+def park():
+    """경의선숲길: 옛 철길과 나무, 산책로"""
+    c = base('cfe3e4', 'a9bf86', 11, 78); [c.fill(c.mask(E(q, 78, 60, 26)), 'b4cba0') for q in range(0, W+60, 90)]; [(c.shape(('f0e6d2', 'dcaa8e', 'd8d4c8')[i % 3], R(q, 26-(i % 3)*8, 46, 60)), [window(c, q+8+k*18, 34-(i % 3)*8, 9, 10, (i+k) % 2 == 0) for k in range(2)]) for i, q in enumerate(range(20, W, 150))]
+    for i, q in enumerate(range(-10, W, 74)): c.shape('a37f68', R(q+16, 40, 7, 46)); art.clump(c, [(q+20, 24, 26, 16), (q+4, 36, 18, 11), (q+38, 36, 18, 11)], ('ffd45e', 'ee9a55', '9cba7c')[i % 3], ('ffe48e', 'f6b57c', 'b4cd92')[i % 3], i)
+    m = c.mask(R(0, 88, W, 14)); c.fill(m, 'dcc9a6'); [c.fill(c.mask(R(q, 106, 6, 14)), '9a7a5c') for q in range(0, W, 14)]; c.fill(c.mask(R(0, 108, W, 2), R(0, 116, W, 2)), '8d959a'); [c.fill(c.mask(E((q*53) % W, 84+(q*17) % 36, 2.6, 1.6)), ('f0c04f', 'e8925a')[q % 2]) for q in range(50)]; return c
+def hill():
+    """언덕 위에서 본 서울: 지붕들과 탑이 선 산"""
+    c = base('f3c9a6', 'b9ad98', 13, 104); [c.fill(c.mask(R(0, y, W, 60)), q) for y, q in ((26, 'f6d4ac'), (46, 'f9e0b8'))]; c.fill(c.mask(P((0, 84), (90, 62), (190, 72), (280, 40), (330, 36), (400, 58), (W, 70), (W, 124), (0, 124))), 'a9a3bd'); c.fill(c.mask(R(303, 6, 3, 34), E(304.5, 20, 6, 5), R(301, 24, 7, 6)), '8a84a4'); c.lit('fff3d2', E(120, 40, 12, 12))
+    for i in range(26): q = (i*47) % W; y = 66+(i*13) % 22; k = 26+(i*7) % 18; c.shape(('f0e6d2', 'dcaa8e', 'd8d4c8', 'c9b7a0')[i % 4], R(q, y+8, k, 40)); c.shape(('c0705c', '7d858c', '6fae90')[i % 3], P((q-3, y+9), (q+5, y), (q+k-5, y), (q+k+3, y+9))); c.lit(LIT2, R(q+6, y+14, 6, 6)) if i % 2 else None
+    c.shape('8d959a', R(-4, 100, W+8, 4)); [c.shape('8d959a', R(q, 100, 4, 26)) for q in range(12, W, 38)]; return c
 
 FW = 168
 def plate(c, x, y, rx, ry): c.shape('fbf6ea', E(x, y, rx, ry)); c.arc(x, y, rx*.8, ry*.78, 0, 360, 'd9cfc0', 1.4)
 def steam(c, xs, y): [c.pen([(x, y), (x+5, y-7), (x-1, y-14), (x+4, y-21)], 'fffaf0', 3) for x in xs]
 def food(k):
-    c = Cel(FW, H); m = c.mask(R(0, 0, FW, H)); c.fill(m, ('f3c97e', 'e9a08c', 'a9cfd3', 'd3bfe0')[k])
-    for i in range(18): a = i*math.tau/18; c.fill(m & c.mask(P((84, 64), (84+190*math.cos(a), 64+190*math.sin(a)), (84+190*math.cos(a+.17), 64+190*math.sin(a+.17)))), ('f8daa0', 'f2b9a6', 'c3dfe2', 'e3d3ec')[k])
+    c = Cel(FW, H); m = c.mask(R(0, 0, FW, H)); c.fill(m, ('f3c97e', 'e9a08c', 'a9cfd3', 'd3bfe0', 'c3d8a0', 'f3b98c')[k])
+    for i in range(18): a = i*math.tau/18; c.fill(m & c.mask(P((84, 64), (84+190*math.cos(a), 64+190*math.sin(a)), (84+190*math.cos(a+.17), 64+190*math.sin(a+.17)))), ('f8daa0', 'f2b9a6', 'c3dfe2', 'e3d3ec', 'd8e6bc', 'f8d0a8')[k])
     cast.INK = (62, 40, 48)
     if k == 0:                                                 # 반으로 가른 붕어빵
         for d, x in ((-1, 50), (1, 118)):
@@ -73,12 +89,18 @@ def food(k):
         c.shape('dd7f3e', E(68, 62, 18, 17)); c.shape('f7cd6b', E(68, 63, 11, 11)); c.fill(c.mask(R(59, 58, 8, 5, 2), R(69, 58, 8, 5, 2)), cast.INK); c.arc(68, 67, 4, 3, 10, 170); c.shape('fdf6ea', R(94, 54, 24, 20, 5), L(6, (100, 54), (99, 40)), L(6, (112, 54), (113, 40))); [c.fill(c.mask(E(q, 62, 1.6, 2.2)), cast.INK) for q in (101, 111)]; c.arc(106, 66, 3, 2.4, 10, 170)
         c.pen([(62, 80), (58, 94)], w=2); c.pen([(74, 80), (78, 94)], w=2); c.pen([(100, 76), (97, 92)], w=2); c.pen([(112, 76), (115, 92)], w=2); [cast.star(c, x, y, r, q) for x, y, r, q in ((140, 22, 13, 'f0c04f'), (32, 104, 10, 'e8877a'), (148, 88, 9, '86b09a'))]
         c.shape('d9584e', L(6, (150, 50), (160, 70))); c.shape('f4cfa8', P((158, 68), (163, 66), (164, 76)))
+    if k == 4:                                                 # 낙엽을 쓴 강아지 콩이
+        [c.shape('f3e6cf', L(13, (x, 84), (x, 106))) for x in (64, 104)]; c.shape('f3e6cf', E(84, 88, 32, 20)); c.shape('f3e6cf', L(9, (114, 84), (130, 66))); c.shape('f3e6cf', E(78, 52, 34, 29)); [c.shape('c58a5c', E(x, 54, 10, 20)) for x in (45, 111)]; [c.fill(c.mask(E(x, 49, 3.4, 4.4)), cast.INK) for x in (66, 90)]; [c.fill(c.mask(E(x-1, 47, 1.2, 1.4)), 'ffffff') for x in (66, 90)]; c.shape(cast.INK, E(78, 58, 5, 3.6), line=False); c.shape('b8434a', P((70, 65), (86, 65), (82, 74), (74, 74))); c.shape('f29a92', E(78, 74, 5, 6)); [c.fill(c.mask(E(x, 60, 5, 3)), 'f2a08e') for x in (56, 100)]
+        c.shape('f0c04f', P((78, 25), (60, 14), (68, 6), (78, 10), (88, 6), (96, 14))); c.pen([(78, 25), (78, 31)], 'c08f36', 2.4); [c.shape(q, P((x, y), (x-8, y-6), (x, y-11), (x+8, y-6))) for x, y, q in ((24, 34, 'e8925a'), (146, 32, 'f0c04f'), (20, 96, 'f0c04f'), (150, 100, 'e8925a'))]
+    if k == 5:                                                 # 계단 꼭대기에서 본 노을
+        c.fill(m & c.mask(P((0, 78), (50, 58), (96, 40), (130, 56), (FW, 66), (FW, H), (0, H))), 'b08fa8'); c.lit('fff0c0', E(46, 36, 16, 16)); c.shape('8d7a9a', R(94, 12, 4, 30)); c.shape('8d7a9a', E(96, 24, 8, 6))
+        for i in range(15): q = (i*37) % 160; y = 68+(i*11) % 34; u = 24+(i*5) % 14; c.shape(('f0e6d2', 'dcaa8e', 'd8d4c8')[i % 3], R(q, y+8, u, 60)); c.shape(('c0705c', '7d858c', '6fae90')[i % 3], P((q-3, y+9), (q+4, y), (q+u-4, y), (q+u+3, y+9))); c.lit(LIT2, R(q+6, y+15, 7, 7))
     cast.INK = art.INK; return c
 
 def main():
-    out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*5*D))
-    for i, f in enumerate((subway, bungeo, snack, store, paper)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
-    rooms.save(os.path.join(out, 'rooms.png')); foods = Image.new('RGB', (FW*4*D, H*D))
-    for k in range(4): c = food(k); c.wobble(k+80, .8); foods.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
+    out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*8*D))
+    for i, f in enumerate((subway, bungeo, snack, store, paper, park, hill, tracks)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
+    rooms.save(os.path.join(out, 'rooms.png')); foods = Image.new('RGB', (FW*6*D, H*D))
+    for k in range(6): c = food(k); c.wobble(k+80, .8); foods.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
     foods.save(os.path.join(out, 'food.png')); print('rooms', rooms.size, 'food', foods.size)
 if __name__ == '__main__': main()

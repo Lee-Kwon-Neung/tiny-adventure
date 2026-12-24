@@ -52,6 +52,7 @@ def main():
     t = T(2.2); clack = sum(np.exp(-((t-q) % .55)*60)*((t % .55) >= 0) for q in (0, .11)); save('train', noise(2.2, 40, 420)*np.sin(np.pi*t/2.2)*.9+noise(2.2, 700, 2600)*clack*.22*np.sin(np.pi*t/2.2), .5)
     save('signal', mix(1.0, *[(i*.25, env(T(.12), .004, 16)*osc((1046 if i % 2 == 0 else 880), T(.12))) for i in range(4)]), .22)
     t = T(.5); f = 560+260*np.sin(np.pi*np.minimum(t/.42, 1))-90*t; save('meow', vowel(f, .5, 1000, 2300, 3)*np.sin(np.pi*np.minimum(t/.5, 1))**.5, .34)
+    t = T(.13); save('bark', mix(.42, *[(q, vowel(330*p+190*np.exp(-28*t), .13, 750, 1500, 4)) for q, p in ((0, 1), (.2, 1.08))]), .42)
     save('chirp', mix(.6, *[(q, env(T(.07), .008, 22)*osc(f+1500*np.sin(T(.07)*44), T(.07))) for q, f in ((0, 3300), (.1, 3700), (.2, 3300), (.42, 3900))]), .16)
     t = T(.9); save('car', noise(.9, 120, 1300)*np.sin(np.pi*t/.9)**2, .26); t = T(.8); save('bus', noise(.8, 1400, 6500)*np.exp(-5*t)*np.minimum(t/.02, 1)+osc(70, t, 'saw')*.12*np.exp(-2*t), .34)
     t = T(1.0); save('cry', vowel(620+70*np.sin(2*np.pi*7*t)-120*t, 1.0, 850, 1500, 1.5)*(.55+.45*np.sin(2*np.pi*3.4*t)**2), .36)

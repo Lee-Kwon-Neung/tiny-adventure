@@ -1,14 +1,16 @@
 extends "res://ink.gd"
 const Town=preload("res://town.gd")
 const HOME=Vector2(652,-157)
-const PLACES=["대흥역 2번 출구","골목 붕어빵","대흥분식","별빛 편의점","종이꽃 문구"]
+const PLACES=["대흥역 2번 출구","골목 붕어빵","대흥분식","별빛 편의점","종이꽃 문구","경의선숲길","언덕 계단"]
 const TALES=[
  ["지하철이 지나간다. 발바닥까지 드르륵!","다음엔 저걸 타고 어디까지 가 볼까?"],
  ["아저씨, 꼬리부터 먹어도 돼요?","네가 산 건데, 머리부터 먹든 꼬리부터 먹든!"],
  ["떡볶이 국물에 김밥 한 번 찍어 봐.","…사장님, 여기 김밥 한 줄만 더요."],
  ["의자가 두 개네. 여기 잠깐 앉았다 갈까?","건너편 가게에 불이 하나씩 들어온다."],
- ["그림 한 장에 스티커 하나씩이야.","그럼 나도 그려 줘. 눈은 좀 크게!"]]
-var spots=[Vector2(400,-180),Vector2(800,-196),Vector2(-566,-250),Vector2(-305,443),Vector2(559,443)]
+ ["그림 한 장에 스티커 하나씩이야.","그럼 나도 그려 줘. 눈은 좀 크게!"],
+ ["여기가 옛날엔 기찻길이었대!","지금은 우리 콩이가 제일 빠르지!"],
+ ["계단이… 왜 안 끝나지…?","지각이다! 먼저 올라갈게요!"]]
+var spots=[Vector2(400,-180),Vector2(800,-196),Vector2(-566,-250),Vector2(-305,443),Vector2(559,443),Vector2(-430,806),Vector2(1040,-566)]
 var state={"hero":0,"pos":HOME,"stamps":[]}
 var layer=Node2D.new()
 var lights=ShaderMaterial.new()
@@ -78,8 +80,8 @@ var lag_for=0.0
 var stage=Node2D.new()
 var comic=preload("res://comic.gd").new()
 # 이야기마다 첫 줄과 둘째 줄의 얼굴. 0~11은 주인공 표정, 100부터는 가게 주인(두 칸씩: 보통, 웃음)
-const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6]]
-const KEEPERS=["붕어빵 할머니","분식집 사장님","편의점 알바","문구점 주인"]
+const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6],[6,109],[4,111]]
+const KEEPERS=["붕어빵 할머니","분식집 사장님","편의점 알바","문구점 주인","콩이네 아저씨","지각한 학생"]
 const SOUNDS=["","하하!","헉!","흥!","삐질…","쿨쿨","반짝!","호호~","덜덜덜!","싸늘…","우하하!","엉엉!"]
 var buttons={}
 var bubble=""
@@ -87,12 +89,12 @@ var until=0.0
 
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	if kind in ["shop","station","cart","boundary","car","thing"]: o.material=lights
+	if kind in ["shop","station","cart","boundary","car","thing","stairs","lamp"]: o.material=lights
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
 	layer.add_child(o)
-	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post"]: obstacles.append(o)
+	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post","npc","stairs","lamp"]: obstacles.append(o)
 	return o
 
 func _ready():
@@ -165,19 +167,19 @@ func _ready():
 	add_item("boundary",0,-956).z_index=-3
 	for a in [[0,-685,-226,104],[1,1035,446,74],[2,-865,194,114],[3,-945,-221,37],[3,1491,489,37],[5,1074,-209,105],[23,-682,208,94],[1,559,-216,55],[0,955,838,112],[2,1279,-162,111]]:
 		add_item("detail",a[1],a[2],[a[0],a[3]])
-	for a in [[-1088,-177,"경의선숲길"],[-118,-295,"서강대 방면"],[170,257,"대흥로"]]:
+	for a in [[-1218,-177,"서강대 방면"],[-118,-295,"이대역 방면"],[170,257,"대흥로"],[1420,-177,"공덕 방면"],[190,722,"경의선숲길"]]:
 		add_item("sign",a[0],a[1],[a[2]])
-	var signs=["우리세탁","봄날다방","대흥분식","미소약국","은하슈퍼","동네사진관","서울이발","한강빌라","작은책방","별빛 편의점","대흥부동산","종이꽃 문구","대흥목욕탕","달빛빵집","골목극장","필로티 빌라","교정","아파트","골목식당","한빛빌라"]
-	var xs=[-1430,-1170,-826,-566,-306,306,559,819,1182,1441]
+	var signs=["우리세탁","봄날다방","대흥분식","미소약국","은하슈퍼","동네사진관","서울이발","한강빌라","작은책방","별빛 편의점","대흥부동산","종이꽃 문구","대흥목욕탕","달빛빵집","골목극장","필로티 빌라","교정","아파트","골목식당","한빛빌라","백범빌딩"]
+	var xs=[-1960,-1700,-1430,-1170,-826,-566,-306,306,559,819,1182,1441,1700,1960]
 	for row in 4:
-		var y=[-683,-250,443,863][row]
+		var y=[-683,-250,443,1262][row]
 		for i in xs.size():
-			var x=xs[i]
+			var x=xs[i]+(82 if row==0 and i in [10,11,12,13] else 0)
 			var idx=(i+row*5)%signs.size()
-			if row==1: idx=[0,8,1,2,3,4,5,6,19,18][i]
-			elif row==2: idx=[12,19,18,7,9,10,11,13,14,3][i]
-			elif row==0: idx=[17,7,16,15,8,17,12,13,7,1][i]
-			else: idx=[7,0,14,7,8,15,12,13,17,1][i]
+			if row==1: idx=[19,17,0,8,1,2,3,4,5,6,19,18,15,17][i]
+			elif row==2: idx=[17,15,17,15,18,20,9,10,11,13,14,3,19,7][i]
+			elif row==0: idx=[17,15,17,17,15,17,15,16,12,13,7,8,7,19][i]
+			else: idx=[19,7,15,7,0,14,7,8,15,12,13,17,1,7][i]
 			add_item("shop",x,y,[signs[idx],idx])
 			blocks.append(Rect2(x-133,y-89,284,103))
 	for i in 4:
@@ -185,16 +187,28 @@ func _ready():
 		add_item("station",p.x,p.y,[i+1])
 		blocks.append(Rect2(p.x-117,p.y-47,234,53))
 	add_item("cart",800,-196)
+	add_item("bank",0,1064)
+	# 북동쪽 언덕 골목으로 오르는 계단
+	add_item("stairs",1040,-602)
+	blocks.append(Rect2(953,-700,174,100))
+	blocks.append(Rect2(-2400,1000,4800,60))
 	# 산울타리, 난간, 신호등, 볼라드 같은 대흥역 소품. 길을 막지 않는 그림이다.
 	for a in [["hedge",-1460,-124],["hedge",-1350,-124],["hedge",-1240,-124],["hedge",-880,-124],["hedge",-770,-124],["hedge",-660,-124],["hedge",1300,-124],["hedge",1410,-124],["hedge",1520,-124],
 		["rail",-1420,152],["rail",-1306,152],["rail",-1192,152],["rail",-860,152],["rail",-746,152],["rail",-632,152],["rail",640,152],["rail",754,152],["rail",868,152],["rail",1240,152],["rail",1354,152],["rail",1468,152],
 		["signal",-206,-148],["signal",206,170],["bollard",168,-150],["bollard",-168,-150],["bollard",168,162],["bollard",-168,162],["bollard",968,-128],["bollard",1112,-128],
-		["bike",1222,-226],["bike",-700,-214],["stall",700,500],["stall",-1290,506],["trash",930,-222],["trash",-950,476],["bed",-440,-226],["bed",430,474],["bed",-690,476]]:
+		["bike",1222,-226],["bike",-700,-214],["stall",700,500],["stall",-1290,506],["trash",930,-222],["trash",-950,476],["bed",-440,-226],["bed",430,474],["bed",-690,476],
+		["shelter",-1080,-146],["shelter",1216,172],["bench",-430,796],["bench",470,796],["bench",-1010,800],["bench",1010,800],["stone",-222,772],["pampas",-590,770],["pampas",-880,766],["pampas",390,768],["pampas",590,766],["pampas",1090,768],["pampas",-1180,768],["bike",620,786]]:
 		add_item("thing",a[1],a[2],[a[0]])
-	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",606,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512]]: add_item(a[0],a[1],a[2])
+	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",606,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512],["cat",560,872]]: add_item(a[0],a[1],a[2])
 	blocks.append(Rect2(695,-243,211,53))
+	add_item("npc",-520,792,[5])
+	add_item("npc",1086,-584,[4])
+	for x in [-300,300,-800,800,-1300,1300]: add_item("lamp",x,792)
+	for p in [[-700,768],[225,768],[700,764],[-960,766],[1190,768],[-1420,766],[1450,766]]:
+		add_item("tree",p[0],p[1])
+		blocks.append(Rect2(p[0]-14,p[1]-10,28,19))
 	for x in [-1520,-976,-200,204,980,1510]:
-		for y in [-623,-163,254,704]:
+		for y in [-623,-163,254]:
 			add_item("tree",x,y)
 			blocks.append(Rect2(x-14,y-10,28,19))
 	for y in [-566,346]:
@@ -208,7 +222,7 @@ func _ready():
 	add_child(audio)
 	get_window().focus_exited.connect(reset_stick)
 
-func on_soil(_p): return false
+func on_soil(p): return p.y>704 and absf(p.x)>151
 
 func reset_stick():
 	joy=-2
@@ -262,7 +276,7 @@ func visit():
 	if not near in state.stamps:
 		state.stamps.append(near)
 		burst("두둥!",1.1)
-		if state.stamps.size()==5: completion=true
+		if state.stamps.size()==spots.size(): completion=true
 	if near==1: eat_until=t+7
 
 func advance():
@@ -275,10 +289,10 @@ func advance():
 		return
 	audio.said=0
 	talk_at=t-.12
-	if page<lines.size() and near>=1: audio.hit(["crunch","fire","slurp","tada"][near-1] if near<=4 else "sparkle")
+	if page<lines.size() and near>=1: audio.hit(["crunch","fire","slurp","tada","bark","whoosh"][near-1])
 	if page>lines.size():
 		mode="album" if completion else "walk"
-		feel(17 if completion else [16,6,16,1,6][maxi(near,0)],2.2 if completion else 1.6)
+		feel(17 if completion else [16,6,16,1,6,1,4][maxi(near,0)],2.2 if completion else 1.6)
 		audio.hit("stamp")
 		if completion:
 			burst("완주!",1.8)
@@ -354,7 +368,7 @@ func _input(e):
 
 func attempt(v):
 	var p=state.pos+v
-	if abs(p.x)>1550 or abs(p.y)>922: return
+	if abs(p.x)>1550 or p.y<-922 or p.y>898: return
 	for b in blocks:
 		if b.has_point(p): return
 	state.pos=p
@@ -430,8 +444,8 @@ func _process(dt):
 	hero.position=state.pos
 	for o in obstacles:
 		var d=o.position-state.pos
-		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18}[o.kind]
-		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230}[o.kind]
+		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10}[o.kind]
+		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104}[o.kind]
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
 		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
@@ -611,10 +625,10 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v1.2",13,"ffda8c")
+		txt(0,264,"v1.3",13,"ffda8c")
 		return
 	for i in spots.size():
-		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
+		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67),Vector2(0,-60),Vector2(0,-40)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
 		if mode!="walk" or i in state.stamps or q.x<14 or q.x>u-14 or q.y<18: continue
 		paper(q.x-13,q.y-15,26,30,"ffcf58")
 		txt(q.x,q.y+7,"!",19)
@@ -627,18 +641,18 @@ func _draw():
 		for n in 12:
 			oval(-158+n*28,-254,4,5,"916d52")
 			line(-159+n*28,-277,-157+n*28,-254,"554b43",4)
-		for n in 6: line(-172,-168+n*48,172,-168+n*48,"9dbcc489",1)
+		for n in 8: line(-172,-168+n*35,172,-168+n*35,"9dbcc489",1)
 		line(-135,-170,-135,81,"dd8572",1.2)
-		txt(0,-217,("완주!   " if state.stamps.size()==5 else "산책 수첩   ")+"%d / 5"%state.stamps.size(),25)
+		txt(0,-217,("완주!   " if state.stamps.size()==spots.size() else "산책 수첩   ")+"%d / %d"%[state.stamps.size(),spots.size()],25)
 
-		for i in 5:
-			var y=-148+i*48
+		for i in spots.size():
+			var y=-155+i*35
 			var a=spots[i]-state.pos
 			var arrow=["오른쪽","오른쪽 아래","아래","왼쪽 아래","왼쪽","왼쪽 위","위","오른쪽 위"][posmod(roundi(a.angle()*4/PI),8)]
 			oval(-151,y+4,5,5,"e19672")
 			if i in state.stamps:
-				oval(99,y+4,29,19,"fbc9ab36",2,"c45a40")
-				oval(99,y+4,26,16,"00000000",1,"c45a40")
+				oval(99,y+4,29,16,"fbc9ab36",2,"c45a40")
+				oval(99,y+4,26,13,"00000000",1,"c45a40")
 			txt(-49,y+10,PLACES[i],19)
 			txt(99,y+10,"방문" if i in state.stamps else ("도착" if near==i else arrow),18,"c45a40" if i in state.stamps else M)
 		button("season",-78,111,148,36,["계절 자동","봄","여름","가을","겨울"][season_pick+1])
@@ -667,14 +681,18 @@ func _draw():
 		var pop=1.-pow(1.-clampf((t-talk_at)*5.,0.,1.),3.)
 		var top=v-352
 		var guest=int((e-100)/2) if e>=100 else -1
-		var tint=[["f0b95a","e6a546"],["7dbfa4","6aaf93"]][k] if guest<0 else [["e9a7a0","dd9289"],["e0b27a","d3a066"],["8fc3cc","7cb3bd"],["c6b3d6","b7a1ca"]][guest]
+		var tint=[["f0b95a","e6a546"],["7dbfa4","6aaf93"]][k] if guest<0 else [["e9a7a0","dd9289"],["e0b27a","d3a066"],["8fc3cc","7cb3bd"],["c6b3d6","b7a1ca"],["bcd09a","aac088"],["f0b48c","e2a077"]][guest]
 		box(0,top,u*pop,206,K)
 		box(0,top+5,u*pop,196,tint[0])
 		if pop>=1.:
-			# 가게 안 풍경. 넓은 화면에서는 옆으로 이어 붙인다.
+			# 가게 안 풍경. 넓은 화면에서는 옆으로 이어 붙인다. 승강장은 빈 선로로 열차가 미끄러져 들어온다.
+			var span=480*1.6
+			var riding=pow(1.-clampf((t-talk_at-.2)/1.5,0.,1.),2.)*(u+span) if near==0 and page==0 else 0.
 			for i in range(-1,2):
-				var span=480*1.6
-				draw_texture_rect_region(ROOMS,Rect2(cx-span/2+i*span,top+5,span,196),Rect2(0,near*124*HD,480*HD,122.5*HD))
+				var spot_x=cx-span/2+i*span
+				draw_texture_rect_region(ROOMS,Rect2(spot_x,top+5,span,196),Rect2(0,(7 if riding>0. else near)*124*HD,480*HD,122.5*HD))
+			if riding>0.:
+				for i in range(-1,3): draw_texture_rect_region(ROOMS,Rect2(cx-span/2+i*span+riding,top+5+44*1.6,span,49*1.6),Rect2(0,44*HD,480*HD,49*HD))
 			draw_rect(Rect2(0,top+5,u,196),Color(c(tint[0]),.3))
 			for i in int(u/14)+1:
 				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dcb0")
@@ -687,7 +705,7 @@ func _draw():
 		var cut=Vector2(e*BW,(k+3*mouth)*BH) if guest<0 else Vector2((e-100)*BW,(2+3*mouth)*BH)
 		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(cut,Vector2(BW,BH)))
 		box(0,top+201,u*pop,5,K)
-		var mark=SOUNDS[e] if guest<0 else ("" if e%2==0 else ["껄껄!","","헤헤!","허허!"][guest])
+		var mark=SOUNDS[e] if guest<0 else ("" if e%2==0 else ["껄껄!","","헤헤!","허허!","멍멍!","다다다!"][guest])
 		if guest>=0 and pop>=1.:
 			paper(u-178 if u<520 else bx+110,top+150,166,32,W)
 			txt((u-95) if u<520 else bx+193,top+172,KEEPERS[guest],17,"8a4a3c")
@@ -706,7 +724,7 @@ func _draw():
 			paper(fx0-8,fy0-8,fw+16,fh+16,"fffaf0")
 			draw_texture_rect_region(FOOD,Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168*HD,0,168*HD,124*HD))
 			if fall>=1:
-				var word=["바삭!","매콤!","냠냠!","짜잔!"][near-1]
+				var word=["바삭!","매콤!","냠냠!","짜잔!","멍멍!","우와!"][near-1]
 				for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(fx0+fw-46+off.x,fy0+22+off.y,word,34,K)
 				txt(fx0+fw-46,fy0+22,word,34,"ffe08a")
 		paper(cx-width/2,v-150,width,130,W)
@@ -715,12 +733,12 @@ func _draw():
 		var size=21
 		var shown=clampi(int((t-talk_at-.25)*26),0,lines[page].length())
 		speaking=shown<lines[page].length()
-		if speaking: audio.talk(shown,lines[page],["granny","boss","alba","owner"][guest] if guest>=0 else ["lion","bunny"][k])
+		if speaking: audio.talk(shown,lines[page],["granny","boss","alba","owner","owner","alba"][guest] if guest>=0 else ["lion","bunny"][k])
 		while size>14 and FONT.get_string_size(lines[page],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width-24: size-=1
 		part(cx,v-72,lines[page],shown,size)
 		txt(cx,v-37,"누르면 다음 이야기" if page==0 else "도장 쾅!    닫기",15,M)
 		return
-	button("book",u-85,42,142,48,"   수첩 %d/5"%state.stamps.size(),"345268e0")
+	button("book",u-85,42,142,48,"   수첩 %d/%d"%[state.stamps.size(),spots.size()],"345268e0")
 	box(u-139,31,15,21,"ffe7b5",1,2)
 	for i in 3: line(u-142,35+6*i,u-136,35+6*i,"c88069",2)
 	line(u-131,31,u-131,52,"c88069",1)
@@ -743,8 +761,8 @@ func _draw():
 		button("act",u-102,v-77,175,57,PLACES[near],"ffcd54",K)
 	else:
 		var i=0
-		while i<5 and i in state.stamps: i+=1
-		if i<5:
+		while i<spots.size() and i in state.stamps: i+=1
+		if i<spots.size():
 			var d=(spots[i]-state.pos).normalized()
 			paper(u-191,v-83,175,43,W)
 			txt(u-116,v-55,PLACES[i],17)

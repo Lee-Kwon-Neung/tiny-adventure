@@ -401,35 +401,47 @@ def umbrella(k):
 
 # ------------------------------------------------------------ 가게 주인 컷인 (모두 자체 디자인)
 def npc(c, kind, joy):
-    """0 붕어빵 할머니, 1 분식집 사장님, 2 편의점 알바, 3 문구점 주인"""
-    x, y = MID, 34; skin = ('f4cfa8', 'efc199', 'f8d8b8', 'f0c8a0')[kind]; top = ('b48abb', 'fbf3e2', '4f9aa0', 'c9a06a')[kind]
+    """0 붕어빵 할머니, 1 분식집 사장님, 2 편의점 알바, 3 문구점 주인, 4 콩이네 아저씨, 5 지각한 학생"""
+    x, y = MID, 34; skin = ('f4cfa8', 'efc199', 'f8d8b8', 'f0c8a0', 'f0c8a0', 'f8d8b8')[kind]; top = ('b48abb', 'fbf3e2', '4f9aa0', 'c9a06a', '9aa677', 'f4efe0')[kind]
     c.shape(top, R(x-19, 52, 38, 40, 10))
     if kind == 0: c.shape('f7eed9', R(x-12, 58, 24, 34, 4)); c.pen([(x-10, 59), (x-13, 53)], w=1.4); c.pen([(x+10, 59), (x+13, 53)], w=1.4); c.shape('d99a4e', E(x-1, 68, 6, 3.8), P((x+4, 68), (x+8, 65), (x+8, 71)))
     if kind == 1: c.shape('c9483d', R(x-13, 58, 26, 34, 3)); c.pen([(x-10, 59), (x-6, 52)], 'c9483d', 2.6); c.pen([(x+10, 59), (x+6, 52)], 'c9483d', 2.6)
     if kind == 2: c.shape('fbf3e2', P((x-6, 51), (x+6, 51), (x, 62))); c.fill(c.mask(R(x+6, 62, 9, 5, 1)), 'ffe08a'); c.pen([(x, 62), (x, 90)])
     if kind == 3: c.shape('fbf3e2', P((x-7, 51), (x+7, 51), (x, 66))); c.shape('6f8468', P((x-7, 53), (x, 56), (x-7, 60)), P((x+7, 53), (x, 56), (x+7, 60)))
+    if kind == 4: c.pen([(x, 54), (x, 92)]); [c.fill(c.mask(E(x+4, q, 1.4, 1.4)), 'f3ead2') for q in (62, 72)]
+    if kind == 5: c.shape('c9574c', P((x-8, 53), (x+8, 53), (x, 72))); [c.shape('6f93b5', R(x+d*15-3, 52, 6, 40, 2)) for d in (-1, 1)]
     # 뒷머리
+    if kind == 4: c.shape('8d8078', E(x-20, y, 6, 10), E(x+20, y, 6, 10))
+    if kind == 5: c.shape('4a3d48', R(x-22, y-14, 44, 22, 12), P((x+18, y-10), (x+34, y-12), (x+20, y-2)), P((x+18, y-2), (x+33, y+2), (x+18, y+6)))
     if kind == 0: c.shape('d3cdd2', E(x, y-6, 24, 19))
     if kind == 2: c.shape('5a4650', R(x-22, y-14, 44, 32, 15), E(x+22, y+2, 8, 15))
     if kind == 3: c.shape('c9c3bd', E(x-20, y-1, 6, 9), E(x+20, y-1, 6, 9))
-    c.shape(skin, R(x-20, y-17, 40, 38, (18, 13, 17, 16)[kind])); c.shape(skin, E(x-20, y+3, 3.4, 4.4), E(x+20, y+3, 3.4, 4.4)); c.fill(c.mask(R(x-19, y-2, 38, 10)), skin)
+    c.shape(skin, R(x-20, y-17, 40, 38, (18, 13, 17, 16, 16, 17)[kind])); c.shape(skin, E(x-20, y+3, 3.4, 4.4), E(x+20, y+3, 3.4, 4.4)); c.fill(c.mask(R(x-19, y-2, 38, 10)), skin)
     if kind == 0:
         c.shape('d3cdd2', E(x-9, y-14, 11, 6), E(x+9, y-14, 11, 6)); c.shape('c9574c', E(x, y-19, 21, 10)); c.shape('b0483f', R(x-21, y-16, 42, 6, 3)); c.shape('f7eed9', E(x+2, y-29, 4, 3.6))
     if kind == 1: c.shape('4f4248', R(x-20, y-19, 40, 9, 4)); c.shape('fbf3e2', R(x-21, y-14, 42, 7, 2)); c.fill(c.mask(*[R(x-17+i*9, y-13, 4, 5) for i in range(4)]), 'd9584e'); c.shape('fbf3e2', P((x+20, y-12), (x+29, y-17), (x+28, y-9)))
     if kind == 2: c.shape('5a4650', E(x-8, y-13, 14, 8), E(x+10, y-14, 11, 7)); c.shape('e8877a', E(x+20, y-9, 3.4, 3))
     if kind == 3: c.pen([(x-6, y-17), (x-3, y-22), (x+2, y-17), (x+6, y-22)], 'a39a94', 1.6)
+    if kind == 4: c.shape('7d6a52', R(x-18, y-31, 36, 16, 6)); c.shape('7d6a52', R(x-28, y-18, 56, 6, 3)); c.fill(c.mask(R(x-17, y-22, 34, 3.4)), 'c9a35f')
+    if kind == 5: c.shape('4a3d48', E(x-6, y-15, 17, 9), E(x+11, y-14, 11, 7), P((x-10, y-12), (x-2, y-3), (x+4, y-12))); drop(c, x-25, y-16, 1.5)
     ex = (x-9, x+9); yy = y-1
     for i, q in enumerate(ex):
-        if joy or kind == 0: c.arc(q, yy+1.8, 3.8, 3.8, 200, 340, w=1.4)
+        if (joy or kind == 0) and kind != 5: c.arc(q, yy+1.8, 3.8, 3.8, 200, 340, w=1.4)
         else: c.fill(c.mask(E(q, yy, 1.8, 2.6)), INK)
-        k = 1 if i == 0 else -1; c.pen([(q-4, yy-7+(k if kind == 1 else 0)), (q+4, yy-7-(k if kind == 1 else 0))], '8a807a' if kind in (0, 3) else INK, 2.2 if kind == 1 else 1.4)
+        k = 1 if i == 0 else -1; c.pen([(q-4, yy-7+(k if kind == 1 else 0)), (q+4, yy-7-(k if kind == 1 else 0))], '8a807a' if kind in (0, 3, 4) else INK, 2.2 if kind == 1 else 1.4)
         if kind == 3: c.arc(q, yy, 6.6, 6.2, 0, 360, '7d5a4a', 1.3)
         if kind == 0: c.pen([(q+(-6 if i == 0 else 6), yy+4), (q+(-9 if i == 0 else 9), yy+5)], 'd9a886')
     if kind == 3: c.pen([(x-2.4, yy), (x+2.4, yy)], '7d5a4a', 1.3)
     [c.fill(c.mask(E(q, y+8, 4, 2.6)), 'ef9a86') for q in (x-14, x+14)]; c.arc(x, y+4, 2.4, 2, -40, 200, w=1.2)
+    if kind == 4: c.shape('8d8078', E(x-4, y+9, 6, 2.6), E(x+4, y+9, 6, 2.6), line=False)
     if kind == 1: c.shape('4f4248', E(x-4, y+9, 5, 2.4), E(x+4, y+9, 5, 2.4), line=False)
     mouth(c, x, y+13, LAUGH if joy else BASE, .85)
-    if joy: [(c.shape(top, L(8, (x+d*17, 60), (x+d*26, 56))), c.shape(skin, E(x+d*28, 49, 5, 4.8))) for d in (-1, 1)]
+    if kind == 4 and joy:                                      # 품에 안은 콩이
+        dx, dy = x+13, 58; c.shape('f3e6cf', E(dx, dy+10, 13, 14)); c.shape('f3e6cf', E(dx, dy-4, 11, 9.6)); [c.shape('c58a5c', E(dx+q, dy-3, 3.6, 7)) for q in (-10.5, 10.5)]; [c.fill(c.mask(E(dx+q, dy-5, 1.3, 1.7)), INK) for q in (-4, 4)]; c.fill(c.mask(E(dx, dy-1.6, 1.8, 1.3)), INK); c.shape('f29a92', E(dx, dy+2.4, 1.8, 2.4)); c.shape(top, L(8, (x-17, 62), (x-2, 74), (x+12, 77))); c.shape(skin, E(x+17, 76, 4.6, 4.4))
+    elif kind == 5:                                            # 문 식빵
+        c.shape('e8b46a', R(x-9, y+11, 18, 14, 3.4)); c.fill(c.mask(R(x-6.4, y+13.6, 12.8, 8.6, 2)), 'fbe8c0')
+        if joy: [(c.shape(top, L(8, (x+d*17, 60), (x+d*26, 56))), c.shape(skin, E(x+d*28, 49, 5, 4.8))) for d in (-1, 1)]
+    elif joy: [(c.shape(top, L(8, (x+d*17, 60), (x+d*26, 56))), c.shape(skin, E(x+d*28, 49, 5, 4.8))) for d in (-1, 1)]
     elif kind == 1: c.shape(skin, L(5, (x+19, 74), (x+25, 62))); c.shape('c9cdc9', R(x+22, 34, 3, 24, 1)); c.shape('c9cdc9', E(x+23.5, 32, 6, 7)); c.shape(skin, E(x+25, 60, 4.6, 4.4))
     elif kind == 2: c.shape('d9b98f', R(x+17, 58, 17, 19, 1)); c.shape(skin, E(x+18, 70, 4.4, 4.2))
     elif kind == 3: c.shape('f3b9b4', P((x+18, 52), (x+36, 56), (x+32, 76), (x+15, 72))); star(c, x+26, 64, 5, 'ffe08a'); c.shape(skin, E(x+19, 72, 4.4, 4.2))
@@ -458,7 +470,7 @@ def main():
         for k, w in enumerate(('lion', 'bunny')):
             for i, (e, p) in enumerate(EX+WILD):
                 c = Cel(BW, BH, K, BW/2-MID*K, 3-(8 if w == 'lion' else 2)*K); c.say = c.wink = bool(say); y = (k+say*3)*BH; bust[y:y+BH, i*BW:(i+1)*BW] = hero(w, 0, 8, e, p, c)
-        for i in range(8): c = Cel(BW, BH, 3.15, BW/2-MID*3.15, 9); c.say = bool(say); y = (2+say*3)*BH; bust[y:y+BH, i*BW:(i+1)*BW] = npc(c, i//2, i % 2)
+        for i in range(12): c = Cel(BW, BH, 3.15, BW/2-MID*3.15, 9); c.say = bool(say); y = (2+say*3)*BH; bust[y:y+BH, i*BW:(i+1)*BW] = npc(c, i//2, i % 2)
     Image.fromarray(bust).save(os.path.join(OUT, 'bust.png'))
     print('cast', sheet.shape, 'bust', bust.shape)
 if __name__ == '__main__': main()

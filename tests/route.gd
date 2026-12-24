@@ -8,7 +8,7 @@ func run():
 		root.add_child(a)
 		a.sound=false
 		a.choose(character)
-		for v in [Vector2(800,-150),Vector2(398,-150),Vector2(0,-150),Vector2(0,-110),Vector2(-566,-110),Vector2(-566,-140),Vector2(0,-140),Vector2(0,505),Vector2(-305,505),Vector2(559,505)]:
+		for v in [Vector2(800,-150),Vector2(398,-150),Vector2(0,-150),Vector2(0,-110),Vector2(-566,-110),Vector2(-566,-140),Vector2(0,-140),Vector2(0,505),Vector2(-305,505),Vector2(559,505),Vector2(0,505),Vector2(0,845),Vector2(-430,845),Vector2(0,845),Vector2(0,-60),Vector2(1010,-60),Vector2(1010,-526)]:
 			var diff=v-a.state.pos
 			var steps=ceili(diff.length()/4.0)
 			for i in steps:
@@ -25,7 +25,7 @@ func run():
 				if a.mode!="talk": error=true
 				a.advance()
 		print("hero ",character," stamps ",a.state.stamps," ",a.mode)
-		if a.state.stamps.size()!=5 or a.mode!="album": error=true
+		if a.state.stamps.size()!=a.spots.size() or a.mode!="album": error=true
 		for i in 7:
 			var hour=a.HOURS[i]
 			a.elapsed=fposmod(hour-16.5,24)*10
@@ -47,11 +47,11 @@ func run():
 			if poses.get_region(Rect2i(p[0]*a.HD,p[1]*a.HD,p[2]*a.HD,p[3]*a.HD)).is_invisible(): error=true
 		for i in 12:
 			if a.BUST.get_image().get_region(Rect2i(i*a.BW,(character+3)*a.BH,a.BW,a.BH)).is_invisible(): error=true
-		for i in 8:
+		for i in 12:
 			if a.BUST.get_image().get_region(Rect2i(i*a.BW,5*a.BH,a.BW,a.BH)).is_invisible(): error=true
-		for i in 5:
+		for i in 8:
 			if a.ROOMS.get_height()<(i+1)*124*a.HD: error=true
-		if a.FOOD.get_width()!=672*a.HD: error=true
+		if a.FOOD.get_width()!=1008*a.HD: error=true
 		# 장면마다 맞는 곡이 골라지고 모든 소리 파일이 열리는지
 		var kept=a.mode
 		a.audio.party=0.

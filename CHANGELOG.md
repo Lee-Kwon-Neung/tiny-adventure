@@ -90,3 +90,10 @@
 - game/street.gd fine: 거리 화면(SubViewport)을 두 배 크기로 그린다. watch_speed가 초당 33장 아래로 3초 이어지면 1로 내린다.
 - bust.png는 여섯 줄. 위 세 줄 평소, 아래 세 줄 말하는 입. cast.png 15~17줄은 새 주민.
 - game/comic.gd: 네 컷 만화. GAGS 표만 고치면 내용이 바뀐다. 대사 뒤에 한 번 더 누르는 단계가 늘었다.
+
+## 1.3 · 지도에 맞춘 대흥역 (2026-12-25)
+
+- game/street.gd: 가게 배열과 줄 위치, 이동 한계(y -922~898), 장소 7곳. game/town.gd greenway()가 숲길 바닥을, bank가 남쪽 소나무와 산울타리를 그린다.
+- 이유: 숲길이 세로 방향으로 잘못 놓여 있었다. 구글 지도는 방향과 위치를 눈으로 확인하는 데만 썼고 지도 그림이나 데이터는 넣지 않았다.
+- tools/art.py: 백범빌딩(shop20), stairs, bench, stone, pampas, lamp, shelter, flyer. tools/scene.py: 숲길, 언덕 전망, 빈 승강장(rooms 5~7)과 클로즈업 2장. tools/cast.py: 이웃 2명 컷인(bust 8~11칸).
+- 장소를 늘리려면 PLACES, TALES, spots, FACES, KEEPERS, SOUNDS 옆의 손님 배열들과 comic.gd GAGS, tests/route.gd 경로를 함께 늘린다.

@@ -6,7 +6,9 @@ const GAGS=[
  [{"bg":"food","e":7,"text":"앙!","hit":"crunch"},{"bg":"burst","e":8,"word":"앗 뜨거!","fx":"fire","hit":"fire"},{"bg":"gloom","e":11,"word":"호— 호—","fx":"steam","hit":"cry"},{"bg":"warm","e":10,"text":"그래도 하나 더!","hit":"tada"}],
  [{"bg":"room","e":0,"text":"이 정도는 하나도 안 매워","hit":"slurp"},{"bg":"warm","e":4,"text":"…어?","hit":"pop"},{"bg":"burst","e":8,"word":"매워어어!","fx":"fire","hit":"fire"},{"bg":"gloom","e":9,"text":"물… 아니, 김밥…","hit":"boing"}],
  [{"bg":"food","e":6,"text":"딱 3분만 기다리자!","hit":"sparkle"},{"bg":"warm","e":5,"text":"이제… 1분…","hit":"pop"},{"bg":"night","e":5,"word":"쿨… 쿨…","hit":"cricket"},{"bg":"burst","e":11,"word":"퉁퉁 불었어!","fx":"noodle","hit":"cry"}],
- [{"bg":"room","e":6,"text":"나, 멋지게 그려 줘!","hit":"sparkle"},{"bg":"warm","e":3,"word":"쓱쓱 싹싹","mate":true,"hit":"page"},{"bg":"food","e":-1,"word":"완성!","hit":"tada"},{"bg":"burst","e":8,"text":"눈이 너무 작잖아!","hit":"gasp"}]]
+ [{"bg":"room","e":6,"text":"나, 멋지게 그려 줘!","hit":"sparkle"},{"bg":"warm","e":3,"word":"쓱쓱 싹싹","mate":true,"hit":"page"},{"bg":"food","e":-1,"word":"완성!","hit":"tada"},{"bg":"burst","e":8,"text":"눈이 너무 작잖아!","hit":"gasp"}],
+ [{"bg":"room","e":1,"text":"가을 냄새 좋다~","hit":"chirp"},{"bg":"wind","e":4,"text":"어, 콧등에 낙엽이…","hit":"whoosh"},{"bg":"warm","e":5,"word":"에… 에…","hit":"pop"},{"bg":"burst","e":8,"word":"에취이!","fx":"leaves","hit":"boing"}],
+ [{"bg":"room","e":6,"text":"이 정도 계단쯤이야!","hit":"sparkle"},{"bg":"warm","e":4,"text":"헉… 헉…","hit":"pop"},{"bg":"gloom","e":9,"text":"아직… 반이나 남았어?","hit":"boing"},{"bg":"food","e":6,"text":"그래도 서울이 다 보여!","hit":"tada"}]]
 const GAP=.95
 var game
 var frames=[]
@@ -178,6 +180,11 @@ func extra(on,kind,x,y,w,h,left):
 					var p=fposmod(n/11.+t*1.9,1.)
 					var r=h*(.05+.17*sin(p*PI*.8))*(1.-layer*.29)
 					on.oval(x+d*(10+p*w*.52),y+sin(n*4.+t*11)*h*.09*p-p*h*.06,r*1.15,r,col)
+		"leaves":                                              # 재채기에 날아가는 낙엽
+			for n in 16:
+				var p=fposmod(n/16.+t*1.3,1.)
+				var q=Vector2(x+d*(14+p*w*.7),y+sin(n*3.7)*h*.42*p)
+				on.poly([q.x-9,q.y,q.x,q.y-6,q.x+9,q.y,q.x,q.y+6],["e8925a","f0c04f","d9584e"][n%3],1.5)
 		"steam":
 			for n in 5:
 				var p=fposmod(n/5.+t*.9,1.)

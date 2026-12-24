@@ -6,7 +6,7 @@ const SKY=preload("res://toon/title.png")
 const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
  [0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],
- [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357],[0,0,262,236],[0,0,256,338]]
+ [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357],[0,0,262,236],[0,0,256,338],[0,0,262,330]]
 var kind=""
 var data=[]
 var rain=0.
@@ -54,6 +54,21 @@ func _draw():
 					oval(x,-450,84,11,"57654b32")
 					if i%3==0: sized("pine",x,-450,190)
 					else: street_tree(x,-450,211 if i%2 else 122,absi(i)%2)
+		"bank":
+			# 경의선숲길 남쪽 가장자리: 소나무와 낮은 담, 그 너머 독막로 쪽 집들
+			for i in range(-14,15):
+				var x=i*150+sin(i*5)*26
+				if absf(x)>190: sized("pine",x,sin(i*3)*8,150)
+			for i in range(-21,22):
+				if absf(i*98)>170: cell("hedge",i*98,12)
+		"lamp":
+			oval(0,0,14,4,"3f4a3a40")
+			cell("lamp",0,0)
+		"stairs":
+			cell("stairs",0,0)
+		"npc":
+			oval(0,0,20,5,"493b533d")
+			image_cell(CAST,[CW*([0,4][int(t*2)%2] if data[0]==5 else int(t*13)%8),CH*(12+data[0]),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
 		"sign":
 			box(-3,-88,6,88,"949291",1.3)
 			box(-53,-98,106,26,"43749a",1,5)
@@ -104,13 +119,14 @@ func ground():
 			for i in 8:
 				poly([x,y-62+i*16,x+32,y-62+i*16,x+24,y-46+i*16,x-8,y-46+i*16],W if i%2 else "efbb56")
 	for x in [-1040,1040]:
-		box(x-68,-1024,136,3000,"b98d78")
-		box(x-60,-1024,120,3000,"aaa3a1")
+		box(x-68,-1024,136,1715,"b98d78")
+		box(x-60,-1024,120,1715,"aaa3a1")
 		for i in 15:
 			var py=-1010+i*202
+			if py>560: continue
 			box(x-60,py,120,74,"8fb39f" if i%2 else "cb8f82")
 			for q in 8: poly([x-60+q*15,py+112,x-52+q*15,py+112,x-44+q*15,py+92,x-52+q*15,py+92],"f0d083" if q%2 else "f4ecd8")
-		for e in [-55,55]: line(x+e,-1024,x+e,1976,"f0d083",2)
+		for e in [-55,55]: line(x+e,-1024,x+e,691,"f0d083",2)
 	for y in [-526,626]:
 		for q in [-1500,-640,520,1420]:
 			box(q-96,y-52,192,104,"c98476")
@@ -169,7 +185,7 @@ func ground():
 			box(x,y,69,32,"606067",2)
 			for i in 6: line(x+6+i*11,y+4,x+6+i*11,y+27,"aba6a1",3)
 	for x in [-1420,-1128,-831,-455,315,723,1228,1488]:
-		for y in [-252,453,-693,870]:
+		for y in [-252,453,-693]:
 			oval(x,y,53,6,"70855656")
 			brush([x+14,y+13,x+34,y+10,x+81,y+14,x+57,y+21,x+21,y+20],"79a49450",0)
 			line(x+34,y+16,x+55,y+15,"fff9e7b0",1.8)
@@ -179,23 +195,41 @@ func ground():
 		if abs(x)>160 and abs(y)>140:
 			poly([x,y,x-6,y-2,x-4,y-5,x,y-4,x+3,y-6,x+6,y-3],["c88069","e5aa4f","f5ca47"][i%3])
 			line(x,y,x+2,y+3,"ad8456",1)
-	# Retaining wall and planted edge along the western greenway.
-	for a in [-1,1]:
-		box(a*1710-115,-1024,210,2300,"a7ad8a")
-	# 경의선숲길 산책로와 남쪽 방음벽
-	for a in [-1,1]:
-		box(a*1700-34,-1024,68,2300,"a9a7a4")
-		for i in 34: line(a*1700-34,i*68-1010,a*1700+34,i*68-1010,"9a9896",2)
-		for i in 20:
-			var px=a*1700+[-74,74][i%2]+sin(i*3)*10
-			var py=i*112-760
-			if absf(py)<150: continue
-			oval(px,py,30,5,"59485b35")
+	greenway()
 	# 차도 제한속도 글씨
 	for x in [-900,640]:
 		oval(x,58,34,17,"f4efe2")
 		oval(x,58,28,13,"8d8b92")
 		txt(x,66,"30",20,"f4efe2")
+
+# 경의선숲길. 구글 지도로 확인한 대로 백범로 남쪽 골목 아래에서 백범로와 나란히 흐르고 대흥로가 가로지른다.
+func greenway():
+	for a in [-1,1]:
+		var x0=151 if a==1 else -2400
+		box(x0,700,2249,330,"a9bf86")
+		box(x0,700,2249,5,"8d7a66")
+		box(x0,1026,2249,700,"b9ab98")
+	for i in 130:
+		var x=sin(i*41.7)*2200
+		var y=724+fposmod(i*61.3,292)
+		if absf(x)>200: oval(x,y,24+i%5*9,7+i%3*3,"b4c98f" if i%2 else "9eb47c")
+	for a in [-1,1]:
+		var walk=[]
+		for i in 26:
+			walk.append(a*(151+i*92))
+			walk.append(838+sin(i*.9)*24)
+		path(walk,"8d7a66",66)
+		path(walk,"e0cfae",58)
+		for i in 120: oval(a*(170+fposmod(i*37.7,2200)),822+fposmod(i*17.3,34)+sin((fposmod(i*37.7,2200)+19)/92.*.9)*24,3,1.6,"cdb98f")
+		# 옛 철길 자국
+		for i in 86: box(a*(190+i*26)-5,914,10,34,"94745a")
+		for y in [919,938]:
+			line(a*180,y,a*2400,y,"5f5a60",5)
+			line(a*180,y-1,a*2400,y-1,"b9bdc0",2)
+	for i in 11: box(-116+i*22,808,13,62,"fff2d8")
+	for i in 90:
+		var x=sin(i*23.1)*2100
+		if absf(x)>175: poly([x,730+i%29*10,x-6,728+i%29*10,x-3,724+i%29*10,x+4,725+i%29*10],["e5aa4f","f5ca47","d98a5a"][i%3])
 
 func shop(_title,j):
 	var f=FACADES[j]
@@ -238,6 +272,7 @@ func shop(_title,j):
 	if j==10: sized("det4",-98,9,54)
 	if j==14: sized("det10",106,6,48)
 	if j in [15,17]: sized("prop4",92,7,53)
+	if j in [2,10,13]: cell("flyer",-a+20,-40)
 	if j==6: sized("prop5",78,9,53)
 
 func station(n):

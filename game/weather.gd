@@ -159,11 +159,13 @@ func draw_lamps(on):
 	on.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
 	if night>.05:
 		for o in obstacles:
-			if o.kind not in ["pole","cart","shop","station","post"]: continue
+			if o.kind not in ["pole","cart","shop","station","post","stairs","lamp"]: continue
 			var p=base+o.position*world_scale
 			if p.x< -170 or p.x>u+170 or p.y<0 or p.y>v+310: continue
 			var lamps=[]
 			match o.kind:
+				"stairs": lamps=[[78,-250,60],[-52,-290,40],[60,-296,40]]
+				"lamp": lamps=[[0,-106,58],[0,-20,190]]
 				"post": lamps=[[0,-205,64]]
 				"pole": lamps=[[44,-169,86]]
 				"cart": lamps=[[-41,-92,46],[41,-92,46]]
@@ -171,7 +173,7 @@ func draw_lamps(on):
 				"shop":
 					var j=o.data[1]
 					var h=game.Town.FACADES[j][3]
-					if j in [15,17,19,7,16]: lamps=[[0,-h*.55,120]]
+					if j in [15,17,19,7,16,20]: lamps=[[0,-h*.55,120]]
 					else: lamps=[[-14,-h*.16,150],[0,-h*.42,120]]
 					if j==18: lamps=[[-61,-140,52],[4,-140,52],[84,-140,52],[0,-50,150]]
 			for lamp in lamps:
