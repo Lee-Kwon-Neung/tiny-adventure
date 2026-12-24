@@ -25,9 +25,9 @@ static func terrain(stone):
 	var img=Image.create(144,96,false,Image.FORMAT_RGBA8)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=934
-	img.fill(Color("8d8b92" if stone else "b9ab98"))
+	img.fill(Color("a19c9c" if stone else "b9ab98"))
 	if stone:
-		for n in 34: img.fill_rect(Rect2i(rng.randi_range(0,140),rng.randi_range(0,95),rng.randi_range(1,4),1),Color(["999799","827f88"][n%2]))
+		for n in 34: img.fill_rect(Rect2i(rng.randi_range(0,140),rng.randi_range(0,95),rng.randi_range(1,4),1),Color(["aca7a6","958f90"][n%2]))
 	else:
 		for y in 8:
 			for x in range(-1,6):

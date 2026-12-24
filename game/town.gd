@@ -2,7 +2,7 @@ extends "res://ink.gd"
 
 static var ROAD
 static var PAVING
-const SKY=preload("res://pixel/sky.png")
+const SKY=preload("res://toon/title.png")
 const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
  [0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],
@@ -37,23 +37,23 @@ func _draw():
 		"boundary":
 			for i in range(-19,20): cell("tower%d"%posmod(i*5+int(i/3),3),i*127+sin(i*7)*9,-58)
 			box(-2450,-72,4900,74,"8c8072")
-			box(-2450,-67,4900,63,"f5e5c8",1)
+			box(-2450,-67,4900,63,"cfc6b6",1)
 			for i in range(-25,26):
 				if abs(i)>1 and i%3!=0: sized("pine",i*96,-27,150)
-				detail(22,i*96,0,68)
-				if i%3==0: detail(21,i*96-40,4,36)
-			oval(0,-1,119,5,"73534734")
+			for i in range(-21,22): cell("fence",i*114,2)
 			box(-54,-59,108,27,"43749a",2,4)
 			txt(0,-40,"대흥로",20,W)
 		"street": ground()
 		"grove":
+			for i in range(-20,21):
+				var fx=i*114
+				if absf(fx)>190 and absf(absf(fx)-1040)>125: cell("fence",fx,-441)
 			for i in range(-12,13):
 				var x=i*152
 				if abs(x)>170 and abs(abs(x)-1040)>80:
 					oval(x,-450,84,11,"57654b32")
 					if i%3==0: sized("pine",x,-450,190)
-					else: prop(3 if i%4 else 2,x,-450,170+sin(i)*25)
-					detail(22,x,-443,51)
+					else: street_tree(x,-450,211 if i%2 else 122,absi(i)%2)
 		"sign":
 			box(-3,-88,6,88,"949291",1.3)
 			box(-53,-98,106,26,"43749a",1,5)
@@ -78,6 +78,8 @@ func _draw():
 			oval(0,0,18,4,"493b533d")
 			var nap=fposmod(t,5.)
 			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((6+(2 if nap>4.7 else int(t*2)%2))*CW,8*CH,48,40))
+		"thing":
+			cell(data[0],0,0)
 		"post":
 			box(-5,-228,10,230,"a8a29a",2,0,"60464a")
 			cell("trafo",0,-196)
@@ -103,12 +105,21 @@ func ground():
 				poly([x,y-62+i*16,x+32,y-62+i*16,x+24,y-46+i*16,x-8,y-46+i*16],W if i%2 else "efbb56")
 	for x in [-1040,1040]:
 		box(x-68,-1024,136,3000,"b98d78")
-		box(x-60,-1024,120,3000,"d8c3b4")
-		for i in 38:
-			line(x-60,-1000+i*76,x+60,-1000+i*76,"c4aa9c",2)
-		line(x,-1024,x,1976,"c4aa9c",2)
-		for y in range(-920,-400,100):
-			for i in 3: line(x-49,y+i*8,x+49,y+i*8,"efdfce",1.5)
+		box(x-60,-1024,120,3000,"aaa3a1")
+		for i in 15:
+			var py=-1010+i*202
+			box(x-60,py,120,74,"8fb39f" if i%2 else "cb8f82")
+			for q in 8: poly([x-60+q*15,py+112,x-52+q*15,py+112,x-44+q*15,py+92,x-52+q*15,py+92],"f0d083" if q%2 else "f4ecd8")
+		for e in [-55,55]: line(x+e,-1024,x+e,1976,"f0d083",2)
+	for y in [-526,626]:
+		for q in [-1500,-640,520,1420]:
+			box(q-96,y-52,192,104,"c98476")
+			oval(q-54,y,34,30,"f4ecd8")
+			oval(q-54,y,27,23,"c98476")
+			txt(q-54,y+10,"30",26,"f4ecd8")
+			txt(q+40,y-6,"어린이",22,"f4ecd8")
+			txt(q+40,y+24,"보호구역",22,"f4ecd8")
+		for e in [-58,-52,52,58]: line(-2350,y+e,2350,y+e,"f0c95e",2)
 	for a in [-1,1]:
 		box(-2400,122*a-8,4800,16,"c6ab98",1,0,"887467")
 		box(142*a-9,-1024,18,3100,"c6ab98",1,0,"887467")
@@ -157,18 +168,10 @@ func ground():
 		for y in [119,-151]:
 			box(x,y,69,32,"606067",2)
 			for i in 6: line(x+6+i*11,y+4,x+6+i*11,y+27,"aba6a1",3)
-	for x in [-212,212]:
-		for y in [-158,179]:
-			oval(x+9,y,20,6,"48323b33")
-			box(x-4,y-84,8,84,"565562",2)
-			box(x-18,y-114,36,46,"3e4046",2,6)
-			oval(x,y-101,8,8,"ff7353")
-			oval(x,y-81,8,8,"598e73")
-
 	for x in [-1420,-1128,-831,-455,315,723,1228,1488]:
 		for y in [-252,453,-693,870]:
 			oval(x,y,53,6,"70855656")
-			detail(21,x-20,y+8,27)
+			sized("det21",x-20,y+8,31)
 			brush([x+14,y+13,x+34,y+10,x+81,y+14,x+57,y+21,x+21,y+20],"79a49450",0)
 			line(x+34,y+16,x+55,y+15,"fff9e7b0",1.8)
 	for i in 270:
@@ -184,6 +187,7 @@ func ground():
 	for a in [-1,1]:
 		box(a*1700-34,-1024,68,2300,"a9a7a4")
 		for i in 34: line(a*1700-34,i*68-1010,a*1700+34,i*68-1010,"9a9896",2)
+		for i in 22: cell("hedge",a*1700+[-86,86][i%2],i*104-900)
 		for y in [-683,-250,443,863]: cell("shop19",a*1962,y)
 		for i in 20:
 			var px=a*1700+[-74,74][i%2]+sin(i*3)*10
@@ -209,135 +213,70 @@ func shop(_title,j):
 	poly([-a,0,a,0,a+dx,26,-a+dx,26],"64576b32")
 	oval(0,0,a,8,"59465435")
 	cell("shop%d"%j,0,0)
-	if j==7:
-		for n in 8: line(-91+n*7,-82,-91+n*7,-49,"845c49",1.3)
-		line(-95,-54,-37,-54,"825443",2)
-	if j in [0,7,15]:
-		draw_set_transform(Vector2(-72,7),sin(t*2)*.052)
-		detail(6,0,0,48)
-		draw_set_transform(Vector2.ZERO)
-	if j==7:
-		box(-88,-15,41,14,"322441",2)
-		for n in 5: line(-85+8*n,-14,-85+8*n,-2,"977973",2)
-		box(41,-24,57,16,"a15348",2)
-		for n in 6: line(46+n*9,-22,46+n*9,-10,"db835f",2)
-		for x in [45,89]: box(x,-8,5,8,"5d3440")
-	if j==4:
-		box(-97,-45,69,44,"bae7e9",2)
-		box(-94,-42,63,10,"6593ac",1)
-		txt(-62,-11,"아이스크림",12,K)
-	if rain>.1:
-		for i in 4:
-			var fall=fposmod(t*130+i*77+position.x,105)
-			box(i*64-104,-112+fall,2,7,"a2d5e5b6")
-	if season==0 and j in [0,1,4,5,6,7,9]:
-		for n in 15:
-			var fx=-96+n*7
-			var fy=-h*.565+sin(n*13)*5
-			oval(fx,fy,6,4,"e9739e")
-			box(fx-2,fy-4,5,5,"ffdae5")
+	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
+	if season!=3 and j in [2,5,7,8,11,12,16,19]:
+		var tint=["a9cf8a","7fae78","d9774f"][season]
+		var r=Cells.AT["ivy%d"%(j%2*2)]
+		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+		r=Cells.AT["ivy1"]
+		draw_texture_rect_region(ATLAS,Rect2(a-r[2]/GRID,-h*.87,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+	if season==0 and j<15:
+		for n in 13: oval(-a+18+n*(2*a-30)/12.,-h*.625+sin(n*13)*3,5,4,"f3b3c4" if n%2 else "fbe3e6")
 	if season==3 or powder>.1:
-		var roof=-h*.872
-		for n in 12:
-			box(-110+n*18,roof+sin(n*4)*2,20,4+floor(4*powder),"e4f2ff")
-			if season==3:
-				line(-102+n*18,roof,-102+n*18,roof+11,"493245",1)
-				oval(-102+n*18,roof+11,3,4,["ff5a61","ffde66","62f5dd"][n%3])
-	if j in [15,17]: prop(4,78,7,53)
-	if j==2:
-		detail(12,69,13,53)
-		box(-35,-80,39,69,"fff5e326")
-	if j==9:
-		draw_set_transform(Vector2(-84,17),sin(t*2.1)*.031)
-		detail(16,0,0,102)
-		draw_set_transform(Vector2.ZERO)
-	if j==4: detail(13,98,7,38)
-	if j==5: detail(20,99,7,47)
-	if j==6:
-		prop(5,73,9,53)
-		box(76,-87,26,35,"fff2d8",1)
-		oval(89,-73,9,10,"60483f")
-		oval(89,-70,6,7,"fbd9b5")
-		for x in [86,91]: oval(x,-71,1,1,K)
-		line(81,-58,97,-58,"c88069",2)
-	if j==8: detail(9,82,7,43)
-	if j==1:
-		detail(22,-46,3,48)
-		box(62,-52,26,18,"bab2a2",1,3)
-		box(68,-44,14,8,"534843")
-		oval(72,-39,3,2,W)
-		box(81,-71,21,30,"4c594b",2,1,"b9946b")
-		for r in 4: line(84,-65+r*5,98-r%2*4,-65+r*5,W,1)
-	if j==3: detail(11,91,4,34)
-	if j==13: detail(17,-89,8,29)
-	if j==10: detail(4,-93,9,54)
-	if j==12: detail(7,82,7,33)
-	if j==17: detail(18,66,-h+22,46)
-	if j==15: detail(19,-62,-h+33,53)
-	if j==0:
-		detail(8,78,8,43)
-		for x in [-72,-37]:
-			poly([x,-86,x-14,-77,x-12,-31,x+13,-32,x+14,-75],"fffcf751",1,"ecddd6")
-			line(x-6,-72,x-9,-40,"ffffff85",2)
-	if j==14: detail(10,97,6,48)
-	if j in [7,15,17] and dark>.15:
-		for row in 2:
-			for col in 3:
-				var x=-74+col*73
-				var y=-h*(.51+.205*row)
-				if sin(position.x+col*4+row*37+floor(local_hour))>.16:
-					draw_rect(Rect2(x-14,y-13,28,26),Color(1,.68,.22,dark*.65))
-					line(x,y-13,x,y+13,K,1)
-	if evening>.01:
-		draw_rect(Rect2(-a,-h*.77,a*2,h*.74),Color(1,.48,.25,.055*evening))
-	if j in [0,1,2,3,4,5,6,8,9,10,11,13,15]:
-		var xx=53 if j%2 else -53
-		var yy=-h*(.69 if j in [4,5,6] else .67)
-		var flicker=.5+.5*sin(floor(t*5)+position.x)
-		draw_rect(Rect2(xx-22,yy-15,44,31),Color(.62,.83,1,.1+dark*flicker*.29))
-		var cloud=xx+fposmod(t*1.4+j*8,28)-13
-		oval(cloud,yy-8,7,2,"fffaf432")
-		oval(cloud-2,yy-10,3,2,"fffaf432")
-		poly([xx+2,yy-15,xx+20,yy-15,xx,yy+16,xx-13,yy+16],"fffbea32")
-		if j%3!=0:
-			var nx=xx+sin(t*.7+j)*13
-			oval(nx,yy-2,5,6,"45374889")
-			oval(nx,yy+10,8,6,"45374889")
-		var lit=dark*(1.0-late*.96) if j!=9 else dark
-		if j==13 and local_hour>=5 and local_hour<10: lit=.95
-		if j==4 and fposmod(t,8.)<.22: lit*=.12
-		if j!=9 and late>.2: draw_rect(Rect2(-a,-h*.39,2*a,h*.38),Color(.09,.09,.2,late*.63))
-		if evening>.1:
-			draw_colored_polygon(PackedVector2Array([Vector2(-86,-82),Vector2(-50,-82),Vector2(32,-7),Vector2(-11,-7)]),Color(1,.62,.28,.21*evening))
-		draw_rect(Rect2(-xx-20,yy-16,42,32),Color(1,.82,.39,lit*.55))
-		line(-xx,yy-16,-xx,yy+16,"67534778",1.4)
-		if j!=15:
-			draw_rect(Rect2(-54,-h*.3,91,2),Color(1,.94,.68,lit*.72))
-			poly([5,-h*.32,40,-h*.32,-6,-17,-24,-17],"fffbdf20")
+		for n in 12: oval(-a+10+n*(2*a-20)/11.,-h*(.985 if j in [15,17,19] else .93),13,4+3*powder,"f6f4ee")
+		if season==3 and j<15:
+			for n in 12: oval(-a+16+n*(2*a-30)/11.,-h*.63+absf(sin(n*1.3))*4,3,4,["e0584c","f3d27c","86b09a"][n%3])
+	if rain>.1:
+		for i in 4: box(i*64-104,-112+fposmod(t*130+i*77+position.x,105),2,7,"a2d5e5b6")
+	# 이층 창 안에서 움직이는 사람 그림자
+	if j<14 and j!=7 and j!=12 and dark>.2 and j%3!=1:
+		var nx=-a+48+sin(t*.7+j)*10
+		oval(nx,-h*.79,5,6,"6a4a4a70")
+		oval(nx,-h*.74,8,6,"6a4a4a70")
+	if j==9: sized("det16",-84,17,102)
+	if j==4: sized("det13",98,7,38)
+	if j==8: sized("det9",88,7,43)
+	if j==2: sized("det12",86,12,53)
+	if j==3: sized("det11",96,4,34)
+	if j==13: sized("det17",-98,8,29)
+	if j==12: sized("det7",88,7,33)
+	if j==0: sized("det8",92,8,43)
+	if j==5: sized("det20",99,7,47)
+	if j==10: sized("det4",-98,9,54)
+	if j==14: sized("det10",106,6,48)
+	if j in [15,17]: sized("prop4",92,7,53)
+	if j==6: sized("prop5",78,9,53)
 
 func station(n):
-	oval(0,-1,105,8,"56465243")
+	oval(0,-1,98,8,"56465243")
 	prop(0,0,0,150)
-	box(42,-108,26,25,"ffda66",2)
-	txt(55,-88,str(n),20)
+	cell("pillar",104,8)
+	txt(104,-82,str(n),26,"ffe08a")
+
+# 잎은 회색 그림에 계절 색을 곱한다. 은행나무와 느티나무가 번갈아 선다.
+const LEAF=[["f7b9c6","b8dc8e"],["8fc27a","79b083"],["ffd45e","ee9a55"],["ffffff","ffffff"]]
+func leafy(id,x,y,h,tint,sway=0.0):
+	var r=Cells.AT["%s_%d"%[id,h]]
+	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/GRID+sway,y-(r[3]-1)/GRID,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+
+func street_tree(x,y,h,k):
+	if season==3 or powder>.6:
+		if h>200: cell("plane",x,y)
+		else: leafy(["gink","zelk"][k],x,y,h,"ffffff")
+		return
+	leafy(["gink","zelk"][k],x,y,h,"ffffff")
+	leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k],snapped(sin(t*1.6+x+position.x),.5)*1.2/GRID)
 
 func tree():
 	oval(sun*51,0,84,16,"50465a33")
-	for i in 15: oval(sun*53+sin(i*32)*79,cos(i*53)*17,17,7,"57475813")
-	var sway=snapped(sin(t*1.8+position.x),.33)
-	draw_set_transform(Vector2.ZERO,sway*.014)
-	if season==3: cell("plane",0,0)
-	else: prop(2 if int(position.y+position.x)%3 else 3,0,0,211)
-	draw_set_transform(Vector2.ZERO,0)
-	detail(21,15,6,31)
+	street_tree(0,0,211,int(absf(position.x+position.y))%2)
+	if season!=3: cell("bed",14,8)
 
 func cart():
 	oval(0,0,106,11,"47394a3d")
 	prop(1,0,0,158)
-	detail(14,-82,4,56)
-	detail(15,66,-48,27)
-	for x in [-49,49]:
-		if dark>.25: oval(x*.84,-92,4,5,"fff8ab")
+	sized("det14",-100,4,56)
+
 func pole():
 	box(-6,-213,12,215,"92877a",3)
 	for i in 4: line(-5,-17-i*12,5,-29-i*12,"ffbc48",5)

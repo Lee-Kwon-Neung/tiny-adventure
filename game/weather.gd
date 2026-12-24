@@ -7,7 +7,6 @@ var afterglow=0.0
 var snow=0.0
 var glowing=false
 var floor_pass=ShaderMaterial.new()
-var foliage=ShaderMaterial.new()
 
 static func shader_for(mat,code):
 	var shader=Shader.new()
@@ -66,22 +65,6 @@ func setup(host):
 	floor_pass.set_shader_parameter("regions",regions)
 	floor_pass.set_shader_parameter("dims",dims)
 	game.view.material=floor_pass
-	shader_for(foliage,"""
-	uniform int season;
-	uniform float frost;
-	varying vec4 tint;
-	void vertex(){tint=COLOR;}
-	void fragment(){
-		vec4 tex=texture(TEXTURE,UV);
-		float y=dot(tex.rgb,vec3(.35,.53,.12));
-		vec3 leaf=tex.rgb;
-		if(season==0) leaf=mix(vec3(.33,.11,.28),vec3(1.,.83,.88),y*1.17);
-		if(season==1) leaf=mix(vec3(.06,.19,.28),vec3(.68,.92,.32),y);
-		if(season==3) leaf=mix(tex.rgb*vec3(.93,.96,1.02),vec3(.95,.98,1.),smoothstep(.5-frost*.12,.72,y)*.85);
-		float mask=smoothstep(.15,.43,y);
-		COLOR=vec4(mix(tex.rgb,leaf,mask)*tint.rgb,tint.a*tex.a);
-	}""")
-
 func update_scene(dt):
 	t=game.t
 	var cycle=fposmod(game.elapsed,80.)
@@ -98,8 +81,8 @@ func update_scene(dt):
 	floor_pass.set_shader_parameter("wet",moisture)
 	floor_pass.set_shader_parameter("clock",t)
 	floor_pass.set_shader_parameter("snow",snow)
-	foliage.set_shader_parameter("season",season)
-	foliage.set_shader_parameter("frost",snow)
+	# 맑은 날에는 화면 전체 처리를 건너뛰어 가볍게 한다.
+	game.view.material=floor_pass if moisture+snow>.01 else null
 	queue_redraw()
 	if game.night>.05 or glowing:
 		glowing=game.night>.05
@@ -144,7 +127,7 @@ func _draw():
 			var a=fposmod(t*2+i*.732,1.)
 			var at=base+Vector2(fposmod(i*217.21,3460)-1730,sin(i*41)*104)*world_scale
 			if a<.64: draw_arc(at,1+a*9,0,PI,9,Color(.8,.9,1.,(.64-a)*moisture),1.)
-	if afterglow>0:
+	if afterglow>0 and game.night<.4:
 		var arc=[Color("ff8a81"),Color("ffae6b"),Color("ffe791"),Color("94db91"),Color("93d4eb"),Color("bca9f4")]
 		for i in arc.size():
 			draw_arc(Vector2(u*.63,u*.38+v*.07),u*.37-i*4,PI,TAU,70,Color(arc[i],min(.64,afterglow*.32,(9-afterglow)*.5)),5.)
@@ -187,14 +170,13 @@ func draw_lamps(on):
 				"station": lamps=[[0,-66,43]]
 				"shop":
 					var j=o.data[1]
-					if j in [0,1,2,3,4,5,6,8,9,10,11,13]:
-						var h=game.Town.FACADES[j][3]
-						lamps=[[53 if j%2==0 else -53,-h*.68,42],[0,-h*.44,89]]
-						if j==9: lamps.append([0,-40,92])
-					if j==18: lamps=[[-61,-154,46],[4,-154,46],[84,-154,46]]
+					var h=game.Town.FACADES[j][3]
+					if j in [15,17,19,7,16]: lamps=[[0,-h*.55,120]]
+					else: lamps=[[-14,-h*.16,150],[0,-h*.42,120]]
+					if j==18: lamps=[[-61,-140,52],[4,-140,52],[84,-140,52],[0,-50,150]]
 			for lamp in lamps:
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale
 				var energy=min(1.0,night*1.25)*o.modulate.a
 				if o.kind=="shop" and o.data[1]!=9: energy*=1-o.late
 				var r=lamp[2]*world_scale
-				on.draw_texture_rect(HALO,Rect2(at.x-r,at.y-r,r*2,r*2),false,Color(1,.62,.25,energy*.3))
+				on.draw_texture_rect(HALO,Rect2(at.x-r,at.y-r,r*2,r*2),false,Color(1,.62,.25,energy*(.1 if o.kind=="shop" else .22)))

@@ -15,13 +15,15 @@ class Cel:
     """좌표는 72×84 기준. s배로 키우고 (ox, oy)만큼 옮겨 그린다."""
     def __init__(c, w, h, s=1.0, ox=0, oy=0):
         c.w, c.h, c.s, c.ox, c.oy = w, h, s, ox, oy; c.a = np.zeros((h, w, 4), np.uint8); c.lw = max(1, round(s*.9))
-    def pt(c, x, y): return ((x*c.s+c.ox)*SS, (y*c.s+c.oy)*SS)
+        c.sx = c.sy = 1.0; c.px, c.py = MID, SOLE; c.em = np.zeros((h, w), bool); c.late = []
+    def sq(c, x, y): return c.px+(x-c.px)*c.sx, c.py+(y-c.py)*c.sy      # 발바닥을 기준으로 늘이고 누르기
+    def pt(c, x, y): x, y = c.sq(x, y); return ((x*c.s+c.ox)*SS, (y*c.s+c.oy)*SS)
     def mask(c, *shapes):
-        im = Image.new('L', (c.w*SS, c.h*SS)); d = ImageDraw.Draw(im); k = c.s*SS
+        im = Image.new('L', (c.w*SS, c.h*SS)); d = ImageDraw.Draw(im); k = c.s*SS; kx, ky = k*c.sx, k*c.sy
         for q in shapes:
             t, v = q[0], q[1:]
-            if t == 'E': x, y = c.pt(v[0], v[1]); d.ellipse([x-v[2]*k, y-v[3]*k, x+v[2]*k-1, y+v[3]*k-1], fill=255)
-            if t == 'R': x, y = c.pt(v[0], v[1]); d.rounded_rectangle([x, y, x+v[2]*k-1, y+v[3]*k-1], v[4]*k, fill=255)
+            if t == 'E': x, y = c.pt(v[0], v[1]); d.ellipse([x-v[2]*kx, y-v[3]*ky, x+v[2]*kx-1, y+v[3]*ky-1], fill=255)
+            if t == 'R': x, y = c.pt(v[0], v[1]); d.rounded_rectangle([x, y, x+v[2]*kx-1, y+v[3]*ky-1], v[4]*min(kx, ky), fill=255)
             if t == 'P': d.polygon([c.pt(*p) for p in v], fill=255)
             if t == 'L':
                 w = v[0]*k; p = [c.pt(*q) for q in v[1:]]; d.line(p, fill=255, width=int(w), joint='curve')
@@ -31,20 +33,37 @@ class Cel:
         for _ in range(n):
             o = m.copy(); o[1:] |= m[:-1]; o[:-1] |= m[1:]; o[:, 1:] |= m[:, :-1]; o[:, :-1] |= m[:, 1:]; m = o
         return m
-    def fill(c, m, col): c.a[m] = (*rgb(col), 255)
+    def fill(c, m, col): c.a[m] = (*rgb(col), 255); c.em[m] = False
+    def glow(c, m, col): c.fill(m, col); c.em |= m            # 밤에 스스로 빛나는 칸
+    def lit(c, col, *shapes): m = c.shape(col, *shapes); c.em |= m; return m
+    def wash(c, m, seed=0, size=26, amt=9):
+        """수채 물감처럼 옅고 짙은 얼룩 두 단계"""
+        rng = np.random.default_rng(seed); g = Image.fromarray((rng.random((c.h//size+3, c.w//size+3))*255).astype(np.uint8)).resize((c.w, c.h), Image.BICUBIC)
+        n = np.asarray(g, np.int16); a = c.a[..., :3].astype(np.int16)
+        a[m & (n > 158)] += amt; a[m & (n < 92)] -= amt; c.a[..., :3] = np.clip(a, 0, 255).astype(np.uint8)
+    def wobble(c, seed=0, amp=1.3, size=30):
+        """자로 그은 선을 손으로 그은 것처럼 살짝 흔든다"""
+        rng = np.random.default_rng(seed)
+        def f(): return (np.asarray(Image.fromarray(rng.random((c.h//size+3, c.w//size+3)).astype(np.float32)).resize((c.w, c.h), Image.BICUBIC))-.5)*2*amp
+        y, x = np.mgrid[0:c.h, 0:c.w]; yy = np.clip(np.rint(y+f()*(y < c.h-6)), 0, c.h-1).astype(int); xx = np.clip(np.rint(x+f()), 0, c.w-1).astype(int)
+        c.a = c.a[yy, xx]; c.em = c.em[yy, xx]
+    def image(c, thick=True):
+        for f in c.late: f()                                  # 글씨는 선 흔들기 뒤에 찍어 또렷하게
+        if thick: c.finish()
+        a = c.a.copy(); a[c.em & (a[..., 3] > 0), 3] = 250; return Image.fromarray(a)
     def shape(c, col, *shapes, line=True):
         m = c.mask(*shapes)
         if line: c.fill(c.grow(m, c.lw) & ~m, INK)
         c.fill(m, col); return m
-    def pen(c, pts, col=INK, w=1):
+    def pen(c, pts, col=None, w=1):
         """안쪽 가는 선: 계단이 끊기지 않게 실제 해상도에서 긋는다"""
         im = Image.new('L', (c.w, c.h)); d = ImageDraw.Draw(im)
-        p = [((x*c.s+c.ox), (y*c.s+c.oy)) for x, y in pts]
+        col = INK if col is None else col; pts = [c.sq(x, y) for x, y in pts]; p = [((x*c.s+c.ox), (y*c.s+c.oy)) for x, y in pts]
         n = max(1, round(w*c.s*.9)); d.line([(round(x), round(y)) for x, y in p], fill=255, width=n, joint='curve')
         if n > 2:
             for x, y in p: d.ellipse([x-n/2, y-n/2, x+n/2-1, y+n/2-1], fill=255)
         c.fill(np.asarray(im) > 127, col)
-    def arc(c, x, y, rx, ry, a, b, col=INK, w=1):
+    def arc(c, x, y, rx, ry, a, b, col=None, w=1):
         c.pen([(x+rx*math.cos(math.radians(a+(b-a)*i/12)), y+ry*math.sin(math.radians(a+(b-a)*i/12))) for i in range(13)], col, w)
     def finish(c):
         """전체 실루엣 바깥에 한 겹 더 둘러 바깥선을 굵게"""

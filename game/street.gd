@@ -27,7 +27,7 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["6f6cb4","ffd9b8","fffef7","fff1d8","ffe6cf","e3a3bd","a08fd0","6f6cb4"]
+const LIGHT=["3f4672","ffdcc0","ffffff","fff6e2","ffe2bf","d18f94","4d5584","3f4672"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
 # 불빛은 더하기 합성으로 따로 그려 밤에도 맑게 보인다.
@@ -68,6 +68,7 @@ var fx_until=0.0
 var horn_at=0.0
 var intro=0.0
 var reels=false
+var greens=[]
 var talk_at=0.0
 var stage=Node2D.new()
 # 이야기마다 첫 줄과 둘째 줄의 표정 (사자, 토끼 공통)
@@ -79,8 +80,7 @@ var until=0.0
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
 	o.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	if kind in ["shop","station","cart","sky","car"]: o.material=lights
-	if kind in ["tree","grove"]: o.material=weather.foliage
+	if kind in ["shop","station","cart","boundary","car","thing"]: o.material=lights
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
@@ -97,9 +97,10 @@ func _ready():
 	void vertex(){tint = COLOR;}
 	void fragment(){
 		vec4 src=texture(TEXTURE,UV);
-		float warmth=smoothstep(0.78,1.0,src.r)*smoothstep(0.38,0.77,src.g)*smoothstep(0.18,0.55,src.r-src.b);
-		vec3 lamp=src.rgb*vec3(1.12,1.01,0.92);
-		COLOR=vec4(mix(src.rgb*tint.rgb,lamp,dusk*warmth),src.a*tint.a);
+		// 알파 250은 불 켜진 창과 간판. 밤이 되어도 제 색으로 빛난다.
+		float glow=step(.965,src.a)*step(src.a,.992);
+		vec3 lamp=src.rgb*vec3(1.03,.98,.86);
+		COLOR=vec4(mix(src.rgb*tint.rgb,lamp,glow*dusk),(glow>.5?1.:src.a)*tint.a);
 	}"""
 	lights.shader=lit
 	make_cels()
@@ -147,7 +148,8 @@ func _ready():
 	carpet.scale=Vector2.ONE/GRID
 	carpet.z_index=-5
 	layer.add_child(carpet)
-	add_item("grove",0,0).z_index=-4
+	greens.append(add_item("grove",0,0))
+	greens[0].z_index=-4
 	skyline=add_item("sky",0,-1017)
 	skyline.z_index=-4
 	add_item("boundary",0,-956).z_index=-3
@@ -173,6 +175,12 @@ func _ready():
 		add_item("station",p.x,p.y,[i+1])
 		blocks.append(Rect2(p.x-117,p.y-47,234,53))
 	add_item("cart",800,-196)
+	# 산울타리, 난간, 신호등, 볼라드 같은 대흥역 소품. 길을 막지 않는 그림이다.
+	for a in [["hedge",-1460,-124],["hedge",-1350,-124],["hedge",-1240,-124],["hedge",-880,-124],["hedge",-770,-124],["hedge",-660,-124],["hedge",1300,-124],["hedge",1410,-124],["hedge",1520,-124],
+		["rail",-1420,152],["rail",-1306,152],["rail",-1192,152],["rail",-860,152],["rail",-746,152],["rail",-632,152],["rail",640,152],["rail",754,152],["rail",868,152],["rail",1240,152],["rail",1354,152],["rail",1468,152],
+		["signal",-206,-148],["signal",206,170],["bollard",168,-150],["bollard",-168,-150],["bollard",168,162],["bollard",-168,162],["bollard",968,-128],["bollard",1112,-128],
+		["bike",1222,-226],["bike",-700,-214],["stall",700,500],["stall",-1290,506],["trash",930,-222],["trash",-950,476],["bed",-440,-226],["bed",430,474],["bed",-690,476]]:
+		add_item("thing",a[1],a[2],[a[0]])
 	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",606,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512]]: add_item(a[0],a[1],a[2])
 	blocks.append(Rect2(695,-243,211,53))
 	for x in [-1520,-976,-200,204,980,1510]:
@@ -469,15 +477,19 @@ func update_light(dt):
 	var k=min(1.0,dt*4)
 	var target=Color(LIGHT[i]).lerp(Color(LIGHT[i+1]),blend)
 	hue=hue.lerp(target,k)
-	var filters=[Color("ffe6f6"),Color("dafff5"),Color.WHITE,Color("dbeaff")]
+	var filters=[Color("fff2f6"),Color("f4fff4"),Color("fff8ec"),Color("e6eefa")]
 	layer.modulate=hue*filters[weather.season]
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
-	hero.modulate=Color.WHITE.lerp(Color(1.52,1.48,1.23),night)
+	hero.modulate=Color.WHITE.lerp(Color(2.0,1.9,1.62),night)
 	var tick=int(t*6)
 	if tick==lighting_tick: return
 	lighting_tick=tick
 	lights.set_shader_parameter("dusk",night)
+	if greens.size()>0 and greens[0].season!=weather.season:
+		for g in greens:
+			g.season=weather.season
+			g.queue_redraw()
 	for o in obstacles:
 		var d=o.position-camera
 		if abs(d.x)>screen.x/world_scale*.5+605 or d.y< -screen.y/world_scale*.64 or d.y>screen.y/world_scale*.38+410: continue
@@ -533,7 +545,7 @@ func _draw():
 	if mode=="walk" and (quiet>=5. or intro>0.35): return
 	if mode=="select":
 		var span=max(u,v*1.5)
-		draw_texture_rect(Town.SKY,Rect2((u-span)*.729,(v-span/1.5)*.28,span,span/1.5),false)
+		draw_texture_rect(Town.SKY,Rect2((u-span)*.5,(v-span/1.5)*.5,span,span/1.5),false)
 		for i in 21:
 			var x=fposmod(i*143.3+12,u)
 			var y=fposmod(i*87.3+24,v*.62)
@@ -541,8 +553,8 @@ func _draw():
 		for i in 13:
 			var x=fposmod(i*87+t*15+sin(i+t)*17,u)
 			var y=fposmod(i*153+t*30,v)
-			box(x,y,7,4,"fc793f")
-			box(x+3,y-3,5,3,"ffb133")
+			box(x,y,6,4,"f3b36a")
+			box(x+3,y-3,4,3,"fbd48a")
 		var s=min(1.14,min(u/406,v/556))
 		draw_set_transform(Vector2(cx,cy)*factor,0,Vector2.ONE*factor*s)
 		paper(-108,-244,216,34,K)
@@ -557,21 +569,15 @@ func _draw():
 		txt(0,-88,"오늘은 누구랑 걸을까?",18,W)
 		for i in 2:
 			var x=-89+i*178
-			paper(x-82,-38,164,211,"261e3d")
-			paper(x-77,-33,154,201,["ffcc81","8bddc6"][i],"ffe6ab")
-			for n in 8:
-				var a=x-60+fposmod(n*47,120)
-				var b=-14+fposmod(n*13,107)
-				if abs(a-x)>39: star(a,b,1.3,W)
 			mood=[1,6][i] if fposmod(t+i*2.5,5.)<1.4 else -1
-			animal(x,108,i,1.66,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
+			animal(x,112,i,2.0,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
 			paper(x-66,119,132,39,K)
 			txt(x,146,["사자","토끼"][i],22,W)
 			buttons[["lion","bun"][i]]=Rect2(Vector2(cx,cy)+Vector2(x-82,-38)*s,Vector2(164,211)*s)
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v0.7",13,"ffda8c")
+		txt(0,264,"v0.8",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
