@@ -75,10 +75,11 @@ const Pixel=preload("res://pixel.gd")
 const Cells=preload("res://cells.gd")
 const CAST=preload("res://toon/cast.png")
 const ATLAS=preload("res://toon/atlas.png")
-# 월드 1 단위를 화면 도트 4/7개로 고정해 원화 도트와 화면 도트를 1:1로 맞춘다.
-const GRID=4.0/7.0
-const CW=48.0
-const CH=56.0
+# 월드 1 단위를 화면 도트 6/7개로 고정해 원화 도트와 화면 도트를 1:1로 맞춘다.
+const GRID=6.0/7.0
+const CW=72.0
+const CH=84.0
+const BUST=preload("res://toon/bust.png")
 static var FRAMES=[]
 static var ACTORS=[]
 static var DISC
@@ -88,6 +89,8 @@ var cold=false
 var stride=0.0
 var coast=0.0
 var side=false
+var mood=-1
+var umbrella=false
 
 func make_cels():
 	if ACTORS.size()>0: return
@@ -117,39 +120,46 @@ func halo(x,y,r,color):
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0],area[1],area[2],area[3]),shade)
 
+# 표정과 생활 동작 칸: 0 기본 1 폭소 2 놀람 3 삐짐 4 당황 5 졸림 6 반짝 7·8 호호 9·10 신발끈 11·12 하품 13 우산 들기
+func pose_cell(k,i):
+	return [(5+i%5)*CW,(k*3+int(i/5))*CH,CW,CH]
+
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
 	var row=2 if back else (1 if side else 0)
 	var phase=fposmod(t+k*.7,3.8)
-	var step=int(stride*.74)%4 if run else (4 if phase>3.4 or phase<1.7 else 1)
+	var step=int(stride*.74)%4 if run else (4 if phase>3.6 else 1)
 	var flip=face if side else 1
 	var px=scale1
-	oval(x,y-1,px*12,px*2.6,"40294361")
+	oval(x,y-1,px*18,px*4,"40294361")
 	var pivot=Vector2(x,y)
+	var rest=fposmod(idle,18.)
+	var pose=-1
+	if mood>=0 and not back: pose=mood
+	elif not run and not back:
+		if eat: pose=7+int(t*2.4)%2
+		elif umbrella: pose=13
+		elif rest>5. and rest<7.4: pose=9+int(t*4)%2
+		elif rest>9. and rest<11.2: pose=11+int(t*3)%2
+		elif rest>15. and rest<17.: pose=3
+	if pose>=0: flip=1
 	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio)
-	var cut=FRAMES[k][5*row+step]
-	var rest=fposmod(idle,12.)
-	var trick=not run and not back and not eat and rest>5. and rest<6.6
-	var hop=roundf(absf(sin((rest-5.)*PI/.8))*3)*px if trick else 0.
-	# 숨쉬기: 머리와 몸통 위쪽만 한 도트 내려온다.
-	var dip=px if not run and not trick and phase<.95 else 0.
-	image_cell(ACTORS[k],[cut[0],cut[1],CW,40],0,-13*px+dip-hop,CW*px,40*px)
-	image_cell(ACTORS[k],[cut[0],cut[1]+40,CW,16],0,3*px-hop,CW*px,16*px)
-	if trick:
-		# 만화식 반짝 표정선
-		for i in 3:
-			var a=-PI*.5+(i-1)*.55
-			var p=Vector2(cos(a),sin(a))*px
-			for n in [31,34]: box((p.x*n)-px,-19*px+p.y*n-px-hop,px*2,px*2,W)
-	if not back and not eat and rest>8 and rest<9.6:
-		txt(17*px,-42*px,"z",13,W)
+	var cut=pose_cell(k,pose) if pose>=0 else FRAMES[k][5*row+step]
+	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6] else 0.
+	var shake=roundf(sin(t*40)*1.4)*px if pose==2 else 0.
+	# 숨쉬기: 다리는 그대로 두고 윗몸만 한 도트 내려온다.
+	var dip=px if not run and phase<1.6 and pose not in [9,10] else 0.
+	image_cell(CAST,[cut[0],cut[1],CW,66],shake,-15*px+dip-hop,CW*px,66*px)
+	image_cell(CAST,[cut[0],cut[1]+66,CW,18],shake,3*px-hop,CW*px,18*px)
+	if umbrella:
+		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)
+		if back: tip.x=-14*px
+		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144,CH*8,84,78))
+	if pose in [11,12] or (pose==5): txt((24+sin(t*3)*3)*px,(-66-fposmod(t*9,12))*px,"z",int(13*px),W)
+	if pose in [9,10] and int(t*3)%2: box(24*px,-22*px,2*px,6*px,W)
 	if not back and (cold or eat):
 		for n in 3:
-			var breath=fposmod(t*1.25+n*.23,1.)
+			var breath=fposmod(t*1.25+n*.33,1.)
 			if breath<.74:
-				var at=(Vector2((14 if side else 6)+breath*14,-22-9*breath)).round()*px
-				draw_rect(Rect2(at,Vector2.ONE*px*roundf(2+4*breath)),Color(1,.98,.92,.8-breath))
-	if eat and not back:
-		var bite=Vector2(11 if side else 1,-20+int(t*5)%2)*px
-		draw_set_transform(offset+(pivot+Vector2(bite.x*flip,bite.y))*ratio,0,Vector2(flip,1)*ratio*px*.62)
-		fish(0,0)
+				var at=(Vector2((22 if side and pose<0 else 9)+breath*20,-34-12*breath)).round()*px
+				draw_rect(Rect2(at,Vector2.ONE*px*roundf(3+5*breath)),Color(1,.98,.92,.8-breath))
 	draw_set_transform(offset,0,Vector2.ONE*ratio)

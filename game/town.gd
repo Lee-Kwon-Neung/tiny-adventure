@@ -6,7 +6,7 @@ const SKY=preload("res://pixel/sky.png")
 const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
  [0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],
- [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357]]
+ [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357],[0,0,262,236],[0,0,256,338]]
 var kind=""
 var data=[]
 var rain=0.
@@ -35,10 +35,11 @@ func _draw():
 			for i in range(-2,3):
 				draw_texture_rect(SKY,Rect2(i*1212-606,-808,-1212 if i%2 else 1212,808),false)
 		"boundary":
+			for i in range(-19,20): cell("tower%d"%posmod(i*5+int(i/3),3),i*127+sin(i*7)*9,-58)
 			box(-2450,-72,4900,74,"8c8072")
 			box(-2450,-67,4900,63,"f5e5c8",1)
 			for i in range(-25,26):
-				if abs(i)>1 and i%3!=0: prop(3 if i%2 else 2,i*96,-27,120+sin(i)*29)
+				if abs(i)>1 and i%3!=0: sized("pine",i*96,-27,150)
 				detail(22,i*96,0,68)
 				if i%3==0: detail(21,i*96-40,4,36)
 			oval(0,-1,119,5,"73534734")
@@ -50,7 +51,8 @@ func _draw():
 				var x=i*152
 				if abs(x)>170 and abs(abs(x)-1040)>80:
 					oval(x,-450,84,11,"57654b32")
-					prop(3 if i%4 else 2,x,-450,170+sin(i)*25)
+					if i%3==0: sized("pine",x,-450,190)
+					else: prop(3 if i%4 else 2,x,-450,170+sin(i)*25)
 					detail(22,x,-443,51)
 		"sign":
 			box(-3,-88,6,88,"949291",1.3)
@@ -66,6 +68,20 @@ func _draw():
 			oval(0,0,data[1]*.35,5,"59485b35")
 			detail(data[0],0,0,data[1])
 		"car": car(data[0])
+		"ladies": 
+			oval(0,0,56,7,"493b533d")
+			strip(4+int(t*1.4)%2*2,7,120)
+		"keeper":
+			oval(0,0,24,6,"493b533d")
+			strip(8+int(t*.8)%2,6,72)
+		"cat":
+			oval(0,0,18,4,"493b533d")
+			var nap=fposmod(t,5.)
+			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((6+(2 if nap>4.7 else int(t*2)%2))*CW,8*CH,48,40))
+		"post":
+			box(-5,-228,10,230,"a8a29a",2,0,"60464a")
+			cell("trafo",0,-196)
+			for i in 4: line(-4,-17-i*12,4,-29-i*12,"e3b04f",5)
 		"walker":
 			walker(data[0])
 		"bird": bird()
@@ -75,7 +91,7 @@ func ground():
 	if not ROAD:
 		ROAD=Pixel.terrain(true)
 		PAVING=Pixel.terrain(false)
-	box(-3100,-2100,6200,4200,"e3a486")
+	box(-3100,-2100,6200,4200,"c6ab98")
 	for x in range(-15,15):
 		for y in range(-10,15):
 			draw_texture_rect(PAVING,Rect2(x*168,y*112,168,112),false)
@@ -94,17 +110,17 @@ func ground():
 		for y in range(-920,-400,100):
 			for i in 3: line(x-49,y+i*8,x+49,y+i*8,"efdfce",1.5)
 	for a in [-1,1]:
-		box(-2400,122*a-8,4800,16,"e3a486",1,0,"887467")
-		box(142*a-9,-1024,18,3100,"e3a486",1,0,"887467")
+		box(-2400,122*a-8,4800,16,"c6ab98",1,0,"887467")
+		box(142*a-9,-1024,18,3100,"c6ab98",1,0,"887467")
 		for i in range(-33,34):
 			line(i*70,122*a-8,i*70,122*a+8,"968b80",1.3)
 			line(133*a,i*70,151*a,i*70,"968b80",1.3)
 	for i in range(-15,15):
 		for j in 3:
 			var tall=112 if j<2 else 4
-			draw_texture_rect_region(ROAD,Rect2(i*168,-114+j*112,168,tall),Rect2(0,0,96,tall*GRID))
+			draw_texture_rect_region(ROAD,Rect2(i*168,-114+j*112,168,tall),Rect2(0,0,144,tall*GRID))
 	for i in range(-10,18):
-		for j in 2: draw_texture_rect_region(ROAD,Rect2(-133+j*168,i*112,168 if j==0 else 98,112),Rect2(0,0,96 if j==0 else 56,64))
+		for j in 2: draw_texture_rect_region(ROAD,Rect2(-133+j*168,i*112,168 if j==0 else 98,112),Rect2(0,0,144 if j==0 else 84,96))
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76
 	for i in 110:
@@ -163,11 +179,26 @@ func ground():
 			line(x,y,x+2,y+3,"ad8456",1)
 	# Retaining wall and planted edge along the western greenway.
 	for a in [-1,1]:
-		box(a*1710-105,-1024,210,2300,"8ca782")
-		for i in 21:
-			prop(3 if i%3 else 2,a*(1687+i%2*42),i*111-810,174)
-			detail(22,a*1612,i*111-782,66)
-	for i in 20: prop(3,-1620+i*174,1145,178)
+		box(a*1710-115,-1024,210,2300,"a7ad8a")
+	# 경의선숲길 산책로와 남쪽 방음벽
+	for a in [-1,1]:
+		box(a*1700-34,-1024,68,2300,"a9a7a4")
+		for i in 34: line(a*1700-34,i*68-1010,a*1700+34,i*68-1010,"9a9896",2)
+		for y in [-683,-250,443,863]: cell("shop19",a*1962,y)
+		for i in 20:
+			var px=a*1700+[-74,74][i%2]+sin(i*3)*10
+			var py=i*112-760
+			if absf(py)<150: continue
+			oval(px,py,30,5,"59485b35")
+			sized("pine",px,py,[236,190][int(i/2)%2])
+			sized("det21",px+22,py+6,31)
+	for i in 24: sized("pine",-1960+i*170+sin(i*5)*30,1122,[236,190][i%2])
+	for i in 45: cell("barrier",-2150+i*98,1136)
+	# 차도 제한속도 글씨
+	for x in [-900,640]:
+		oval(x,58,34,17,"f4efe2")
+		oval(x,58,28,13,"8d8b92")
+		txt(x,66,"30",20,"f4efe2")
 
 func shop(_title,j):
 	var f=FACADES[j]
@@ -186,9 +217,6 @@ func shop(_title,j):
 		detail(6,0,0,48)
 		draw_set_transform(Vector2.ZERO)
 	if j==7:
-		box(-30,-83,46,83,"285354",3)
-		for n in 6: line(-25+7*n,-77,-25+7*n,-6,"54806b",2)
-		box(4,-41,7,3,"ffdc91")
 		box(-88,-15,41,14,"322441",2)
 		for n in 5: line(-85+8*n,-14,-85+8*n,-2,"977973",2)
 		box(41,-24,57,16,"a15348",2)
@@ -298,7 +326,8 @@ func tree():
 	for i in 15: oval(sun*53+sin(i*32)*79,cos(i*53)*17,17,7,"57475813")
 	var sway=snapped(sin(t*1.8+position.x),.33)
 	draw_set_transform(Vector2.ZERO,sway*.014)
-	prop(2 if int(position.y+position.x)%3 else 3,0,0,211)
+	if season==3: cell("plane",0,0)
+	else: prop(2 if int(position.y+position.x)%3 else 3,0,0,211)
 	draw_set_transform(Vector2.ZERO,0)
 	detail(21,15,6,31)
 
@@ -335,17 +364,17 @@ func car(index):
 	if dark>.1:
 		draw_colored_polygon(PackedVector2Array([Vector2(62,-28),Vector2(168,-24),Vector2(172,7),Vector2(62,-18)]),Color(1,.88,.6,.15*dark))
 
+# 서 있는 주민: 인물 그림판에서 칸 하나를 바닥 중앙에 맞춰 그린다.
+func strip(col,row,w):
+	image_cell(CAST,[col*CW,row*CH,w,CH],0,3/GRID,w/GRID,CH/GRID)
+
 func walker(index):
 	var i=(int(t*7)+index)%4
 	oval(0,0,20,5,"493b533d")
-	image_cell(CAST,[CW*i,CH*(6+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
+	image_cell(CAST,[CW*(i+(4 if index==1 else 0)),CH*(7 if index==2 else 6),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
 
 	if rain>.1:
-		var color=["e55561","fad274","78c8cd"][index]
-		line(20,-42,20,-100,K,3)
-		poly([-34,-98,-26,-114,-6,-125,14,-128,36,-123,52,-111,60,-98],color,3)
-		path([-12,-98,-4,-115,14,-128,32,-115,42,-98],"7b405876",2)
-		box(12,-132,4,6,K)
+		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144,CH*8,84,78))
 
 func bird():
 	var up=int(t*3)%6>1 or flying

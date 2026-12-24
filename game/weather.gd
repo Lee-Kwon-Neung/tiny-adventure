@@ -36,7 +36,7 @@ func setup(host):
 		if(wet+snow>.01 && lane>.0){
 			stone*=smoothstep(.86,1.1,length((p-hero+vec2(0.,29.))/vec2(27.,35.)));
 			for(int i=0;i<6;i++){
-				vec2 car_uv=(p-cars[i]-vec2(0.,2.7))/dims[i]+vec2(.5,1.);
+				vec2 car_uv=(p-cars[i]-vec2(0.,2.2))/dims[i]+vec2(.5,1.);
 				if(all(greaterThanEqual(car_uv,vec2(0.))) && all(lessThan(car_uv,vec2(1.)))){
 					vec4 r=regions[i];
 					stone*=1.-texture(vehicles,r.xy+r.zw*car_uv).a;
@@ -77,7 +77,7 @@ func setup(host):
 		vec3 leaf=tex.rgb;
 		if(season==0) leaf=mix(vec3(.33,.11,.28),vec3(1.,.83,.88),y*1.17);
 		if(season==1) leaf=mix(vec3(.06,.19,.28),vec3(.68,.92,.32),y);
-		if(season==3) leaf=mix(vec3(.2,.19,.36),vec3(.94,.99,1.),y+frost*.15);
+		if(season==3) leaf=mix(tex.rgb*vec3(.93,.96,1.02),vec3(.95,.98,1.),smoothstep(.5-frost*.12,.72,y)*.85);
 		float mask=smoothstep(.15,.43,y);
 		COLOR=vec4(mix(tex.rgb,leaf,mask)*tint.rgb,tint.a*tex.a);
 	}""")
@@ -176,11 +176,12 @@ func draw_lamps(on):
 	on.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
 	if night>.05:
 		for o in obstacles:
-			if o.kind not in ["pole","cart","shop","station"]: continue
+			if o.kind not in ["pole","cart","shop","station","post"]: continue
 			var p=base+o.position*world_scale
 			if p.x< -170 or p.x>u+170 or p.y<0 or p.y>v+310: continue
 			var lamps=[]
 			match o.kind:
+				"post": lamps=[[0,-205,64]]
 				"pole": lamps=[[44,-169,86]]
 				"cart": lamps=[[-41,-92,46],[41,-92,46]]
 				"station": lamps=[[0,-66,43]]
@@ -190,6 +191,7 @@ func draw_lamps(on):
 						var h=game.Town.FACADES[j][3]
 						lamps=[[53 if j%2==0 else -53,-h*.68,42],[0,-h*.44,89]]
 						if j==9: lamps.append([0,-40,92])
+					if j==18: lamps=[[-61,-154,46],[4,-154,46],[84,-154,46]]
 			for lamp in lamps:
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale
 				var energy=min(1.0,night*1.25)*o.modulate.a

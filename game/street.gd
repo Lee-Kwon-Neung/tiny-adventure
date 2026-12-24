@@ -60,6 +60,18 @@ var elapsed=0.0
 var period=-1
 var night=0.0
 var completion=false
+# 만화 연출: 잠깐 바뀌는 표정, 화면 효과, 시작 줌인, 릴스 화면
+var react=-1
+var react_until=0.0
+var fx=""
+var fx_until=0.0
+var horn_at=0.0
+var intro=0.0
+var reels=false
+var talk_at=0.0
+var stage=Node2D.new()
+# 이야기마다 첫 줄과 둘째 줄의 표정 (사자, 토끼 공통)
+const FACES=[[2,6],[7,1],[6,4],[5,6],[3,1]]
 var buttons={}
 var bubble=""
 var until=0.0
@@ -73,7 +85,7 @@ func add_item(kind,x,y,data=[]):
 	o.position=Vector2(x,y)
 	o.data=data
 	layer.add_child(o)
-	if kind in ["shop","tree","station","cart","pole","detail","sign"]: obstacles.append(o)
+	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post"]: obstacles.append(o)
 	return o
 
 func _ready():
@@ -112,6 +124,10 @@ func _ready():
 	lamps.material=shine
 	lamps.draw.connect(weather.draw_lamps.bind(lamps))
 	add_child(lamps)
+	stage.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	stage.set_script(preload("res://stage.gd"))
+	stage.game=self
+	add_child(stage)
 	weather.setup(self)
 	# 바닥은 시작할 때 한 번만 그려 두고 이후에는 그림 한 장으로 쓴다.
 	var land=Rect2(-2205,-1024,4410,2730.0)
@@ -135,19 +151,19 @@ func _ready():
 	skyline=add_item("sky",0,-1017)
 	skyline.z_index=-4
 	add_item("boundary",0,-956).z_index=-3
-	for a in [[0,-685,-226,104],[1,1035,446,74],[2,-865,194,114],[3,-945,-221,37],[3,1491,489,37],[5,1074,-209,105],[23,230,-158,96],[23,-682,208,94],[1,559,-216,55],[0,955,838,112],[2,1279,-162,111]]:
+	for a in [[0,-685,-226,104],[1,1035,446,74],[2,-865,194,114],[3,-945,-221,37],[3,1491,489,37],[5,1074,-209,105],[23,-682,208,94],[1,559,-216,55],[0,955,838,112],[2,1279,-162,111]]:
 		add_item("detail",a[1],a[2],[a[0],a[3]])
 	for a in [[-1088,-177,"경의선숲길"],[-118,-295,"서강대 방면"],[170,257,"대흥로"]]:
 		add_item("sign",a[0],a[1],[a[2]])
-	var signs=["우리세탁","봄날다방","대흥분식","미소약국","은하슈퍼","동네사진관","서울이발","한강빌라","작은책방","별빛 편의점","대흥부동산","종이꽃 문구","대흥목욕탕","달빛빵집","골목극장","필로티 빌라","교정","아파트"]
+	var signs=["우리세탁","봄날다방","대흥분식","미소약국","은하슈퍼","동네사진관","서울이발","한강빌라","작은책방","별빛 편의점","대흥부동산","종이꽃 문구","대흥목욕탕","달빛빵집","골목극장","필로티 빌라","교정","아파트","골목식당","한빛빌라"]
 	var xs=[-1430,-1170,-826,-566,-306,306,559,819,1182,1441]
 	for row in 4:
 		var y=[-683,-250,443,863][row]
 		for i in xs.size():
 			var x=xs[i]
 			var idx=(i+row*5)%signs.size()
-			if row==1: idx=[0,8,1,2,3,4,5,6,7,15][i]
-			elif row==2: idx=[12,6,4,7,9,10,11,13,14,3][i]
+			if row==1: idx=[0,8,1,2,3,4,5,6,19,18][i]
+			elif row==2: idx=[12,19,18,7,9,10,11,13,14,3][i]
 			elif row==0: idx=[17,7,16,15,8,17,12,13,7,1][i]
 			else: idx=[7,0,14,7,8,15,12,13,17,1][i]
 			add_item("shop",x,y,[signs[idx],idx])
@@ -157,6 +173,7 @@ func _ready():
 		add_item("station",p.x,p.y,[i+1])
 		blocks.append(Rect2(p.x-117,p.y-47,234,53))
 	add_item("cart",800,-196)
+	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",606,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512]]: add_item(a[0],a[1],a[2])
 	blocks.append(Rect2(695,-243,211,53))
 	for x in [-1520,-976,-200,204,980,1510]:
 		for y in [-623,-163,254,704]:
@@ -198,12 +215,31 @@ func choose(k):
 		back=false
 		hero.side=false
 	mode="walk"
+	intro=3.0
+	feel(6,3.4)
 	notice("5초 쉬면 풍경만 보여요")
 	if sound and not audio.playing: audio.play()
 
+func feel(face_id,secs):
+	react=face_id
+	react_until=t+secs
+
+func burst(word,secs):
+	fx=word
+	fx_until=t+secs
+
+func start_reels():
+	mode="walk"
+	reels=true
+	quiet=6.
+	intro=3.0
+	if period==-1: period=1
+
 func visit():
 	if near<0: return
+	intro=0.
 	mode="talk"
+	talk_at=t
 	reset_stick()
 	page=0
 	lines=TALES[near].duplicate()
@@ -214,18 +250,24 @@ func visit():
 		chime.play()
 	if not near in state.stamps:
 		state.stamps.append(near)
+		burst("두둥!",1.1)
 		if state.stamps.size()==5: completion=true
 	if near==1: eat_until=t+7
 
 func advance():
 	page+=1
+	talk_at=t-.12
 	if page>=lines.size():
 		mode="album" if completion else "walk"
+		feel(1 if completion else 6,1.6)
+		if completion: burst("완주!",1.8)
 		completion=false
 
 func press(p,id):
 	var hidden=quiet>3.8 and mode=="walk"
 	quiet=0.
+	intro=0.
+	reels=false
 	if hidden: buttons.clear()
 	if mode=="talk":
 		advance()
@@ -243,6 +285,7 @@ func press(p,id):
 				"time": period=(period+2)%5-1
 				"season": season_pick=(season_pick+2)%5-1
 				"weather": weather_pick=(weather_pick+2)%4-1
+				"reels": start_reels()
 				"photo":
 					mode="walk"
 					quiet=6.
@@ -265,7 +308,12 @@ func _input(e):
 		if e.keycode==KEY_H and mode=="walk":
 			quiet=0. if quiet>3.8 else 6.
 			return
+		if e.keycode==KEY_R and mode=="walk":
+			start_reels()
+			return
 		quiet=0.
+		intro=0.
+		reels=false
 		if mode=="select" and e.keycode in [KEY_1,KEY_2]: choose(int(e.keycode==KEY_2))
 		elif e.keycode in [KEY_SPACE,KEY_E,KEY_ENTER]:
 			if mode=="talk": advance()
@@ -298,7 +346,7 @@ func _process(dt):
 	factor=clamp(min(res.x/410.0,res.y/650.0),.68,3.4)
 	screen=res/factor
 	# 세로 화면은 릴스처럼 인물 가까이, 가로 화면은 거리가 넓게 보이도록 정수 배율을 고른다.
-	var pixel=maxi(1,roundi(min(res.x/270.0,res.y/480.0) if res.y>res.x else min(res.x/560.0,res.y/330.0)))
+	var pixel=maxi(1,roundi(min(res.x/405.0,res.y/720.0) if res.y>res.x else min(res.x/840.0,res.y/495.0)+.2))
 	world_scale=pixel*GRID/factor
 	moving=0
 	if mode=="walk":
@@ -312,6 +360,8 @@ func _process(dt):
 			v=Vector2(int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))).normalized()
 		if v.length()>.08:
 			moving=1
+			intro=0.
+			reels=false
 			hero.side=abs(v.x)>abs(v.y)
 			hero.stride+=dt*12*v.length()
 			if abs(v.x)>.15: face=sign(v.x)
@@ -319,6 +369,7 @@ func _process(dt):
 			attempt(Vector2(v.x,0)*dt*218)
 			attempt(Vector2(0,v.y)*dt*168)
 	quiet=quiet+dt if mode=="walk" and not moving and joy==-2 else 0.
+	if quiet<=0.: reels=false
 	self_modulate.a=1.-smoothstep(3.8,5.0,quiet) if mode=="walk" else 1.
 	weather.update_scene(dt)
 	near=-1
@@ -329,8 +380,16 @@ func _process(dt):
 	# Keep movement in world units. Present a pixel grid independently of the HUD.
 	var extent=Vector2i((res/pixel).ceil())
 	if scene_pixels.size!=extent: scene_pixels.size=extent
-	view.scale=Vector2.ONE*pixel
 	view.visible=mode!="select"
+	# 시작 3초 줌인. 거리 그림과 날씨, 불빛을 주인공 중심으로 함께 키운다.
+	intro=maxf(0.,intro-dt) if mode=="walk" else 0.
+	var zoom=1.0+.42*smoothstep(0.,1.,(3.0-intro)/2.4)*smoothstep(0.,.35,intro) if intro>0 else 1.0
+	var pivot=screen*Vector2(.5,.63)*factor-Vector2(0,38*world_scale*factor)
+	view.position=pivot*(1.-zoom)
+	view.scale=Vector2.ONE*pixel*zoom
+	for o in [weather,lamps]:
+		o.scale=Vector2.ONE*zoom
+		o.position=pivot*(1.-zoom)
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS if view.visible else SubViewport.UPDATE_DISABLED
 	layer.scale=Vector2.ONE*GRID
 	layer.position=((screen*Vector2(.5,.63)-camera*world_scale)*factor/pixel).round()
@@ -339,8 +398,8 @@ func _process(dt):
 	hero.position=state.pos
 	for o in obstacles:
 		var d=o.position-state.pos
-		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65}[o.kind]
-		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114}[o.kind]
+		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18}[o.kind]
+		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230}[o.kind]
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
 		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
@@ -348,6 +407,18 @@ func _process(dt):
 	hero.t=t
 	hero.idle=quiet
 	hero.cold=weather.season==3 or weather.snow>.1
+	hero.umbrella=weather.moisture>.35 and mode!="select"
+	if weather.moisture>.02 and weather.moisture<.35 and mode=="walk" and react_until<t: feel(4,.2)
+	# 차가 코앞을 지나가면 깜짝 놀란다.
+	if mode=="walk" and t>horn_at and absf(state.pos.y)<112:
+		for car in traffic:
+			var gap=car.position-state.pos
+			if absf(gap.y)<34 and gap.x*car.scale.x<0 and absf(gap.x)<130:
+				horn_at=t+5
+				feel(2,.9)
+				burst("빵!",.7)
+				break
+	hero.mood=react if t<react_until and mode=="walk" else -1
 	hero.queue_redraw()
 	var beat=int(t*8)!=int((t-dt)*8)
 	for i in 6:
@@ -459,7 +530,7 @@ func _draw():
 	var cx=u/2
 	var cy=v/2
 	var base=base_px
-	if mode=="walk" and quiet>=5.: return
+	if mode=="walk" and (quiet>=5. or intro>0.35): return
 	if mode=="select":
 		var span=max(u,v*1.5)
 		draw_texture_rect(Town.SKY,Rect2((u-span)*.729,(v-span/1.5)*.28,span,span/1.5),false)
@@ -492,14 +563,15 @@ func _draw():
 				var a=x-60+fposmod(n*47,120)
 				var b=-14+fposmod(n*13,107)
 				if abs(a-x)>39: star(a,b,1.3,W)
-			animal(x,107,i,2.5,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
+			mood=[1,6][i] if fposmod(t+i*2.5,5.)<1.4 else -1
+			animal(x,108,i,1.66,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
 			paper(x-66,119,132,39,K)
 			txt(x,146,["사자","토끼"][i],22,W)
 			buttons[["lion","bun"][i]]=Rect2(Vector2(cx,cy)+Vector2(x-82,-38)*s,Vector2(164,211)*s)
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v0.6",13,"ffda8c")
+		txt(0,264,"v0.7",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -532,7 +604,8 @@ func _draw():
 		button("season",-78,111,148,36,["계절 자동","봄","여름","가을","겨울"][season_pick+1])
 		button("weather",78,111,148,36,["날씨 자동","맑음","비","눈"][weather_pick+1])
 		txt(0,-190,"(c) OpenStreetMap contributors",13,M)
-		button("photo",0,154,304,36,"풍경만 보기  H  / 터치로 복귀", "574365")
+		button("photo",-78,154,148,36,"풍경만 보기","574365")
+		button("reels",78,154,148,36,"릴스 찍기","b34f4a")
 		button("time",-78,198,148,36,["자동 시간","낮","노을","밤","저녁 7시"][period+1])
 		button("music",78,198,148,36,"소리 켬" if sound else "소리 끔")
 		button("switch",-78,241,148,36,"캐릭터 선택","f4c760",K)
@@ -547,16 +620,31 @@ func _draw():
 	txt(112,51,"대흥역",23)
 	if mode=="talk":
 		var width=min(554,u-26)
-		paper(cx-width/2,v-150,width,130,W)
-		poly([cx-14,v-148,cx-19,v-168,cx+13,v-148],W)
-		path([cx-14,v-150,cx-19,v-168,cx+13,v-150],K,1.5)
-		var px=cx-width/2+40
-		oval(px,v-137,33,33,"ffdb92",1.6)
 		var k=state.hero
-		var cut=FRAMES[k][1].duplicate()
-		cut[3]=36
-		image_cell(ACTORS[k],cut,px,v-112,72,54)
-		if page: hearts(px+20,v-164,3)
+		var e=FACES[near][mini(page,1)]
+		# 대화 컷인: 단색 띠와 빗금 위에 상반신을 크게 띄운다.
+		var pop=1.-pow(1.-clampf((t-talk_at)*5.,0.,1.),3.)
+		var top=v-352
+		var tint=[["f0b95a","e6a546"],["7dbfa4","6aaf93"]][k]
+		box(0,top,u*pop,206,K)
+		box(0,top+5,u*pop,196,tint[0])
+		if pop>=1.:
+			for i in int(u/38)+4:
+				var q=i*38-fposmod(t*22,38)-40
+				poly([q,top+201,q+18,top+201,q+66,top+5,q+48,top+5],tint[1])
+			for i in int(u/14)+1:
+				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dc")
+		var bob=roundf(absf(sin(t*7))*5) if e in [1,6] else (roundf(sin(t*42)*2) if e==2 and t-talk_at<.7 else 0.)
+		var bx=cx-width/2+128
+		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(e*150,k*152,150,152))
+		box(0,top+201,u*pop,5,K)
+		var mark=["","하하!","헉!","흥!","삐질…","쿨쿨","반짝!","호호~"][e]
+		if mark and pop>=1.:
+			var mx=minf(bx+178,u-62)
+			for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(mx+off.x,top+76+off.y+sin(t*5)*3,mark,34,K)
+			txt(mx,top+76+sin(t*5)*3,mark,34,"fffaf0")
+		paper(cx-width/2,v-150,width,130,W)
+		if page: hearts(cx+width/2-30,v-164,3)
 		txt(cx,v-114,PLACES[near],19,"b34732")
 		var size=21
 		while size>14 and FONT.get_string_size(lines[page],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width-24: size-=1

@@ -16,3 +16,4 @@
 /.claude/
 /.codex/
 .env.*
+__pycache__/

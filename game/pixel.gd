@@ -20,18 +20,18 @@ static func halo():
 			img.set_pixel(x,y,Color(1,1,1,a))
 	return ImageTexture.create_from_image(img)
 
-# 납작한 색의 반복 바닥: 보도블록은 큰 벽돌, 도로는 드문 점
+# 납작한 색의 반복 바닥: 보도블록은 대흥역 길처럼 회색 섞인 긴 돌, 도로는 드문 점
 static func terrain(stone):
-	var img=Image.create(96,64,false,Image.FORMAT_RGBA8)
+	var img=Image.create(144,96,false,Image.FORMAT_RGBA8)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=934
-	img.fill(Color("77758c" if stone else "d99f78"))
+	img.fill(Color("8d8b92" if stone else "b9ab98"))
 	if stone:
-		for n in 26: img.fill_rect(Rect2i(rng.randi_range(0,92),rng.randi_range(0,63),rng.randi_range(1,3),1),Color(["85839a","6c6a82"][n%2]))
+		for n in 34: img.fill_rect(Rect2i(rng.randi_range(0,140),rng.randi_range(0,95),rng.randi_range(1,4),1),Color(["999799","827f88"][n%2]))
 	else:
 		for y in 8:
 			for x in range(-1,6):
-				var u=x*16+8*(y%2)
-				var tone=["f3cd9c","f3cd9c","f3cd9c","f8d8ab","ecc08d"][rng.randi_range(0,4)] if u>=0 and u<80 else "f3cd9c"
-				img.fill_rect(Rect2i(u,8*y,15,7),Color(tone))
+				var u=x*24+12*(y%2)
+				var tone=["d8cdb9","d8cdb9","d8cdb9","d8cdb9","e0d6c3","cbbfab","b5ab9b"][rng.randi_range(0,6)] if u>=0 and u<120 else "d8cdb9"
+				img.fill_rect(Rect2i(u,12*y,23,11),Color(tone))
 	return ImageTexture.create_from_image(img)
