@@ -11,6 +11,10 @@ const TALES=[
 var spots=[Vector2(400,-180),Vector2(800,-196),Vector2(-566,-250),Vector2(-305,443),Vector2(559,443)]
 var state={"hero":0,"pos":HOME,"stamps":[]}
 var layer=Node2D.new()
+var lights=ShaderMaterial.new()
+var scene_pixels=SubViewport.new()
+var view=Sprite2D.new()
+var base_px=Vector2.ZERO
 var hero
 var traffic=[]
 var folks=[]
@@ -22,9 +26,13 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["626797","ffe7b5","fffef7","fff2da","ffbe98","c395a9","8586a1","626797"]
+const LIGHT=["635e9e","ffd9b8","fffef7","fff1d8","ffe3d1","dd9dbe","9885bc","635e9e"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
+var weather=preload("res://weather.gd").new()
+var season_pick=-1
+var weather_pick=-1
+var quiet=0.0
 var obstacles=[]
 var mode="select"
 var camera=HOME
@@ -55,7 +63,9 @@ var until=0.0
 
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	o.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	o.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	if kind in ["shop","station","cart","sky","car"]: o.material=lights
+	if kind in ["tree","grove"]: o.material=weather.foliage
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
@@ -64,12 +74,38 @@ func add_item(kind,x,y,data=[]):
 	return o
 
 func _ready():
-	layer.show_behind_parent=true
+	# Let golden window pixels keep their warmth as the street darkens.
+	var lit=Shader.new()
+	lit.code="""shader_type canvas_item;
+	uniform float dusk;
+	varying vec4 tint;
+	void vertex(){tint = COLOR;}
+	void fragment(){
+		vec4 src=texture(TEXTURE,UV);
+		float warmth=smoothstep(0.78,1.0,src.r)*smoothstep(0.38,0.77,src.g)*smoothstep(0.18,0.55,src.r-src.b);
+		vec3 lamp=src.rgb*vec3(1.12,1.01,0.92);
+		COLOR=vec4(mix(src.rgb*tint.rgb,lamp,dusk*warmth),src.a*tint.a);
+	}"""
+	lights.shader=lit
+	make_cels()
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	scene_pixels.disable_3d=true
+	scene_pixels.snap_2d_transforms_to_pixel=true
+	scene_pixels.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(scene_pixels)
 	layer.y_sort_enabled=true
-	add_child(layer)
-	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	scene_pixels.add_child(layer)
+	view.centered=false
+	view.show_behind_parent=true
+	view.texture=scene_pixels.get_texture()
+	add_child(view)
+	weather.show_behind_parent=true
+	add_child(weather)
+	weather.setup(self)
 	var ground=add_item("street",0,0)
 	ground.z_index=-5
+	add_item("grove",0,0).z_index=-4
 	skyline=add_item("sky",0,-1017)
 	skyline.z_index=-4
 	add_item("boundary",0,-956).z_index=-3
@@ -136,7 +172,7 @@ func choose(k):
 		back=false
 		hero.side=false
 	mode="walk"
-	notice("산책 시작!  가까운 곳에 들러 봐.")
+	notice("5초 쉬면 풍경만 보여요")
 	if sound and not audio.playing: audio.play()
 
 func visit():
@@ -162,6 +198,9 @@ func advance():
 		completion=false
 
 func press(p,id):
+	var hidden=quiet>3.8 and mode=="walk"
+	quiet=0.
+	if hidden: buttons.clear()
 	if mode=="talk":
 		advance()
 		return
@@ -175,7 +214,12 @@ func press(p,id):
 				"book": mode="album"
 				"close": mode="walk"
 				"switch": mode="select"
-				"time": period=(period+2)%4-1
+				"time": period=(period+2)%5-1
+				"season": season_pick=(season_pick+2)%5-1
+				"weather": weather_pick=(weather_pick+2)%4-1
+				"photo":
+					mode="walk"
+					quiet=6.
 				"music":
 					sound=not sound
 					if sound: audio.play()
@@ -192,6 +236,10 @@ func press(p,id):
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_H and mode=="walk":
+			quiet=0. if quiet>3.8 else 6.
+			return
+		quiet=0.
 		if mode=="select" and e.keycode in [KEY_1,KEY_2]: choose(int(e.keycode==KEY_2))
 		elif e.keycode in [KEY_SPACE,KEY_E,KEY_ENTER]:
 			if mode=="talk": advance()
@@ -223,7 +271,7 @@ func _process(dt):
 	var res=get_viewport_rect().size
 	factor=clamp(min(res.x/410.0,res.y/650.0),.68,1.65)
 	screen=res/factor
-	world_scale=clamp(min(screen.x/690.0,screen.y/625.0),.79 if screen.y>screen.x else .62,1.09)
+	world_scale=clamp(min(screen.x/690.0,screen.y/625.0),.83 if screen.y>screen.x else .62,1.09)
 	moving=0
 	if mode=="walk":
 		elapsed+=dt
@@ -242,13 +290,24 @@ func _process(dt):
 			back=v.y<-.6 and not hero.side
 			attempt(Vector2(v.x,0)*dt*218)
 			attempt(Vector2(0,v.y)*dt*168)
+	quiet=quiet+dt if mode=="walk" and not moving and joy==-2 else 0.
+	self_modulate.a=1.-smoothstep(3.8,5.0,quiet) if mode=="walk" else 1.
+	weather.update_scene(dt)
 	near=-1
 	for i in spots.size():
 		if state.pos.distance_to(spots[i])<162 and state.pos.y>=spots[i].y-8: near=i
 	var cam_goal=state.pos if mode!="select" else Vector2(611,-149)
 	camera=camera.lerp(cam_goal,1-exp(-dt*9))
-	layer.scale=Vector2.ONE*world_scale*factor
-	layer.position=(screen*Vector2(.5,.63)-camera*world_scale)*factor
+	# Keep movement in world units. Present a pixel grid independently of the HUD.
+	var pixel=maxi(1,roundi(world_scale*factor*1.68))
+	var extent=Vector2i((res/pixel).ceil())
+	if scene_pixels.size!=extent: scene_pixels.size=extent
+	view.scale=Vector2.ONE*pixel
+	view.visible=mode!="select"
+	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS if view.visible else SubViewport.UPDATE_DISABLED
+	layer.scale=Vector2.ONE*world_scale*factor/pixel
+	layer.position=((screen*Vector2(.5,.63)-camera*world_scale)*factor/pixel).round()
+	base_px=layer.position*pixel/factor
 	hero.visible=mode!="select"
 	hero.position=state.pos
 	for o in obstacles:
@@ -258,20 +317,25 @@ func _process(dt):
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
 		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
-	hero.data=[state.hero,moving,face,back,eat_until>t]
+	hero.data=[state.hero,moving,face,back,eat_until>t or (near==1 and quiet>=5 and fposmod(quiet,14.)<8.)]
 	hero.t=t
+	hero.idle=quiet
+	hero.cold=weather.season==3 or weather.snow>.1
 	hero.queue_redraw()
 	for i in 6:
 		var a=1 if i%2==0 else -1
 		var car=traffic[i]
 		car.position=Vector2(a*(fposmod(t*154+i*611,3666)-1833),a*61)
-		car.scale.x=a
+		car.scale=Vector2(a*.9,.9)
+		car.t=t
+		car.rain=weather.moisture
 		car.dark=night
 		car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
 		var f=folks[i]
 		f.position=Vector2(a*(fposmod(t*48+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
-		f.scale.x=a
+		f.scale=Vector2(a*.75,.75)
+		f.rain=weather.moisture
 		f.modulate.a=move_toward(f.modulate.a,.34 if (f.position-state.pos).length()<58 else 1.0,dt*6)
 		f.t=t
 		f.queue_redraw()
@@ -280,29 +344,48 @@ func _process(dt):
 		var home=Vector2(122+i*35,311+sin(i*9)*20)
 		var target=home+Vector2(sin(t+i)*12,0)
 		if home.distance_to(state.pos)<123: target=home+Vector2(80,-125)
+		if i>=3:
+			var fly=fposmod(t+i*2,18.)
+			var perch=Vector2(454+(i-3)*35,-767+sin(PI*(186+(i-3)*35)/576)*42)
+			if i==4: perch.y+=912
+			target=perch+Vector2(0,-2)
+			if fly>7:
+				var p=(fly-7.)/11.
+				target+=Vector2(sin(p*PI)*424,sin(p*TAU)*155+sin(p*PI)*188)
+			bird.flying=fly>7
+		else: bird.flying=target.y<240
+		bird.t=t+i
+		bird.queue_redraw()
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
+	weather.mask_actors()
 	queue_redraw()
 
 func update_light(dt):
-	hour=fposmod(9+elapsed/10,24)+2 if period==-1 else [11.0,17.0,22.0][period]
+	hour=fposmod(14.5+elapsed/10,24)+2 if period==-1 else [11.0,17.0,22.0,19.0][period]
 	var i=0
 	while i<6 and hour>HOURS[i+1]: i+=1
 	var blend=smoothstep(HOURS[i],HOURS[i+1],hour)
 	var k=min(1.0,dt*4)
 	var target=Color(LIGHT[i]).lerp(Color(LIGHT[i+1]),blend)
 	hue=hue.lerp(target,k)
-	layer.modulate=hue
+	var filters=[Color("ffe6f6"),Color("dafff5"),Color.WHITE,Color("dbeaff")]
+	layer.modulate=hue*filters[weather.season]
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
 	hero.modulate=Color.WHITE.lerp(Color(1.52,1.48,1.23),night)
 	var tick=int(t*9)
 	if tick==lighting_tick: return
 	lighting_tick=tick
+	lights.set_shader_parameter("dusk",night)
 	for o in obstacles:
 		var d=o.position-camera
 		if abs(d.x)>screen.x/world_scale*.5+605 or d.y< -screen.y/world_scale*.64 or d.y>screen.y/world_scale*.38+410: continue
+		o.rain=weather.moisture
+		o.season=weather.season
+		o.powder=weather.snow
+		o.local_hour=hour
 		o.dark=night
 		o.sun=breeze
 		o.evening=clampf(1-abs(hour-17)/2.0,0,1)
@@ -312,8 +395,28 @@ func update_light(dt):
 		o.queue_redraw()
 
 func paper(x,y,w,h,fill,outline=K):
-	var pts=[x+6,y+1,x+w*.4,y-1,x+w-6,y+1,x+w,y+6,x+w-1,y+h*.54,x+w+1,y+h-6,x+w-5,y+h,x+6,y+h+1,x,y+h-6,x+1,y+5]
-	poly(pts,fill,1.45,outline)
+	for inset in [0,3]:
+		var a=x+inset
+		var b=y+inset
+		var l=w-2*inset
+		var d=h-2*inset
+		var color=outline if inset==0 else fill
+		box(a+6,b,l-12,d,color)
+		box(a+3,b+3,l-6,d-6,color)
+		box(a,b+6,l,d-12,color)
+	line(x+7,y+5,x+w-7,y+5,"fff7d853",2)
+	line(x+7,y+h-5,x+w-7,y+h-5,"44204242",3)
+
+func star(x,y,z,col):
+	box(x-z,y-3*z,z*2,z*6,col)
+	box(x-3*z,y-z,z*6,z*2,col)
+	box(x-z,y-z,z*2,z*2,W)
+
+func hearts(x,y,z):
+	for j in 5:
+		var half=[2,3,3,2,1][j]
+		box(x-half*z,y+j*z,half*z*2,z,"f85c70")
+	box(x-z,y,z*2,z,K)
 
 func button(id,x,y,w,h,label,bg=M,fg=W):
 	buttons[id]=Rect2(x-w/2,y-h/2,w,h)
@@ -327,69 +430,53 @@ func _draw():
 	var v=screen.y
 	var cx=u/2
 	var cy=v/2
-	var base=layer.position/factor
-	if night>.05 and mode!="select":
-		for o in obstacles:
-			if o.kind not in ["pole","cart","shop","station"]: continue
-			var p=base+o.position*world_scale
-			if p.x< -170 or p.x>u+170 or p.y<0 or p.y>v+310: continue
-			var lamps=[]
-			match o.kind:
-				"pole": lamps=[[44,-169,86]]
-				"cart": lamps=[[-49,-111,48],[49,-111,48]]
-				"station": lamps=[[0,-66,43]]
-				"shop":
-					var j=o.data[1]
-					if j in [0,1,2,3,4,5,6,8,9,10,11,13]:
-						var h=Town.FACADES[j][3]
-						lamps=[[53 if j%2==0 else -53,-h*.68,42],[0,-h*.44,89]]
-						if j==9: lamps.append([0,-40,92])
-			for lamp in lamps:
-				var at=p+Vector2(lamp[0],lamp[1])*world_scale
-				var energy=night*o.modulate.a
-				if o.kind=="shop" and o.data[1]!=9: energy*=1-o.late
-				for n in range(1,10):
-					draw_circle(at,lamp[2]*world_scale*.11*n,Color(1,.74,.29,energy*.054))
-				if o.kind in ["cart","pole"]:
-					draw_circle(at,4*world_scale,Color(1,.95,.67,energy))
-	for i in 4:
-		var q=base+(spots[1]+Vector2((-50 if i<2 else -35)+16*(i%2)+sin(t*2+i)*6,-96-fposmod(t*19+i*13,47)))*world_scale
-		draw_circle(q,(5+i)*world_scale,Color(1,1,.93,.33))
-	for i in 17:
-		var a=fposmod(i*157+t*19+sin(t+i)*16,u)
-		var b=fposmod(i*87+t*41,v)
-		poly([a,b,a-4,b-3,a+sin(i+t)*2,b-7,a+4,b-3],"edb84cad")
+	var base=base_px
+	if mode=="walk" and quiet>=5.: return
 	if mode=="select":
-		var span=max(u,v*3)
-		draw_texture_rect(Town.SKY,Rect2(cx-span*.53,0,span,v),false)
-		var s=min(1.15,min(u/412,v/557))
+		var span=max(u,v*1.5)
+		draw_texture_rect(Town.SKY,Rect2((u-span)*.729,(v-span/1.5)*.28,span,span/1.5),false)
+		for i in 21:
+			var x=fposmod(i*143.3+12,u)
+			var y=fposmod(i*87.3+24,v*.62)
+			if sin(t*2+i)>.25: star(x,y,1 if i%3 else 1.6,"fff6ba")
+		for i in 13:
+			var x=fposmod(i*87+t*15+sin(i+t)*17,u)
+			var y=fposmod(i*153+t*30,v)
+			box(x,y,7,4,"fc793f")
+			box(x+3,y-3,5,3,"ffb133")
+		var s=min(1.14,min(u/406,v/556))
 		draw_set_transform(Vector2(cx,cy)*factor,0,Vector2.ONE*factor*s)
-		paper(-103,-235,206,34,"fff9e8")
-		txt(0,-211,"서울 산책  01  대흥역",20)
-		for i in 8: txt(cos(i*PI/4)*4,-136+sin(i*PI/4)*4,"타이니 어드벤쳐",54,W)
-		txt(2,-132,"타이니 어드벤쳐",54,"844a35")
-		txt(0,-136,"타이니 어드벤쳐",54,"d75036")
-		paper(-125,-100,250,40,"ffda79")
-		txt(0,-73,"오늘은 누구랑 걸을까?",23)
+		paper(-108,-244,216,34,K)
+		txt(0,-220,"서울 산책   01   대흥역",17,"ffdf9a")
+		for i in range(-4,5,4):
+			for j in range(-4,9,4): txt(i,-146+j,"타이니 어드벤쳐",44,K)
+		txt(0,-143,"타이니 어드벤쳐",44,"e88158")
+		txt(0,-147,"타이니 어드벤쳐",44,"fff2c2")
+		star(-174,-168,2,"ffd576")
+		star(174,-143,2,"ffd576")
+		paper(-125,-114,250,38,"412944")
+		txt(0,-88,"오늘은 누구랑 걸을까?",18,W)
 		for i in 2:
-			var x=-90+i*180
-			box(x-76,-26,166,213,"44353355",0,8)
-			paper(x-82,-32,164,211,W)
-			paper(x-73,-23,146,146,["ffdaa5","c3e4d8"][i],"bcab8d")
-			poly([x-45,-44,x+44,-40,x+42,-20,x-44,-22],"f6cd84c5")
-			for n in 6: line(x-35+n*14,-38,x-40+n*14,-26,"fff2bea8",2)
-			animal(x,109,i,.85,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
-			txt(x,160,["사자","토끼"][i],30)
-			buttons[["lion","bun"][i]]=Rect2(Vector2(cx,cy)+Vector2(x-82,-32)*s,Vector2(164,211)*s)
-		paper(-154,206,308,35,"fff9e8")
-		txt(0,230,"친구를 누르면 산책이 시작돼요",19)
-		box(-30,248,60,21,"534236ac",0,7)
-		txt(0,264,"v0.2",14,W)
+			var x=-89+i*178
+			paper(x-82,-38,164,211,"261e3d")
+			paper(x-77,-33,154,201,["ffcc81","8bddc6"][i],"ffe6ab")
+			for n in 8:
+				var a=x-60+fposmod(n*47,120)
+				var b=-14+fposmod(n*13,107)
+				if abs(a-x)>39: star(a,b,1.3,W)
+			animal(x,108,i,.86,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
+			paper(x-66,119,132,39,K)
+			txt(x,146,["사자","토끼"][i],22,W)
+			buttons[["lion","bun"][i]]=Rect2(Vector2(cx,cy)+Vector2(x-82,-38)*s,Vector2(164,211)*s)
+		paper(-148,201,296,39,K)
+		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
+		box(-36,249,72,20,K)
+		txt(0,264,"v0.5",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]-Vector2(0,(186 if i==0 else 209 if i==1 else 67)+sin(t*3+i)*4))*world_scale
-		if i in state.stamps: continue
-		oval(q.x,q.y,13,13,"ffcf58",2)
+		if mode!="walk" or i in state.stamps or q.x<14 or q.x>u-14 or q.y<18: continue
+		paper(q.x-13,q.y-15,26,30,"ffcf58")
 		txt(q.x,q.y+7,"!",19)
 	if mode=="album":
 		box(0,0,u,v,"22192c90")
@@ -400,10 +487,10 @@ func _draw():
 		for n in 12:
 			oval(-158+n*28,-254,4,5,"916d52")
 			line(-159+n*28,-277,-157+n*28,-254,"554b43",4)
-		for n in 13: line(-172,-170+n*24,172,-170+n*24,"9dbcc456",1)
-		line(-135,-170,-135,126,"dd8572",1.2)
-		txt(0,-222,"산책 수첩    %d / 5"%state.stamps.size(),28)
-		txt(0,-188,"대흥동 한 바퀴, 완주!" if state.stamps.size()==5 else "화살표를 따라 가게 앞에 서 보세요",17,"a14537")
+		for n in 6: line(-172,-168+n*48,172,-168+n*48,"9dbcc489",1)
+		line(-135,-170,-135,81,"dd8572",1.2)
+		txt(0,-217,("완주!   " if state.stamps.size()==5 else "산책 수첩   ")+"%d / 5"%state.stamps.size(),25)
+
 		for i in 5:
 			var y=-148+i*48
 			var a=spots[i]-state.pos
@@ -414,20 +501,22 @@ func _draw():
 				oval(99,y+4,26,16,"00000000",1,"c45a40")
 			txt(-49,y+10,PLACES[i],19)
 			txt(99,y+10,"방문" if i in state.stamps else ("도착" if near==i else arrow),18,"c45a40" if i in state.stamps else M)
-		txt(0,110,"이동  WASD / 방향키 / 드래그     대화  E",15)
-		txt(0,137,"지도 참고  (c) OpenStreetMap contributors",14)
-		button("time",-78,175,148,39,["자동 시간","낮","노을","밤"][period+1])
-		button("music",78,175,148,39,"소리 켬" if sound else "소리 끔")
-		button("switch",-78,225,148,40,"캐릭터 선택","f4c760",K)
-		button("close",78,225,148,40,"계속 걷기")
+		button("season",-78,111,148,36,["계절 자동","봄","여름","가을","겨울"][season_pick+1])
+		button("weather",78,111,148,36,["날씨 자동","맑음","비","눈"][weather_pick+1])
+		txt(0,-190,"(c) OpenStreetMap contributors",13,M)
+		button("photo",0,154,304,36,"풍경만 보기  H  / 터치로 복귀", "574365")
+		button("time",-78,198,148,36,["자동 시간","낮","노을","밤","저녁 7시"][period+1])
+		button("music",78,198,148,36,"소리 켬" if sound else "소리 끔")
+		button("switch",-78,241,148,36,"캐릭터 선택","f4c760",K)
+		button("close",78,241,148,36,"계속 걷기")
 		for k in buttons:
 			var r=buttons[k]
 			buttons[k]=Rect2(Vector2(cx,cy)+r.position*s,r.size*s)
 		return
-	paper(15,16,156,54,W)
-	oval(42,43,17,17,"a65c28")
+	paper(15,16,156,54,"fff2c7ee")
+	paper(24,24,36,38,"a65c28")
 	txt(42,51,"6",21,W)
-	txt(108,51,"대흥역",25)
+	txt(112,51,"대흥역",23)
 	if mode=="talk":
 		var width=min(554,u-26)
 		paper(cx-width/2,v-150,width,130,W)
@@ -437,25 +526,34 @@ func _draw():
 		oval(px,v-137,33,33,"ffdb92",1.6)
 		var k=state.hero
 		var cut=FRAMES[k][1].duplicate()
-		cut[3]=int(cut[3]*.665)
-		image_cell(ACTORS[k],cut,px,v-115,43 if k else 56,49 if k else 42)
-		if page: brush([px+16,v-165,px+17,v-173,px+23,v-170,px+28,v-174,px+30,v-168,px+23,v-160],"dd634f",1)
-		txt(cx,v-114,PLACES[near],22,"b34732")
-		var size=22
+		cut[3]=32
+		image_cell(ACTORS[k],cut,px,v-115,65,52)
+		if page: hearts(px+20,v-164,3)
+		txt(cx,v-114,PLACES[near],19,"b34732")
+		var size=21
 		while size>14 and FONT.get_string_size(lines[page],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width-24: size-=1
 		txt(cx,v-72,lines[page],size)
 		txt(cx,v-37,"누르면 다음 이야기" if page==0 else "도장 쾅!    닫기",15,M)
 		return
-	button("book",u-83,42,135,46,"    수첩   %d / 5"%state.stamps.size())
+	button("book",u-85,42,142,48,"   수첩 %d/5"%state.stamps.size(),"345268e0")
 	box(u-139,31,15,21,"ffe7b5",1,2)
 	for i in 3: line(u-142,35+6*i,u-136,35+6*i,"c88069",2)
 	line(u-131,31,u-131,52,"c88069",1)
 	if until>t:
-		paper(cx-143,86,286,38,"fff6dbef")
+		paper(cx-148,84,296,38,"fff6dbef")
 		txt(cx,111,bubble,17)
 	var p=origin if joy!=-2 else Vector2(87,v-89)
-	oval(p.x,p.y,53,53,"fffcdf7a",2)
-	oval(p.x+stick.x*38,p.y+stick.y*38,24,24,"fffae2",2)
+	for a in [-1,1]:
+		box(p.x-18,p.y+17*a-18,36,36,"35214191")
+		box(p.x+17*a-18,p.y-18,36,36,"35214191")
+		box(p.x-14,p.y+a*34-16,28,32,"fff5cdac")
+		box(p.x+a*34-16,p.y-14,32,28,"fff5cdac")
+	for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		var pad=p+d*35
+		for n in 3:
+			var pt=pad-d*n*3
+			box(pt.x-1-abs(d.y)*n*3,pt.y-1-abs(d.x)*n*3,3+abs(d.y)*n*6,3+abs(d.x)*n*6,"513250cd")
+	paper(p.x+stick.x*38-19,p.y+stick.y*38-19,38,38,"ffce76")
 	if near>=0:
 		button("act",u-102,v-77,175,57,PLACES[near],"ffcd54",K)
 	else:
@@ -463,7 +561,7 @@ func _draw():
 		while i<5 and i in state.stamps: i+=1
 		if i<5:
 			var d=(spots[i]-state.pos).normalized()
-			box(u-191,v-83,175,43,W,2,12)
+			paper(u-191,v-83,175,43,W)
 			txt(u-116,v-55,PLACES[i],17)
 			var b=Vector2(u-39,v-62)
 			draw_colored_polygon(PackedVector2Array([b+d*11,b-d*8+d.orthogonal()*7,b-d*8-d.orthogonal()*7]),c("bd492c"))

@@ -25,14 +25,17 @@ func run():
 		if a.state.stamps.size()!=5 or a.mode!="album": error=true
 		for i in 7:
 			var hour=a.HOURS[i]
-			a.elapsed=fposmod(hour-11,24)*10
+			a.elapsed=fposmod(hour-16.5,24)*10
 			a.update_light(.25)
 			if not is_equal_approx(a.hour,float(hour)) or not a.hue.is_equal_approx(Color(a.LIGHT[i])):
 				print("Incorrect lighting ",hour)
 				error=true
 		for sheet in 2:
+			if a.FRAMES[sheet].size()!=15: error=true
+			var atlas=a.ACTORS[sheet].get_image()
 			for cell in a.FRAMES[sheet]:
 				var area=Rect2(cell[0],cell[1],cell[2],cell[3])
+				if atlas.get_region(Rect2i(area)).is_invisible(): error=true
 				if not Rect2(Vector2.ZERO,a.ACTORS[sheet].get_size()).encloses(area): error=true
 		a.mode="walk"
 		a.state.pos=Vector2.ZERO
@@ -43,6 +46,32 @@ func run():
 		a.stick=Vector2.ZERO
 		for tick in 5: a._process(.05)
 		if a.hero.coast!=0: error=true
+		for season in 4:
+			a.season_pick=season
+			a.weather.update_scene(.1)
+			if a.weather.season!=season: error=true
+		a.season_pick=-1
+		for n in 4:
+			a.elapsed=n*120+22+(n%2)*40
+			a.weather.update_scene(2.)
+			if a.weather.season!=(n+2)%4: error=true
+			if a.weather.season==3:
+				if a.weather.snow<.99: error=true
+			elif a.weather.moisture<.99: error=true
+		a.weather_pick=0
+		for i in 40: a.weather.update_scene(.05)
+		if a.weather.afterglow<=0 or a.weather.moisture>0: error=true
+		a.quiet=5.1
+		a._process(.02)
+		if a.self_modulate.a!=0.: error=true
+		a.press(Vector2(90,100),0)
+		a.reset_stick()
+		a._process(.02)
+		if a.self_modulate.a<.99 or a.mode!="walk": error=true
+		a.period=3
+		a.update_light(.25)
+		if a.hour!=19.: error=true
+		print("Seasons, rain clearing, idle HUD, 19h ", "FAIL" if error else "OK")
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")
 	quit(1 if error else 0)

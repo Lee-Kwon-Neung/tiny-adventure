@@ -26,8 +26,8 @@ async function run(){
   await wait(300)
   await p.keyboard.press("m")
   await snap("notebook")
-  for(const name of ["day","sunset","night"]) {
-   await p.mouse.click(456,538)
+  for(const name of ["day","sunset","night","evening"]) {
+   await p.mouse.click(456,563)
    await wait(450)
    await p.keyboard.press("Escape")
    await wait(780)
@@ -35,7 +35,7 @@ async function run(){
    await p.keyboard.press("m")
    await wait(400)
   }
-  await p.mouse.click(456,538)
+  await p.mouse.click(456,563)
   await wait(400)
   await p.keyboard.press("Escape")
   await wait(800)
@@ -51,7 +51,7 @@ async function run(){
   await p.keyboard.up("ArrowUp")
   await snap("skyline")
   if(errors.length) throw Error(errors.slice(0,5).join("\n"))
-  console.log("데스크톱 화면 6장 저장, 브라우저 오류 없음")
+  console.log("데스크톱 화면 7장 저장, 브라우저 오류 없음")
  }finally{await b.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

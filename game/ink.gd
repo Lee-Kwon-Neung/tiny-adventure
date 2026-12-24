@@ -1,31 +1,25 @@
 extends Node2D
-const FONT=preload("res://fonts/Gaegu.ttf")
-const SIGN=preload("res://fonts/Jua.ttf")
-const K="352c29"
-const W="fff9e8"
-const M="437d79"
+const FONT=preload("res://fonts/Galmuri11.ttf")
+const SIGN=preload("res://fonts/Galmuri11-Bold.ttf")
+const K="30213f"
+const W="fff2c7"
+const M="345268"
 var t=0.0
 func c(s):
 	return Color.from_string(s,Color.WHITE)
 func line(x,y,u,v,col=K,w=3.0):
-	var a=Vector2(x,y)
-	var b=Vector2(u,v)
-	var normal=(b-a).normalized().orthogonal()
-	var mid=(a+b)*.5+normal*sin(x*3+y)*min(.72,a.distance_to(b)*.018)
-	draw_line(a,mid,c(col),max(.8,w*.86),true)
-	draw_line(mid,b,c(col),max(.75,w*.69),true)
-	if w>2.5: draw_line(a+normal,mid+normal,Color(c(col),.14),w,true)
+	draw_line(Vector2(x,y).round(),Vector2(u,v).round(),c(col),max(1,round(w)),false)
 func path(a,col=K,w=3.0):
 	var p=PackedVector2Array()
 	for i in range(0,a.size(),2): p.append(Vector2(a[i],a[i+1]))
-	draw_polyline(p,c(col),w,true)
+	draw_polyline(p,c(col),w,false)
 func poly(a,col,w=0.0,ink=K):
 	var p=PackedVector2Array()
 	for i in range(0,a.size(),2): p.append(Vector2(a[i],a[i+1]))
 	draw_colored_polygon(p,c(col))
 	if w:
 		p.append(p[0])
-		draw_polyline(p,c(ink),w*.8,true)
+		draw_polyline(p,c(ink),w*.8,false)
 func box(x,y,b,h,col,w=0.0,r=0,ink=K):
 	var rect=Rect2(x,y,b,h)
 	if r>0:
@@ -45,15 +39,17 @@ func oval(x,y,rx,ry,col,w=0.0,ink=K):
 	draw_colored_polygon(p,c(col))
 	if w:
 		p.append(p[0])
-		draw_polyline(p,c(ink),w,true)
+		draw_polyline(p,c(ink),w,false)
 func txt(x,y,s,size,col=K):
-	var font=SIGN if size<17 else FONT
+	var font=SIGN if size>=25 else FONT
 	draw_string(font,Vector2(x-round(font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2),y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(col))
 func fish(x,y):
-	poly([x+8,y,x+19,y-9,x+19,y+8], "eb9636",2)
-	oval(x-2,y,14,9,"ffc357",2)
-	oval(x-9,y-2,1.6,1.6,K)
-	for i in 3: line(x-3+i*4,y-4,x+i*4,y+4,"bb6d31",1.6)
+	box(x-8,y-4,16,8,K)
+	box(x-6,y-6,11,12,K)
+	box(x-6,y-3,13,6,"f8993a")
+	box(x-4,y-4,8,8,"ffbd5e")
+	box(x-4,y-2,2,2,K)
+	box(x+6,y-4,4,8,"de6437")
 # Rounded key points keep the pen contours stable as the sprite moves.
 func brush(a,fill="",width=2.5,ink=K):
 	var pts=PackedVector2Array()
@@ -69,53 +65,66 @@ func brush(a,fill="",width=2.5,ink=K):
 		for j in 6: out.append(p.cubic_interpolate(q,l,r,j/6.0))
 	if ring: draw_colored_polygon(out,c(fill))
 	out.append(pts[0] if ring else pts[-1])
-	if width: draw_polyline(out,c(ink),width,true)
+	if width: draw_polyline(out,c(ink),width,false)
 
-const FRAMES=[[[39,11,299,348],[401,11,299,344],[763,11,299,348],[1125,11,299,344],[66,372,244,339],[428,372,241,340],[790,372,241,338],[1152,372,241,339],[40,734,284,346],[402,734,284,346],[764,734,284,347],[1126,734,284,346]],[[83,5,219,351],[441,5,217,350],[798,5,217,351],[1157,6,218,350],[86,366,205,354],[448,366,201,352],[807,368,199,348],[1167,367,200,351],[77,728,226,353],[436,730,221,347],[794,728,222,349],[1155,729,219,349]]]
-const ACTORS=[preload("res://art/lion.png"),preload("res://art/bun.png")]
+const Pixel=preload("res://pixel.gd")
+static var FRAMES=[]
+static var ACTORS=[]
+var idle=0.0
+var cold=false
 var stride=0.0
 var coast=0.0
 var side=false
 
+func make_cels():
+	if ACTORS.size()>0: return
+	for k in 2:
+		ACTORS.append(Pixel.new().bake(k==1))
+		var cells=[]
+		for row in 3:
+			for col in 5: cells.append([col*40,row*44,40,44])
+		FRAMES.append(cells)
+
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0],area[1],area[2],area[3]),shade)
 
-# Feet stay on the same baseline. Sample four cels on a 12 fps exposure sheet.
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
-	var clock=floor(t*12)/12.0
 	var row=2 if back else (1 if side else 0)
-	var step=int(stride)%4 if run else 1
-	var rect=FRAMES[k][row*4+step]
-	var h=(136 if k else 119)*scale1
-	var w=h*rect[2]/rect[3]
-	var bob=sin(clock*3.0+k)*.009+coast*.033*cos(stride*PI)
-	if eat and not run: bob+=.022*sin(clock*9)
-	var flip=face if side else (-1 if step==2 and not back else 1)
-	var anchor=Vector2(x,y)
-	oval(x,y-1,39*scale1,7*scale1,"59405038")
-	draw_set_transform(offset+anchor*ratio,coast*face*.045+sin(clock*2)*.009,Vector2(flip,1)*ratio)
-	# Overlapping bands share their seam. Only ear tips and the shirt trail the step.
-	var cuts=[0.0,.27,.63,.85,1.0]
-	var lag=sin(clock*3+1)*.6+coast*sin(stride*PI*.5)*2.2
-	var offsets=[lag if k else 0.0,0.0,0.0,lag*.35,0.0]
-	for n in 4:
-		var a=cuts[n]
-		var b=cuts[n+1]
-		var src=Rect2(rect[0],rect[1]+a*rect[3],rect[2],(b-a)*rect[3])
-		var rise=h*(1+bob)
-		var shift=offsets[n]*scale1
-		var drop=offsets[n+1]*scale1
-		draw_texture_rect_region(ACTORS[k],Rect2(-w*.5,-rise*(1-a)+shift,w,rise*(b-a)+drop-shift+.33),src)
-	if not back and not side:
-		if k and fposmod(clock,3.83)<.16:
-			for dx in [-.16,.16]:
-				oval(w*dx,-h*.56,w*.048,h*.046,"fff9ee")
-				line(w*dx-2,-h*.56,w*dx+2,-h*.56,K,1.9)
-		if not k and fposmod(clock,5.1)<.25:
-			line(-w*.19,-h*.65,-w*.10,-h*.71,"fff9e891",2)
+	var phase=fposmod(t+k*.7,3.8)
+	var step=int(stride*.74)%4 if run else (4 if phase>3.55 else 1)
+	var flip=face if side else 1
+	var px=scale1*3.64
+	var shift=px if (run and step%2==1) or (not run and phase<.95) else 0
+	oval(x,y-1,px*11,px*2,"40294361")
+	var pivot=Vector2(x,y)
+	draw_set_transform((offset+pivot*ratio).round(),0,Vector2(flip,1)*ratio)
+	var cell=FRAMES[k][5*row+step]
+	var rest=fposmod(idle,12.)
+	var trick=not run and not back and not eat and rest>5. and rest<6.6
+	if k and trick:
+		var fold=round(6*sin((rest-5.)*PI/1.6))
+		image_cell(ACTORS[k],[cell[0],cell[1],40,14],-fold*px*.45,-29*px,40*px,(14-fold)*px)
+		image_cell(ACTORS[k],[cell[0],cell[1]+14,40,30],0,px,40*px,30*px)
+	else:
+		image_cell(ACTORS[k],cell,0,px,40*px,44*px-shift)
+	if trick and not k:
+		var lift=sin((rest-5.)*PI/1.6)
+		var palm=Vector2(9,-11-10*lift)*px
+		box(palm.x-3*px,palm.y-3*px,6*px,6*px,"ffcc62",1)
+		if lift>.8:
+			box(4*px,-26*px,px,7*px,W)
+			box(px,-23*px,7*px,px,W)
+	if not back and not eat and rest>8 and rest<9.6:
+		oval((11 if side else 1)*px,-17*px,2*px,3*px,K)
+		txt(14*px,-32*px,"z",13,W)
+	if not back and (cold or eat):
+		for n in 3:
+			var breath=fposmod(t*1.25+n*.23,1.)
+			if breath<.74:
+				var at=Vector2((13 if side else 5)+breath*14,-18-9*breath)*px
+				draw_rect(Rect2(at,Vector2.ONE*px*(2+4*breath)),Color(1,.98,.92,.8-breath))
 	if eat and not back:
-		var mouth=Vector2(w*.37 if side else w*.08,-h*(.38 if k else .41)+sin(clock*9)*1.8)
-		draw_set_transform(offset+(anchor+Vector2(mouth.x*flip,mouth.y))*ratio,flip*.18,Vector2(flip,1)*ratio*.54)
+		var bite=Vector2(10 if side else 1,-15+int(t*5)%2)*px
+		draw_set_transform(offset+(pivot+Vector2(bite.x*flip,bite.y))*ratio,0,Vector2(flip,1)*ratio*px*.56)
 		fish(0,0)
 	draw_set_transform(offset,0,Vector2.ONE*ratio)
-

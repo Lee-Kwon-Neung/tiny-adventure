@@ -1,11 +1,17 @@
 # 타이니 어드벤쳐 | Tiny Adventure
 
-**0.2 · 서울 산책 01 — 대흥역**  
-사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점에 들러 도장 다섯 개를 모아 보자. 현재 세션에서만 유지한다. 수채화로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
+**0.5 · 서울 산책 01 — 대흥역의 사계절**
+사자나 토끼를 골라 동네를 걷는다. 붕어빵을 나눠 먹고 대흥역, 분식집, 편의점, 문구점에 들러 도장 다섯 개를 모아 보자. 현재 세션에서만 유지한다. 픽셀로 그린 동네에 사자와 토끼가 걸어 다니고, 시간에 따라 골목과 유리창의 빛이 바뀐다.
 
 ## 산책하기
 
 Tomcat을 실행한 PC는 http://localhost:8080/adventure/ 로 접속한다. 같은 집 와이파이에서는 localhost 자리에 PC의 내부망 IPv4 주소를 쓴다. WebGL 2가 필요하다. 시작 화면에서 캐릭터를 누르거나 1 / 2를 누른다. WASD, 방향키 또는 드래그로 이동한다. 가게 앞에서 오른쪽 아래 버튼이나 E를 누른다. 대화는 화면 터치 또는 스페이스로 넘긴다. 수첩(M)에서 방향, 소리, 시간대와 캐릭터를 바꾼다.
+
+## 풍경만 보기
+
+5초 동안 쉬거나 H를 누르면 조작부가 사라진다. 화면을 터치하거나 이동하면 다시 나타난다. 수첩에서 계절과 날씨를 각각 고를 수 있다. 자동일 때는 걷는 화면에서 시간이 흐르고 계절은 2분마다 바뀐다.
+
+비 오는 저녁을 담으려면 수첩에서 날씨를 '비', 시간을 '저녁 7시'로 맞춘 뒤 '풍경만 보기'를 누른다. 비가 충분히 내린 뒤 맑음으로 바꾸면 무지개가 잠시 나타난다. 세로 화면에서 토끼와 붕어빵 가게를 함께 담기 좋다.
 
 ## 만들기
 
@@ -13,7 +19,9 @@ game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체
 
 - game/street.gd — 이동, 충돌, 대화, 수첩, 입력과 시간
 - game/ink.gd, town.gd — 선화, 캐릭터와 거리 장식
-- game/art/ — 배경, 가게, 소품, 인물 등 원화 12장과 Godot 가져오기 설정
+- game/pixel/ — 거리와 인물 도트 원화 8장. [원화 제작 기록](ART_PROMPTS.md)
+- game/weather.gd — 거리용 64색 팔레트, 계절과 강수, 반사와 조명
+- game/pixel.gd — 주인공 30컷, 보도와 도로 타일. 기존 game/art는 0.2 보존용이다.
 - tools/music.cjs — node tools/music.cjs로 산책곡과 종소리 재생성
 - tools/lan.cjs — Godot 4.5.1 단일 스레드용 웹 내보내기 후처리. 192.168.x.x의 HTTP 데모에서는 엔진의 HTTPS 요구 항목만 별도 처리하고 AudioWorklet이 없으면 엔진의 기존 오디오 경로를 쓴다. 이 경로는 브라우저에 따라 지원되지 않을 수 있다. 외부 서비스나 로그인은 HTTPS를 사용한다.
 - tests/route.gd — game 폴더에서 Godot 콘솔 실행 파일에 --headless --log-file ../build/route.log --script ../tests/route.gd 옵션을 준다.
@@ -32,5 +40,5 @@ game/project.godot을 Godot 4.5.1 표준판으로 연다. F6 대신 F5로 전체
 
 [기획](GAME_DESIGN.md) · [지도와 출처](WORLD_MAP.md) · [인수인계](DEV_STATUS.md) · [변경 이력](CHANGELOG.md)
 
-제목과 대화에 [개구체](https://github.com/google/fonts/tree/main/ofl/gaegu)와 [개구체 OFL](game/fonts/Gaegu-OFL.txt)을 함께 배포한다. 작은 안내 글자는 [배달의민족 주아체](https://github.com/google/fonts/tree/main/ofl/jua)를 사용한다. [OFL](game/fonts/OFL.txt)과 [Godot 라이선스](https://godotengine.org/license/)를 참조한다.
+화면 전체에 [갈무리11](https://github.com/quiple/galmuri)과 굵은 글꼴을 쓴다. [글꼴 라이선스](game/fonts/LICENSE.txt)와 [Godot 라이선스](https://godotengine.org/license/)를 참조한다.
 - v0.1.2부터 시작 카드의 버전을 확인할 수 있다. apply.bat는 배포 후 Tomcat 8080의 실제 응답을 검증한다. 이미 실행 중인 탭은 새 링크로 다시 연다.
