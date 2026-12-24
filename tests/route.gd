@@ -21,6 +21,9 @@ func run():
 				a.visit()
 				a.advance()
 				a.advance()
+				a.advance()
+				if a.mode!="talk": error=true
+				a.advance()
 		print("hero ",character," stamps ",a.state.stamps," ",a.mode)
 		if a.state.stamps.size()!=5 or a.mode!="album": error=true
 		for i in 7:
@@ -34,21 +37,21 @@ func run():
 			if a.FRAMES[sheet].size()!=30: error=true
 			var atlas=a.ACTORS[sheet].get_image()
 			for cell in a.FRAMES[sheet]:
-				var area=Rect2(cell[0],cell[1],cell[2],cell[3])
+				var area=Rect2(cell[0]*a.HD,cell[1]*a.HD,cell[2]*a.HD,cell[3]*a.HD)
 				if atlas.get_region(Rect2i(area)).is_invisible(): error=true
 				if not Rect2(Vector2.ZERO,a.ACTORS[sheet].get_size()).encloses(area): error=true
 		# 표정과 생활 동작 19컷, 주인공과 가게 주인 컷인이 비어 있지 않은지
 		var poses=a.CAST.get_image()
 		for i in 19:
 			var p=a.pose_cell(character,i)
-			if poses.get_region(Rect2i(p[0],p[1],p[2],p[3])).is_invisible(): error=true
+			if poses.get_region(Rect2i(p[0]*a.HD,p[1]*a.HD,p[2]*a.HD,p[3]*a.HD)).is_invisible(): error=true
 		for i in 12:
-			if a.BUST.get_image().get_region(Rect2i(i*150,character*152,150,152)).is_invisible(): error=true
+			if a.BUST.get_image().get_region(Rect2i(i*a.BW,(character+3)*a.BH,a.BW,a.BH)).is_invisible(): error=true
 		for i in 8:
-			if a.BUST.get_image().get_region(Rect2i(i*150,304,150,152)).is_invisible(): error=true
+			if a.BUST.get_image().get_region(Rect2i(i*a.BW,5*a.BH,a.BW,a.BH)).is_invisible(): error=true
 		for i in 5:
-			if a.ROOMS.get_height()<(i+1)*124: error=true
-		if a.FOOD.get_width()!=672: error=true
+			if a.ROOMS.get_height()<(i+1)*124*a.HD: error=true
+		if a.FOOD.get_width()!=672*a.HD: error=true
 		# 장면마다 맞는 곡이 골라지고 모든 소리 파일이 열리는지
 		var kept=a.mode
 		a.audio.party=0.

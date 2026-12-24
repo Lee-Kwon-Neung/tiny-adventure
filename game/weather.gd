@@ -59,7 +59,7 @@ func setup(host):
 	var sheet=ATLAS.get_size()
 	for i in 6:
 		var r=Cells.AT["car%d"%i]
-		dims.append(Vector2(r[2]*(1 if i%2==0 else -1),r[3])/GRID)
+		dims.append(Vector2(r[2]*(1 if i%2==0 else -1),r[3])/FINE)
 		regions.append(Vector4(r[0]/sheet.x,r[1]/sheet.y,r[2]/sheet.x,r[3]/sheet.y))
 	floor_pass.set_shader_parameter("vehicles",ATLAS)
 	floor_pass.set_shader_parameter("regions",regions)

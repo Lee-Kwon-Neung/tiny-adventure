@@ -79,6 +79,11 @@ const ATLAS=preload("res://toon/atlas.png")
 const GRID=6.0/7.0
 const CW=72.0
 const CH=84.0
+# 원화는 바닥 무늬보다 두 배 촘촘하다. tools/cast.py의 HD와 같다.
+const HD=2.0
+const FINE=GRID*HD
+const BW=225.0
+const BH=228.0
 const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
 const BUST=preload("res://toon/bust.png")
@@ -108,7 +113,7 @@ func make_cels():
 # 원화 한 도트가 화면 한 도트가 되는 크기로만 그린다. (x, y)는 바닥 중앙.
 func cell(id,x,y):
 	var r=Cells.AT[id]
-	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/GRID,y-(r[3]-1)/GRID,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]))
+	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
 
 func sized(id,x,y,h):
 	var best=0
@@ -120,7 +125,7 @@ func halo(x,y,r,color):
 	draw_texture_rect(HALO,Rect2(x-r,y-r,r*2,r*2),false,color)
 
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
-	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0],area[1],area[2],area[3]),shade)
+	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0]*HD,area[1]*HD,area[2]*HD,area[3]*HD),shade)
 
 # 걷기 0~7, 서기 8, 눈 감기 9가 앞·옆·뒤 세 줄, 그 아래 두 줄이 표정과 동작이다.
 # 표정과 생활 동작 칸: 0 기본 1 폭소 2 놀람 3 삐짐 4 당황 5 졸림 6 반짝 7·8 호호 9·10 신발끈 11·12 하품 13 우산 들기 14 눈 튀어나옴 15 하얗게 질림 16 입 절반 웃음 17 눈물 폭포 18 납작
@@ -156,7 +161,7 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	if umbrella:
 		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)
 		if back: tip.x=-14*px
-		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144,CH*14,84,78))
+		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144*HD,CH*14*HD,84*HD,78*HD))
 	if pose in [11,12] or (pose==5): txt((24+sin(t*3)*3)*px,(-66-fposmod(t*9,12))*px,"z",int(13*px),W)
 	if pose in [9,10] and int(t*3)%2: box(24*px,-22*px,2*px,6*px,W)
 	if not back and (cold or eat):

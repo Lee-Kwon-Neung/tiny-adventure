@@ -71,7 +71,12 @@ var reels=false
 var greens=[]
 var talk_at=0.0
 var speaking=false
+# 거리 화면의 촘촘함. 느린 기기에서는 2에서 1로 한 번만 내려간다.
+var fine=2
+var lag=.016
+var lag_for=0.0
 var stage=Node2D.new()
+var comic=preload("res://comic.gd").new()
 # 이야기마다 첫 줄과 둘째 줄의 얼굴. 0~11은 주인공 표정, 100부터는 가게 주인(두 칸씩: 보통, 웃음)
 const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6]]
 const KEEPERS=["붕어빵 할머니","분식집 사장님","편의점 알바","문구점 주인"]
@@ -82,7 +87,6 @@ var until=0.0
 
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	o.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	if kind in ["shop","station","cart","boundary","car","thing"]: o.material=lights
 	o.kind=kind
 	o.position=Vector2(x,y)
@@ -114,6 +118,7 @@ func _ready():
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(scene_pixels)
 	layer.y_sort_enabled=true
+	layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	scene_pixels.add_child(layer)
 	view.centered=false
 	view.show_behind_parent=true
@@ -132,6 +137,8 @@ func _ready():
 	stage.set_script(preload("res://stage.gd"))
 	stage.game=self
 	add_child(stage)
+	comic.game=self
+	add_child(comic)
 	weather.setup(self)
 	# 바닥은 시작할 때 한 번만 그려 두고 이후에는 그림 한 장으로 쓴다.
 	var land=Rect2(-2205,-1024,4410,2730.0)
@@ -194,7 +201,7 @@ func _ready():
 		for i in 6: add_item("pole",i*576-1460,y,[i*576-1460])
 	for i in 6:
 		traffic.append(add_item("car",0,0,[i]))
-		folks.append(add_item("walker",0,0,[i%3]))
+		folks.append(add_item("walker",0,0,[i]))
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
 	audio.game=self
@@ -259,11 +266,17 @@ func visit():
 	if near==1: eat_until=t+7
 
 func advance():
+	if page>=lines.size():
+		if not comic.tap(): return
 	page+=1
+	if page==lines.size():
+		speaking=false
+		comic.start()
+		return
 	audio.said=0
 	talk_at=t-.12
 	if page<lines.size() and near>=1: audio.hit(["crunch","fire","slurp","tada"][near-1] if near<=4 else "sparkle")
-	if page>=lines.size():
+	if page>lines.size():
 		mode="album" if completion else "walk"
 		feel(17 if completion else [16,6,16,1,6][maxi(near,0)],2.2 if completion else 1.6)
 		audio.hit("stamp")
@@ -346,7 +359,17 @@ func attempt(v):
 		if b.has_point(p): return
 	state.pos=p
 
+# 3초 넘게 초당 33장 아래면 거리 화면을 절반 크기로 그린다. 탭이 숨겨져 멈춘 시간은 빼고 잰다.
+func watch_speed(dt):
+	if fine==1 or mode=="select" or dt>.3 or elapsed<2.: return
+	lag=lerpf(lag,dt,.06)
+	lag_for=lag_for+dt if lag>.030 else 0.
+	if lag_for>3.:
+		fine=1
+		layer.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+
 func _process(dt):
+	watch_speed(dt)
 	dt=min(dt,.08)
 	t+=dt
 	var res=get_viewport_rect().size
@@ -385,7 +408,8 @@ func _process(dt):
 	var cam_goal=state.pos if mode!="select" else Vector2(611,-149)
 	camera=camera.lerp(cam_goal,1-exp(-dt*9))
 	# Keep movement in world units. Present a pixel grid independently of the HUD.
-	var extent=Vector2i((res/pixel).ceil())
+	# 원화가 바닥 도트보다 두 배 촘촘하므로 거리 화면도 두 배 크기로 그려 줄인다.
+	var extent=Vector2i((res/pixel).ceil())*fine
 	if scene_pixels.size!=extent: scene_pixels.size=extent
 	view.visible=mode!="select"
 	# 시작 3초 줌인. 거리 그림과 날씨, 불빛을 주인공 중심으로 함께 키운다.
@@ -393,14 +417,15 @@ func _process(dt):
 	var zoom=1.0+.42*smoothstep(0.,1.,(3.0-intro)/2.4)*smoothstep(0.,.35,intro) if intro>0 else 1.0
 	var pivot=screen*Vector2(.5,.63)*factor-Vector2(0,38*world_scale*factor)
 	view.position=pivot*(1.-zoom)
-	view.scale=Vector2.ONE*pixel*zoom
+	view.scale=Vector2.ONE*pixel*zoom/fine
+	view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if (pixel==1 and fine==2) or zoom>1. else CanvasItem.TEXTURE_FILTER_NEAREST
 	for o in [weather,lamps]:
 		o.scale=Vector2.ONE*zoom
 		o.position=pivot*(1.-zoom)
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS if view.visible else SubViewport.UPDATE_DISABLED
-	layer.scale=Vector2.ONE*GRID
-	layer.position=((screen*Vector2(.5,.63)-camera*world_scale)*factor/pixel).round()
-	base_px=layer.position*pixel/factor
+	layer.scale=Vector2.ONE*GRID*fine
+	layer.position=((screen*Vector2(.5,.63)-camera*world_scale)*factor/pixel*fine).round()
+	base_px=layer.position*pixel/fine/factor
 	hero.visible=mode!="select"
 	hero.position=state.pos
 	for o in obstacles:
@@ -443,7 +468,7 @@ func _process(dt):
 		if beat: car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
 		var f=folks[i]
-		f.position=Vector2(a*(fposmod(t*48+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
+		f.position=Vector2(a*(fposmod(t*[48,44,30,40,128,36][i]+i*593,3558)-1779),[-147,164,-495,562,-157,155][i])
 		f.scale=Vector2(a,1)
 		f.rain=weather.moisture
 		f.modulate.a=move_toward(f.modulate.a,.34 if (f.position-state.pos).length()<58 else 1.0,dt*6)
@@ -586,7 +611,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v1.1",13,"ffda8c")
+		txt(0,264,"v1.2",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -633,6 +658,7 @@ func _draw():
 	paper(24,24,36,38,"a65c28")
 	txt(42,51,"6",21,W)
 	txt(112,51,"대흥역",23)
+	if mode=="talk" and page>=lines.size(): return
 	if mode=="talk":
 		var width=min(554,u-26)
 		var k=state.hero
@@ -648,14 +674,18 @@ func _draw():
 			# 가게 안 풍경. 넓은 화면에서는 옆으로 이어 붙인다.
 			for i in range(-1,2):
 				var span=480*1.6
-				draw_texture_rect_region(ROOMS,Rect2(cx-span/2+i*span,top+5,span,196),Rect2(0,near*124,480,122.5))
+				draw_texture_rect_region(ROOMS,Rect2(cx-span/2+i*span,top+5,span,196),Rect2(0,near*124*HD,480*HD,122.5*HD))
 			draw_rect(Rect2(0,top+5,u,196),Color(c(tint[0]),.3))
 			for i in int(u/14)+1:
 				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dcb0")
 		var bob=roundf(absf(sin(t*7))*5) if e in [1,6,10] or (guest>=0 and e%2==1) else (roundf(sin(t*42)*2) if e in [2,8,9] else 0.)
 		var bx=cx-width/2+128
-		var cut=Vector2(e*150,k*152) if guest<0 else Vector2((e-100)*150,304)
-		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(cut,Vector2(150,152)))
+		# 말하는 동안 입을 벙긋하고 몸을 까딱인다.
+		var mouth=1 if speaking and int(t*9)%2 else 0
+		if speaking: bob+=roundf(absf(sin(t*11))*4)
+		bx+=roundf(sin(t*5.5)*(4 if speaking else 1.5))
+		var cut=Vector2(e*BW,(k+3*mouth)*BH) if guest<0 else Vector2((e-100)*BW,(2+3*mouth)*BH)
+		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(cut,Vector2(BW,BH)))
 		box(0,top+201,u*pop,5,K)
 		var mark=SOUNDS[e] if guest<0 else ("" if e%2==0 else ["껄껄!","","헤헤!","허허!"][guest])
 		if guest>=0 and pop>=1.:
@@ -674,7 +704,7 @@ func _draw():
 			var fy0=lerpf(-fh-40,maxf(84,top-fh-96),fall)+(roundf(sin(t*3)*3) if fall>=1 else 0.)
 			box(fx0-4,fy0+2,fw+16,fh+16,"2b1c2a50",0,6)
 			paper(fx0-8,fy0-8,fw+16,fh+16,"fffaf0")
-			draw_texture_rect_region(FOOD,Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168,0,168,124))
+			draw_texture_rect_region(FOOD,Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168*HD,0,168*HD,124*HD))
 			if fall>=1:
 				var word=["바삭!","매콤!","냠냠!","짜잔!"][near-1]
 				for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(fx0+fw-46+off.x,fy0+22+off.y,word,34,K)

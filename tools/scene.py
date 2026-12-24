@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.0 만화 장면 그리기: python tools/scene.py  (Pillow, numpy 필요)
+"""1.2 만화 장면 그리기: python tools/scene.py  (Pillow, numpy 필요)
 대화 컷인 뒤에 깔리는 가게 안 다섯 곳(rooms.png, 한 장 480×124)과 음식 클로즈업(food.png, 한 칸 168×124)을 그린다."""
 from PIL import Image
 import numpy as np, os, math
@@ -76,9 +76,9 @@ def food(k):
     cast.INK = art.INK; return c
 
 def main():
-    out = os.path.join(art.ROOT, 'toon'); rooms = Image.new('RGB', (W, H*5))
-    for i, f in enumerate((subway, bungeo, snack, store, paper)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H))
-    rooms.save(os.path.join(out, 'rooms.png')); foods = Image.new('RGB', (FW*4, H))
-    for k in range(4): c = food(k); c.wobble(k+80, .8); foods.paste(c.image(False).convert('RGB'), (k*FW, 0))
+    out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*5*D))
+    for i, f in enumerate((subway, bungeo, snack, store, paper)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
+    rooms.save(os.path.join(out, 'rooms.png')); foods = Image.new('RGB', (FW*4*D, H*D))
+    for k in range(4): c = food(k); c.wobble(k+80, .8); foods.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
     foods.save(os.path.join(out, 'food.png')); print('rooms', rooms.size, 'food', foods.size)
 if __name__ == '__main__': main()

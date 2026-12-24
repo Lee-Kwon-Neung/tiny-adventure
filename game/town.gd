@@ -77,7 +77,7 @@ func _draw():
 		"cat":
 			oval(0,0,18,4,"493b533d")
 			var nap=fposmod(t,5.)
-			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+(2 if nap>4.7 else int(t*2)%2))*CW,13*CH,48,40))
+			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+(2 if nap>4.7 else int(t*2)%2))*CW*HD,13*CH*HD,48*HD,40*HD))
 		"thing":
 			cell(data[0],0,0)
 		"post":
@@ -171,7 +171,6 @@ func ground():
 	for x in [-1420,-1128,-831,-455,315,723,1228,1488]:
 		for y in [-252,453,-693,870]:
 			oval(x,y,53,6,"70855656")
-			sized("det21",x-20,y+8,31)
 			brush([x+14,y+13,x+34,y+10,x+81,y+14,x+57,y+21,x+21,y+20],"79a49450",0)
 			line(x+34,y+16,x+55,y+15,"fff9e7b0",1.8)
 	for i in 270:
@@ -187,17 +186,11 @@ func ground():
 	for a in [-1,1]:
 		box(a*1700-34,-1024,68,2300,"a9a7a4")
 		for i in 34: line(a*1700-34,i*68-1010,a*1700+34,i*68-1010,"9a9896",2)
-		for i in 22: cell("hedge",a*1700+[-86,86][i%2],i*104-900)
-		for y in [-683,-250,443,863]: cell("shop19",a*1962,y)
 		for i in 20:
 			var px=a*1700+[-74,74][i%2]+sin(i*3)*10
 			var py=i*112-760
 			if absf(py)<150: continue
 			oval(px,py,30,5,"59485b35")
-			sized("pine",px,py,[236,190][int(i/2)%2])
-			sized("det21",px+22,py+6,31)
-	for i in 24: sized("pine",-1960+i*170+sin(i*5)*30,1122,[236,190][i%2])
-	for i in 45: cell("barrier",-2150+i*98,1136)
 	# 차도 제한속도 글씨
 	for x in [-900,640]:
 		oval(x,58,34,17,"f4efe2")
@@ -217,9 +210,9 @@ func shop(_title,j):
 	if season!=3 and j in [2,5,7,8,11,12,16,19]:
 		var tint=["b4d694","86b57d","eeb05c"][season]
 		var r=Cells.AT["ivy%d"%(j%2*2)]
-		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 		r=Cells.AT["ivy1"]
-		draw_texture_rect_region(ATLAS,Rect2(a-r[2]/GRID,-h*.87,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+		draw_texture_rect_region(ATLAS,Rect2(a-r[2]/FINE,-h*.87,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 	if season==0 and j<15:
 		for n in 13: oval(-a+18+n*(2*a-30)/12.,-h*.625+sin(n*13)*3,5,4,"f3b3c4" if n%2 else "fbe3e6")
 	if season==3 or powder>.1:
@@ -257,7 +250,7 @@ func station(n):
 const LEAF=[["f7b9c6","b8dc8e"],["8fc27a","79b083"],["ffd45e","ee9a55"],["ffffff","ffffff"]]
 func leafy(id,x,y,h,tint,sway=0.0):
 	var r=Cells.AT["%s_%d"%[id,h]]
-	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/GRID+sway,y-(r[3]-1)/GRID,r[2]/GRID,r[3]/GRID),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE+sway,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 
 func street_tree(x,y,h,k):
 	if season==3 or powder>.6:
@@ -308,12 +301,12 @@ func strip(col,row,w):
 	image_cell(CAST,[col*CW,row*CH,w,CH],0,3/GRID,w/GRID,CH/GRID)
 
 func walker(index):
-	var i=(int(t*11)+index*3)%8
+	var i=(int(t*(17 if index==4 else 11))+index*3)%8
 	oval(0,0,20,5,"493b533d")
-	image_cell(CAST,[CW*i,CH*(10+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
+	image_cell(CAST,[CW*i,CH*(10+index if index<3 else 12+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
 
 	if rain>.1:
-		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144,CH*14,84,78))
+		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144*HD,CH*14*HD,84*HD,78*HD))
 
 func bird():
 	var up=int(t*3)%6>1 or flying

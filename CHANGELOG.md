@@ -83,3 +83,10 @@
 - tools/music.py: 악보와 편곡. fluidsynth와 FluidR3_GM.sf2(MIT)로 game/sound/bgm_*.ogg를 굽는다. tools/sfx.py: 파형 계산으로 효과음을 굽는다(numpy만 필요).
 - 멜로디는 모두 새로 썼다. 기존 게임 음악의 멜로디나 음원은 쓰지 않는다.
 - 옛 walk.wav, bell.wav, tools/music.cjs는 보존만 하고 배포에서 뺐다.
+
+## 1.2 · 두 배 촘촘한 원화와 네 컷 만화 (2026-12-25)
+
+- tools/cast.py HD=2: 좌표와 코드는 그대로 두고 모든 원화를 두 배로 굽는다. ink.gd HD, FINE과 짝이다. 바닥 무늬만 옛 크기다(한 장이 너무 커지지 않게).
+- game/street.gd fine: 거리 화면(SubViewport)을 두 배 크기로 그린다. watch_speed가 초당 33장 아래로 3초 이어지면 1로 내린다.
+- bust.png는 여섯 줄. 위 세 줄 평소, 아래 세 줄 말하는 입. cast.png 15~17줄은 새 주민.
+- game/comic.gd: 네 컷 만화. GAGS 표만 고치면 내용이 바뀐다. 대사 뒤에 한 번 더 누르는 단계가 늘었다.

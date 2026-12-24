@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.0 배경 그리기: python tools/art.py  (Pillow, numpy 필요)
+"""1.2 배경 그리기: python tools/art.py  (Pillow, numpy 필요)
 가게, 건물, 소품, 차, 나무를 인물과 같은 만화 그림체로 모두 코드로 그려 game/toon/atlas.png에 모은다.
 화풍: 삐뚤한 손맛의 선, 몇 장만 툭툭 그린 벽돌, 두 단계 수채 얼룩, 바랜 색. 상호는 모두 지어낸 것이다.
 밤에 빛나는 유리와 간판은 알파 250으로 표시하고 street.gd의 셰이더가 읽는다. 인물은 tools/cast.py가 맡는다."""
@@ -7,9 +7,10 @@ from PIL import Image, ImageDraw, ImageFont
 import numpy as np, os, math, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cast
-from cast import Cel, E, R, P, L
+from cast import E, R, P, L, HD
+def Cel(w, h): return cast.Cel(w*HD, h*HD, HD)      # 좌표는 그대로 두고 두 배 촘촘하게 굽는다
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game')
-Q = 6 / 7            # 월드 1 단위당 화면 도트 수. ink.gd의 GRID와 같아야 한다.
+Q = 6 / 7            # 월드 1 단위당 좌표 수. ink.gd의 GRID와 같아야 한다.
 INK = (98, 72, 72)   # 배경 선은 인물보다 옅게
 cast.INK = INK
 LIT, LIT2, GLASS, CREAM, WOOD = 'ffe7ae', 'fff3d2', 'b9d3d6', 'f7eed9', 'b98d68'
@@ -17,17 +18,17 @@ def font(name, size): return ImageFont.truetype(os.path.join(ROOT, 'fonts', name
 
 def text(c, x, y, t, col, size=22, gap=None, face='Jua', mid=True, glow=False):
     """손글씨 같은 둥근 글꼴을 번짐 없이 찍는다. gap을 주면 세로쓰기, mid면 x가 가운데"""
-    im = Image.new('1', (c.w, c.h)); d = ImageDraw.Draw(im); d.fontmode = '1'; f = font(face, size)
-    for i, s in enumerate(t if gap else [t]): d.text((x-(f.getlength(s)/2 if mid else 0), y+i*(gap or 0)), s, fill=1, font=f)
+    im = Image.new('1', (c.w, c.h)); d = ImageDraw.Draw(im); d.fontmode = '1'; k = c.s; f = font(face, round(size*k))
+    for i, s in enumerate(t if gap else [t]): d.text((x*k-(f.getlength(s)/2 if mid else 0), (y+i*(gap or 0))*k), s, fill=1, font=f)
     m = np.asarray(im); c.late.append(lambda: (c.glow if glow else c.fill)(m, col))
 
 def bricks(c, m, col, seed, n=12, w=13):
     """벽돌은 다 그리지 않고 몇 장만"""
-    rng = np.random.default_rng(seed); ys, xs = np.where(m)
+    rng = np.random.default_rng(seed); k = int(c.s); m = m[::k, ::k]; ys, xs = np.where(m)
     for i in rng.integers(0, len(ys), n):
         x, y = xs[i], ys[i]-ys[i] % 6
         for a, b in ((0, 0), (w//2, 6)):
-            if x+a+w < c.w and y+b+1 < c.h and m[y+b, x+a] and m[y+b, x+a+w]: c.pen([(x+a, y+b), (x+a+w-3, y+b)], col)
+            if x+a+w < m.shape[1] and y+b+1 < m.shape[0] and m[y+b, x+a] and m[y+b, x+a+w]: c.pen([(x+a, y+b), (x+a+w-3, y+b)], col)
 
 def window(c, x, y, w, h, on=True, curtain=None, frame=CREAM):
     c.shape(frame, R(x-3, y-3, w+6, h+6, 1)); m = c.lit(LIT, R(x, y, w, h)) if on else c.shape(GLASS, R(x, y, w, h))
@@ -341,13 +342,13 @@ def tower(w, h, k):
 
 def title(parts):
     """시작 화면: 해 질 녘 대흥역 골목. 가운데 세로 1/3만 보여도 그림이 되게 짠다"""
-    P_ = dict(parts); W0, H0, G = 630, 420, 236; c = Cel(W0, H0); full = np.ones((H0, W0), bool); y = np.arange(H0)[:, None]+np.zeros((1, W0)); c.fill(full, '7f8fc0')
-    for lo, col in ((0, '7f8fc0'), (34, '9a9ac6'), (66, 'bfa3c0'), (98, 'e0a9ae'), (128, 'f0b79a'), (158, 'f8cf9c'), (190, 'fbe3b4')): c.fill(full & (y >= lo+5*np.sin(np.arange(W0)/37.)[None, :]), col)
+    P_ = dict(parts); W0, H0, G = 630, 420, 236; c = Cel(W0, H0); full = np.ones((H0*HD, W0*HD), bool); y = np.arange(H0*HD)[:, None]/HD+np.zeros((1, W0*HD)); c.fill(full, '7f8fc0')
+    for lo, col in ((0, '7f8fc0'), (34, '9a9ac6'), (66, 'bfa3c0'), (98, 'e0a9ae'), (128, 'f0b79a'), (158, 'f8cf9c'), (190, 'fbe3b4')): c.fill(full & (y >= lo+5*np.sin(np.arange(W0*HD)/HD/37.)[None, :]), col)
     c.fill(c.mask(E(368, 118, 21, 21)), 'fff0c0')
     for q in ((60, 60, 34, 9), (88, 54, 24, 10), (262, 44, 30, 8), (288, 38, 22, 10), (470, 72, 36, 9), (505, 66, 24, 10), (330, 92, 26, 6)): c.fill(c.mask(E(*q), E(q[0]+q[2]*.6, q[1]+3, q[2]*.8, q[3]*.7)), 'fbdcc8')
     c.fill(c.mask(P((0, 214), (120, 176), (215, 188), (286, 150), (330, 142), (390, 168), (470, 190), (560, 170), (630, 200), (630, 260), (0, 260))), 'a98fae'); c.fill(c.mask(R(322, 108, 4, 40), E(324, 112, 6, 5), R(323, 92, 2, 20)), '8d779a')
     sheet = c.image(False).convert('RGBA'); sheet.putalpha(255)
-    def put(n, x, base, flip=False): im = P_[n]; im = im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im; a = np.asarray(im).copy(); a[a[..., 3] > 0, 3] = 255; im = Image.fromarray(a); sheet.alpha_composite(im, (max(0, x), base-im.height), (max(0, -x), 0))
+    def put(n, x, base, flip=False): im = P_[n]; im = im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im; a = np.asarray(im).copy(); a[a[..., 3] > 0, 3] = 255; im = Image.fromarray(a); sheet.alpha_composite(im, (max(0, x)*HD, base*HD-im.height), (max(0, -x)*HD, 0))
     for n, x in (('tower1', 196), ('tower0', 262), ('tower2', 344), ('tower1', 400)): put(n, x, G-6)
     g = Cel(W0, H0); m = g.mask(R(0, G-8, W0, H0)); g.fill(m, 'd8cdb9'); g.wash(m, 4, 46, 7); road = g.mask(P((270, G-8), (360, G-8), (470, H0), (160, H0))); g.fill(road, 'a9a2a0'); g.wash(road, 5, 40, 6)
     for a, b, col in ((.06, .2, '86b09a'), (.3, .5, 'cf8a7c'), (.66, 1.0, '86b09a')): h = H0-G+8; g.fill(road & (y >= G-8+h*a) & (y < G-8+h*b), col)
@@ -376,7 +377,7 @@ def main():
     for k in range(3): parts.append((f'tower{k}', tower(W(118), W(236-k*34), k)))
     for k in range(6): parts.append((f'car{k}', car(k)))
     parts += list(dets().items()); title(parts); parts.sort(key=lambda p: -p[1].height)
-    SW = 1536; x = y = row = 0; at = {}
+    SW = 3072; x = y = row = 0; at = {}
     for n, im in parts:
         if x+im.width+2 > SW: x, y, row = 0, y+row+2, 0
         at[n] = (x, y, im.width, im.height, im); x += im.width+2; row = max(row, im.height)
