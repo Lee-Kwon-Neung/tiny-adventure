@@ -94,6 +94,7 @@ func run():
 					print("No sound ",row[n])
 					error=true
 		if kinds.size()<40: error=true
+		life.play_at=1e9
 		for n in 200: a._process(.05)
 		if life.springs.size()>0: error=true
 		for n in life.SKITS:
@@ -107,6 +108,15 @@ func run():
 			if life.skit==n:
 				print("Skit never ends ",n)
 				error=true
+		# 저절로 노는 동네를 1분 돌린다.
+		life.play_at=0.
+		life.skit=-1
+		life.skit_rest=99.
+		a.quiet=3.
+		for n in 1200:
+			a.quiet=maxf(a.quiet,3.)
+			a._process(.05)
+		life.play_at=1e9
 		life.joy=100.
 		life.party()
 		for n in 380: a._process(.05)

@@ -99,7 +99,7 @@ func shine(): return dance>0 or joy>=99.9
 
 func setup(host):
 	game=host
-	rng.seed=20
+	rng.randomize()
 	for i in 6:
 		var a=game.add_item("actor",0,0,[12,false])
 		a.visible=false
@@ -218,7 +218,7 @@ func poke(p):
 	respond(key_of(best),best,p)
 	return key_of(best)
 
-func respond(key,o,p):
+func respond(key,o,p,soft=false):
 	var id=o if o!=null else key
 	var n=pokes.get(id,0)
 	pokes[id]=n+1
@@ -230,11 +230,11 @@ func respond(key,o,p):
 	else:
 		var list=REACT.get(key,REACT.road)
 		r=list[n%list.size()]
-	game.audio.hit(r[1],-2,rng.randf_range(.95,1.06))
+	game.audio.hit(r[1],-11 if soft else -2,rng.randf_range(.9,1.12))
 	var at=p
 	if o!=null: at=Vector2(clampf(p.x,o.position.x-50,o.position.x+50),minf(p.y,o.position.y-24))
 	throw(r[2],at,r[3])
-	if r[2]=="flash": game.stage.flash=.5
+	if r[2]=="flash" and not soft: game.stage.flash=.5
 	say(r[0],Vector2(at.x,at.y-34),25)
 	if o!=null:
 		match r[4]:
@@ -245,6 +245,7 @@ func respond(key,o,p):
 				spring(o,"jump" if r[4] in ["wake","startle"] else "jelly")
 			_: if o.kind!="hero": spring(o,r[4])
 	var near_hero=o==null or o.position.distance_to(game.state.pos)<340
+	if soft: return
 	if o==buddy:
 		buddy.mood=int(r[5])
 		buddy_until=t+1.6
@@ -283,6 +284,7 @@ func update(dt):
 	words=words.filter(func(w): return w.age<w.life)
 	if on:
 		walk_together(dt)
+		play_around(dt)
 		greet()
 		run_skit(dt)
 		run_dance(dt)
@@ -406,6 +408,39 @@ func step(kind):
 			game.audio.hit("splash",-4)
 	elif kind=="soil" and step_n%6==0: throw("leaf",game.state.pos,2,.4)
 
+# ------------------------------------------------ 정해진 순서 없이 저절로 노는 동네
+var play_at=5.0
+var mug_at=6.0
+const MUGS=[1,2,3,4,5,6,14,16,17,18,MELT,LOVE,DIZZY,BLANK,SMIRK,ROAR,WAVE,SULK,DANCE,DANCE+1,DANCE+2,DANCE+3]
+const ANSWERS=[1,2,4,16,BLANK,SMIRK,LOVE,SULK,DANCE+1]
+func play_around(_dt):
+	if game.mode!="walk" or dance>0 or skit>=0: return
+	var calm=game.quiet>2.
+	# 화면 안의 아무 이웃이나 물건이 아무 때나 장난을 친다.
+	if t>play_at:
+		play_at=t+(rng.randf_range(.7,2.4) if calm else rng.randf_range(3.5,7.))
+		var near_by=[]
+		for o in game.obstacles+things+game.folks+game.traffic+game.birds:
+			var d=o.position-game.camera
+			if absf(d.x)<game.screen.x/game.world_scale*.46 and d.y> -game.screen.y/game.world_scale*.5 and d.y<game.screen.y/game.world_scale*.34 and not springs.has(o): near_by.append(o)
+		if near_by.size()>0:
+			var o=near_by[rng.randi()%near_by.size()]
+			respond(key_of(o),o,o.position+Vector2(rng.randf_range(-12,12),-minf(box_of(o).y*.55,150)),true)
+	# 주인공과 짝꿍의 얼굴 놀이: 표정도 몸짓도 순서도 매번 다르다.
+	if calm and t>mug_at and t>game.react_until:
+		mug_at=t+rng.randf_range(1.8,4.6)
+		var face=MUGS[rng.randi()%MUGS.size()]
+		if rng.randf()<.2 and face in [14,16,17,DIZZY,LOVE,SMIRK,ROAR]: take(face,rng.randf_range(1.2,2.))
+		else:
+			game.feel(face,rng.randf_range(1.1,2.2))
+			body(["jelly","jelly","long","flat"][rng.randi()%4] if face!=MELT else "jelly")
+			game.audio.hit(["pop","boing","slip","giggle","tap"][rng.randi()%5],-12,rng.randf_range(.85,1.25))
+		if rng.randf()<.7:
+			after(rng.randf_range(.3,.9),func():
+				buddy.mood=ANSWERS[rng.randi()%ANSWERS.size()]
+				buddy_until=t+rng.randf_range(.9,1.8)
+				if rng.randf()<.5: throw(["heart","star","note","drop","petal"][rng.randi()%5],buddy.position+Vector2(0,-60),4))
+
 # ------------------------------------------------ 저절로 벌어지는 콩트
 func at(x): return skit_prev<x and skit_t>=x
 func put(i,x,y,face=0,fps=11,rot=0.0,sq=Vector2.ONE):
@@ -420,6 +455,8 @@ func put(i,x,y,face=0,fps=11,rot=0.0,sq=Vector2.ONE):
 	a.data[1]=fps>0
 	a.queue_redraw()
 func cast(i,row,kind="folk"): 
+	# 같은 장면도 볼 때마다 다른 이웃이 나온다.
+	if kind=="folk" and row in [10,11,12,15,16]: row=[10,11,12,15,16][rng.randi()%5]
 	actors[i].data=[row,true,kind]
 	actors[i].visible=true
 func head(i,up=104): return actors[i].position+Vector2(0,-up)
@@ -446,7 +483,7 @@ func start_skit(n):
 func end_skit():
 	skit=-1
 	cloud_on=false
-	skit_rest=5.
+	skit_rest=rng.randf_range(25.,45.)
 	for a in actors: a.visible=false
 	cheer(6)
 
@@ -454,7 +491,7 @@ func run_skit(dt):
 	if dance>0: return
 	if skit<0:
 		skit_rest=maxf(0.,skit_rest-dt)
-		if game.mode!="walk" or game.quiet<6.4 or skit_rest>0: return
+		if game.mode!="walk" or game.quiet<16. or skit_rest>0: return
 		if bag.is_empty():
 			bag=range(SKITS)
 			for i in range(SKITS-1,0,-1):
@@ -773,8 +810,7 @@ func _draw():
 		var x=clampf(q.x,half+8,maxf(half+8,game.screen.x-half-8))
 		var y=clampf(q.y-a*16,size+10,game.screen.y-20)
 		if a>w.life-.18: y-=(a-w.life+.18)*90
-		for d in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3),Vector2(-2,2),Vector2(2,2)]: big(x+d.x,y+d.y,w.s,size,K)
-		big(x,y,w.s,size,w.col)
+		bold(x,y,w.s,size,w.col,maxi(6,int(size*.27)))
 	# 영혼 가출
 	if game.hero.mood==15 and game.mode=="walk":
 		var q=base+(game.state.pos+Vector2(18+sin(t*3)*5,-66-minf(34.,(t-game.react_until+1.8)*26)))*k
@@ -787,56 +823,30 @@ func dot(q,w,h,col,k):
 	box(q.x-w*k/2-1.5,q.y-h*k/2-1.5,w*k+3,h*k+3,K)
 	box(q.x-w*k/2,q.y-h*k/2,w*k,h*k,col)
 
+const PIECE={"heart":["b_heart",15],"star":["b_star",16],"spark":["b_spark",17],"note":["b_note",19],"drop":["b_drop",13],"rain":["b_drop",12],"bubble":["b_bubble",14],"feather":["b_feather",9],"paper":["b_paper",13],"book":["b_book",15],"orange":["b_orange",16],"acorn":["b_acorn",14],"bee":["b_bee",15],"fly":["b_fly",11],"fish":["b_fish",15],"bread":["b_bread",15],"box":["b_box",17],"leek":["b_leek",26],"sock":["b_sock",19],"milk":["b_milk",20],"corn":["b_corn",10],"rice":["b_corn",9],"fire":["b_fire",22],"leaf":["b_leaf",14],"petal":["b_petal",10],"confetti":["b_conf",7],"steam":["b_puff",15],"dust":["b_puff",13]}
+
 func bit(b,q,k):
 	var f=clampf((b.life-b.age)*3.,0.,1.)
+	if b.k=="zed":
+		bold(q.x,q.y,"z",int((13+b.n*2)*k),"cfd8f0",5)
+		return
+	if b.k=="hair":
+		line(q.x-4*k,q.y,q.x+4*k,q.y+2*k,"5d4c4c",2*k)
+		return
+	if b.k=="fluff":
+		oval(q.x,q.y,3.4*k,2.8*k,"fff6e2e0")
+		return
+	var spec=PIECE.get(b.k,PIECE.star)
+	var h=spec[1]*k
+	var turn=1.
+	var shade=Color.WHITE
 	match b.k:
-		"heart":
-			for j in 5:
-				var half=[2,3,3,2,1][j]*1.5*k*f
-				box(q.x-half,q.y+(j-2)*1.7*k,half*2,2*k,"ee5f78")
-		"star","spark":
-			var z=(2.4 if b.k=="star" else 1.7)*k*f
-			box(q.x-z,q.y-z*3,z*2,z*6,"ffd257")
-			box(q.x-z*3,q.y-z,z*6,z*2,"ffd257")
-			box(q.x-z,q.y-z,z*2,z*2,"fffaf0")
-		"note":
-			oval(q.x,q.y,4.4*k,3.4*k,"6f5a9a")
-			box(q.x+2.6*k,q.y-15*k,2*k,15*k,"6f5a9a")
-			box(q.x+2.6*k,q.y-15*k,7*k,3*k,"6f5a9a")
-		"leaf","petal","confetti":
-			var col=[["b8dc8e","8fc27a","f6b45a","f6f4ee"][game.weather.season],["f7b9c6","79b083","e8925a","ffffff"][game.weather.season]][b.n%2] if b.k=="leaf" else (["f6a9bd","fbd3de","ffd98a"][b.n%3] if b.k=="petal" else ["ee5f78","ffd257","6fb08c","6f93c5","c6a0dc","f59a5c"][b.n])
-			var w=absf(cos(b.age*7+b.r))*5+2
-			box(q.x-w*k/2,q.y-2.4*k,w*k,5*k,col)
-		"drop","rain": box(q.x-1.4*k,q.y-4*k,2.8*k,(8 if b.k=="drop" else 13)*k,"9fd3ea")
-		"steam","dust": oval(q.x,q.y,(5+b.age*9)*k,(4+b.age*7)*k,"fffaf0b0" if b.k=="steam" else "d9cbb4c0")
-		"bubble":
-			oval(q.x,q.y,(4+b.n)*k,(4+b.n)*k,"cfe9f5b0")
-			box(q.x-2*k,q.y-3*k,2*k,2*k,W)
-		"zed": big(q.x,q.y,"z",int((10+b.n*2)*k),"cfd8f0")
-		"fluff": oval(q.x,q.y,3*k,2.4*k,"f6ead2e0")
-		"feather": box(q.x-4*k,q.y-1.5*k,8*k,3*k,"b5abc4" if b.n%2 else "f4efe6")
-		"paper","book": dot(q,9 if b.k=="paper" else 12,7 if b.k=="paper" else 9,"fffaf0" if b.k=="paper" else ["c9705c","7f9fae","86a284"][b.n%3],k)
-		"orange","acorn":
-			oval(q.x,q.y,(6 if b.k=="orange" else 4)*k+1.5,(6 if b.k=="orange" else 4)*k+1.5,K)
-			oval(q.x,q.y,(6 if b.k=="orange" else 4)*k,(6 if b.k=="orange" else 4)*k,"f59a3e" if b.k=="orange" else "a8703e")
-			box(q.x-1*k,q.y-7*k,3*k,3*k,"6fa35f")
-		"bee","fly":
-			oval(q.x,q.y,4.6*k,3.6*k,"ffd257" if b.k=="bee" else "4a4450")
-			box(q.x-1*k,q.y-3*k,2*k,6*k,K)
-			oval(q.x+1*k,q.y-5*k,3*k,2.4*k,"ffffffc0")
-		"fish":
-			dot(q,13,8,"e8a04a",k)
-			box(q.x+6*k,q.y-5*k,4*k,10*k,"d9853a")
-			box(q.x-5*k,q.y-2*k,2*k,2*k,K)
-		"bread": dot(q,13,10,"f0c27a",k)
-		"box": dot(q,14,12,"c99a62",k)
-		"leek":
-			dot(q,3,16,"8ec07c",k)
-			box(q.x-1.5*k,q.y+2*k,3*k,6*k,"fffaf0")
-		"sock":
-			dot(q,6,12,["fbf6ea","a9c4d9","e8a79c"][b.n%3],k)
-			box(q.x-3*k,q.y+4*k,9*k,4*k,["fbf6ea","a9c4d9","e8a79c"][b.n%3])
-		"hair": box(q.x-3*k,q.y,7*k,2*k,"5d4c4c")
-		"corn","rice": oval(q.x,q.y,3.4*k,3*k,"fff0b8" if b.k=="corn" else "fffdf6")
-		"milk": dot(q,8,13,"f7e08f",k)
-		"fire": oval(q.x,q.y,(8-b.age*3)*k,(9-b.age*3)*k,["e0523e","f59a3e","ffe27a"][b.n%3])
+		"leaf": shade=c([["cdeb9f","a5d68c","ffd27a","ffffff"][game.weather.season],["ffc9d6","92c99a","ffb070","e8f0f8"][game.weather.season]][b.n%2])
+		"petal": shade=c(["ffb3c7","ffd9e2","ffe3a0"][b.n%3])
+		"confetti": shade=c(["ff7f98","ffd964","86cfa4","8fb8ec","cfa9ea","ffb070"][b.n])
+		"steam","dust":
+			h*=.7+b.age*.9
+			shade=Color(1,1,1,f*.95) if b.k=="steam" else Color(.93,.86,.76,f*.9)
+	if b.k in ["leaf","petal","confetti","paper","feather"]: turn=maxf(.25,absf(cos(b.age*5+b.r)))
+	if b.k in ["heart","star","spark","bubble","note"]: h*=minf(1.,.4+b.age*5)*maxf(.2,f)
+	piece(spec[0],q.x,q.y,h,shade,turn)

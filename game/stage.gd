@@ -18,8 +18,7 @@ func _process(dt):
 	seen=busy
 
 func outlined(x,y,s,size,col):
-	for d in [Vector2(-3,0),Vector2(3,0),Vector2(0,-3),Vector2(0,4),Vector2(-2,-2),Vector2(2,-2),Vector2(-2,3),Vector2(2,3)]: txt(x+d.x,y+d.y,s,size,K)
-	txt(x,y,s,size,col)
+	bold(x,y,s,size,col,maxi(7,int(size*.26)))
 
 func face_cut(u,v):
 	var a=t-slam_at

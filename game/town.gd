@@ -1,7 +1,7 @@
 extends "res://ink.gd"
 
-static var ROAD
-static var PAVING
+const ROAD=preload("res://toon/road.png")
+const PAVING=preload("res://toon/paving.png")
 const SKY=preload("res://toon/title.png")
 const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
@@ -24,8 +24,10 @@ var act_until=0.0
 var bow=-9.0
 
 func c(value):
-	if value==K: return Color("402340")
-	return super.c(value)
+	if value==K: return Color("382838")
+	var col=super.c(value)
+	# 바닥 색도 가게처럼 맑은 파스텔로
+	return col.lerp(Color(1,.99,.96,col.a),.3) if kind=="street" and col.a>.9 else col
 
 func detail(id,x,y,h):
 	sized("det%d"%id,x,y,h)
@@ -133,13 +135,9 @@ func _draw():
 		"hero": animal(0,0,data[0],1.0/GRID,data[1],data[2],data[3],data[4])
 
 func ground():
-	if not ROAD:
-		ROAD=Pixel.terrain(true)
-		PAVING=Pixel.terrain(false)
+	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	box(-3100,-2100,6200,4200,"c6ab98")
-	for x in range(-15,15):
-		for y in range(-10,15):
-			draw_texture_rect(PAVING,Rect2(x*168,y*112,168,112),false)
+	draw_texture_rect(PAVING,Rect2(-2880,-1920,5760,3840),true)
 	for y in [-526,626]:
 		draw_texture_rect(ROAD,Rect2(-2400,y-65,4800,130),true)
 		for a in [-1,1]: line(-2350,y+a*65,2350,y+a*65,W,3)
@@ -170,12 +168,8 @@ func ground():
 		for i in range(-33,34):
 			line(i*70,122*a-8,i*70,122*a+8,"968b80",1.3)
 			line(133*a,i*70,151*a,i*70,"968b80",1.3)
-	for i in range(-15,15):
-		for j in 3:
-			var tall=112 if j<2 else 4
-			draw_texture_rect_region(ROAD,Rect2(i*168,-114+j*112,168,tall),Rect2(0,0,144,tall*GRID))
-	for i in range(-10,18):
-		for j in 2: draw_texture_rect_region(ROAD,Rect2(-133+j*168,i*112,168 if j==0 else 98,112),Rect2(0,0,144 if j==0 else 84,96))
+	draw_texture_rect(ROAD,Rect2(-2592,-114,5184,228),true)
+	draw_texture_rect(ROAD,Rect2(-133,-1152,266,3072),true)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76
 	for i in 110:
@@ -234,13 +228,13 @@ func ground():
 func greenway():
 	for a in [-1,1]:
 		var x0=151 if a==1 else -2400
-		box(x0,700,2249,330,"a9bf86")
+		box(x0,700,2249,330,"bcd498")
 		box(x0,700,2249,5,"8d7a66")
 		box(x0,1026,2249,700,"b9ab98")
 	for i in 130:
 		var x=sin(i*41.7)*2200
 		var y=724+fposmod(i*61.3,292)
-		if absf(x)>200: oval(x,y,24+i%5*9,7+i%3*3,"b4c98f" if i%2 else "9eb47c")
+		if absf(x)>200: oval(x,y,24+i%5*9,7+i%3*3,"c9dfa6" if i%2 else "aec88c")
 	for a in [-1,1]:
 		var walk=[]
 		for i in 26:
@@ -270,7 +264,7 @@ func shop(_title,j):
 	cell("shop%d"%j,0,0)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19]:
-		var tint=["b4d694","86b57d","eeb05c"][season]
+		var tint=["c6e6a4","a0cc92","c9da92"][season]
 		var r=Cells.AT["ivy%d"%(j%2*2)]
 		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 		r=Cells.AT["ivy1"]
@@ -321,7 +315,7 @@ func station(n):
 	txt(104,-82,str(n),26,"ffe08a")
 
 # 잎은 회색 그림에 계절 색을 곱한다. 은행나무와 느티나무가 번갈아 선다.
-const LEAF=[["f7b9c6","b8dc8e"],["8fc27a","79b083"],["ffd45e","ee9a55"],["ffffff","ffffff"]]
+const LEAF=[["ffc9d6","cdeb9f"],["a5d68c","92c99a"],["ffe07a","ffb978"],["ffffff","ffffff"]]
 func leafy(id,x,y,h,tint,sway=0.0):
 	var r=Cells.AT["%s_%d"%[id,h]]
 	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE+sway,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
@@ -383,20 +377,6 @@ func walker(index):
 		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144*HD,CH*14*HD,84*HD,78*HD))
 
 func bird():
-	var up=int(t*3)%6>1 or flying
-	var dy=0 if up else 7
-	oval(0,0,13,3,"38263748")
-	box(-6,-6,2,6,"e67854")
-	box(3,-6,2,6,"e67854")
-	box(-13,-16,21,11,K)
-	box(-17,-17,6,5,K)
-	box(-11,-14,17,7,"a59bb5")
-	box(-7,-12,10,4,"635578")
-	box(2,-25+dy,13,13,K)
-	box(4,-23+dy,9,9,"756486")
-	box(9,-22+dy,3,3,"fff2bf")
-	box(14,-18+dy,6,3,"ffa553")
-	box(2,-15+dy,6,3,"4fb49a")
-	if flying:
-		var wing=-14+sin(t*17)*14
-		poly([-8,-10,-21,wing-4,-8,wing,2,-10],"8f765e",1)
+	oval(0,0,13,3,"38263730")
+	if flying: cell("bird2" if int(t*9)%2 else "bird0",0,2)
+	else: cell("bird1" if int(t*3)%6>3 else "bird0",0,2)

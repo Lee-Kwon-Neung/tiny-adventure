@@ -106,3 +106,12 @@
 - tools/cast.py: 표정 5종(bust 12~16칸)과 동작 20종(cast 20~23줄), 혼자 뛰는 아저씨 18줄, 콩이 19줄, 고양이·가게 주인 추가 칸.
 - tools/music.py day(1), day(2): 낮 음악 위에 얹는 두 층. game/sound.gd가 AudioStreamSynchronized로 함께 튼다. tools/sfx.py 효과음 52가지.
 - 행복 게이지도 도장처럼 저장하지 않는다. DB와 저장 데이터는 그대로다.
+
+## 1.7 · 만화 셀화 (2026-12-25)
+
+- 이유: 소유자가 "그래픽적으로 아따맘마처럼"을 가장 원했고, 도트를 버리는 방향인지 확인한 뒤 계속하기로 했다. 정해진 에피소드는 원하지 않는다.
+- tools/cast.py: OS=3배로 크게 그리고 settle()로 줄여 매끈하게 만든다. grow()는 자리마다 선 굵기가 변하고 pen()은 양 끝이 가늘다. pastel()이 색을 맑게 바꾼다. opencv-python이 필요하다.
+- tools/art.py: pieces()가 날리는 조각과 비둘기, pave()가 이음매 없는 보도와 도로(paving.png, road.png)를 만든다.
+- game/ink.gd: 글꼴을 Jua(OFL)로 바꾸고 bold(), piece()를 추가했다. 거리와 원화는 LINEAR 필터로 그린다.
+- game/life.gd play_around: 화면 안의 아무나 무작위로 반응하고 주인공과 짝꿍이 얼굴 놀이를 한다. 콩트는 드물게(25~45초 간격), 출연자는 무작위.
+- Galmuri 글꼴은 보존만 하고 배포에서 뺐다. 도트 버전은 커밋 13dcced(1.6)에 있다.

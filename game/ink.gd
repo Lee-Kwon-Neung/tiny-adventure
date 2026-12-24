@@ -1,6 +1,6 @@
 extends Node2D
-const FONT=preload("res://fonts/Galmuri11.ttf")
-const SIGN=preload("res://fonts/Galmuri11-Bold.ttf")
+const FONT=preload("res://fonts/Jua.ttf")
+const SIGN=FONT
 const K="30213f"
 const W="fff2c7"
 const M="345268"
@@ -8,18 +8,18 @@ var t=0.0
 func c(s):
 	return Color.from_string(s,Color.WHITE)
 func line(x,y,u,v,col=K,w=3.0):
-	draw_line(Vector2(x,y).round(),Vector2(u,v).round(),c(col),max(1,round(w)),false)
+	draw_line(Vector2(x,y).round(),Vector2(u,v).round(),c(col),max(1,round(w)),true)
 func path(a,col=K,w=3.0):
 	var p=PackedVector2Array()
 	for i in range(0,a.size(),2): p.append(Vector2(a[i],a[i+1]))
-	draw_polyline(p,c(col),w,false)
+	draw_polyline(p,c(col),w,true)
 func poly(a,col,w=0.0,ink=K):
 	var p=PackedVector2Array()
 	for i in range(0,a.size(),2): p.append(Vector2(a[i],a[i+1]))
 	draw_colored_polygon(p,c(col))
 	if w:
 		p.append(p[0])
-		draw_polyline(p,c(ink),w*.8,false)
+		draw_polyline(p,c(ink),w*.8,true)
 func box(x,y,b,h,col,w=0.0,r=0,ink=K):
 	var rect=Rect2(x,y,b,h)
 	if r>0:
@@ -28,7 +28,7 @@ func box(x,y,b,h,col,w=0.0,r=0,ink=K):
 		s.set_corner_radius_all(r)
 		s.set_border_width_all(int(w))
 		s.border_color=c(ink)
-		s.corner_detail=5
+		s.corner_detail=8
 		draw_style_box(s,rect)
 	else:
 		draw_rect(rect,c(col))
@@ -43,10 +43,20 @@ func oval(x,y,rx,ry,col,w=0.0,ink=K):
 	draw_colored_polygon(p,c(col))
 	if w:
 		p.append(p[0])
-		draw_polyline(p,c(ink),w,false)
+		draw_polyline(p,c(ink),w,true)
 func txt(x,y,s,size,col=K):
 	var font=SIGN if size>=25 else FONT
 	draw_string(font,Vector2(x-round(font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2),y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(col))
+# 굵은 테두리를 두른 만화 글씨
+func bold(x,y,s,size,col=W,edge=6,ink=K):
+	var font_pos=Vector2(x-FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2,y)
+	draw_string_outline(FONT,font_pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,edge,c(ink))
+	draw_string(FONT,font_pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(col))
+# 그림판 조각을 높이에 맞춰 가운데에 찍는다.
+func piece(id,x,y,h,shade=Color.WHITE,turn=1.0):
+	var r=Cells.AT[id]
+	var w=h*r[2]/r[3]*turn
+	draw_texture_rect_region(ATLAS,Rect2(x-w/2,y-h/2,w,h),Rect2(r[0],r[1],r[2],r[3]),shade)
 func fish(x,y):
 	box(x-8,y-4,16,8,K)
 	box(x-6,y-6,11,12,K)
@@ -69,7 +79,7 @@ func brush(a,fill="",width=2.5,ink=K):
 		for j in 6: out.append(p.cubic_interpolate(q,l,r,j/6.0))
 	if ring: draw_colored_polygon(out,c(fill))
 	out.append(pts[0] if ring else pts[-1])
-	if width: draw_polyline(out,c(ink),width,false)
+	if width: draw_polyline(out,c(ink),width,true)
 
 const Pixel=preload("res://pixel.gd")
 const Cells=preload("res://cells.gd")

@@ -30,7 +30,7 @@ func _ready():
 		var cel=Cel.new()
 		cel.host=self
 		cel.n=i
-		cel.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		cel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		f.add_child(cel)
 		add_child(f)
 		frames.append(f)
@@ -91,8 +91,7 @@ func _draw():
 	if age(3)>.5: txt(game.screen.x/2,game.screen.y-14,"누르면 도장 쾅!",16,W)
 
 func outlined(on,x,y,s,size,col):
-	for d in [Vector2(-3,0),Vector2(3,0),Vector2(0,-3),Vector2(0,4),Vector2(-2,-2),Vector2(2,-2),Vector2(-2,3),Vector2(2,3)]: on.txt(x+d.x,y+d.y,s,size,K)
-	on.txt(x,y,s,size,col)
+	on.bold(x,y,s,size,col,maxi(7,int(size*.26)))
 
 func rays(on,w,h,one,two,spin):
 	on.draw_rect(Rect2(0,0,w,h),c(one))

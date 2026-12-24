@@ -29,7 +29,7 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["3f4672","ffdcc0","ffffff","fffaf0","ffeedb","d18f94","4d5584","3f4672"]
+const LIGHT=["5a66a6","ffe6d6","ffffff","fffefa","fff6ea","fbdacd","6a76b4","5a66a6"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
 # 불빛은 더하기 합성으로 따로 그려 밤에도 맑게 보인다.
@@ -127,18 +127,18 @@ func _ready():
 		vec2 px=UV/TEXTURE_PIXEL_SIZE;
 		float beat=floor(TIME*5.)*2.4;
 		vec2 o=vec2(sin(px.y*.21+beat),sin(px.x*.19+beat*1.7));
-		COLOR=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*sign(o)*step(.6,abs(o)))*tint;
+		COLOR=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*o*.85)*tint;
 	}"""
 	pencil.shader=hand
 	make_cels()
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	scene_pixels.disable_3d=true
 	scene_pixels.snap_2d_transforms_to_pixel=true
-	scene_pixels.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	scene_pixels.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 	scene_pixels.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(scene_pixels)
 	layer.y_sort_enabled=true
-	layer.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	scene_pixels.add_child(layer)
 	view.centered=false
 	view.show_behind_parent=true
@@ -147,16 +147,16 @@ func _ready():
 	weather.show_behind_parent=true
 	add_child(weather)
 	lamps.show_behind_parent=true
-	lamps.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	lamps.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var shine=CanvasItemMaterial.new()
 	shine.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
 	lamps.material=shine
 	lamps.draw.connect(weather.draw_lamps.bind(lamps))
 	add_child(lamps)
 	life.show_behind_parent=true
-	life.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	life.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(life)
-	stage.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	stage.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	stage.set_script(preload("res://stage.gd"))
 	stage.game=self
 	add_child(stage)
@@ -406,14 +406,13 @@ func attempt(v):
 		if b.has_point(p): return
 	state.pos=p
 
-# 3초 넘게 초당 33장 아래면 거리 화면을 절반 크기로 그린다. 탭이 숨겨져 멈춘 시간은 빼고 잰다.
+# 3초 넘게 초당 28장 아래면 거리 화면을 절반 크기로 그린다. 탭이 숨겨져 멈춘 시간은 빼고 잰다.
 func watch_speed(dt):
 	if fine==1 or mode=="select" or dt>.3 or elapsed<2.: return
 	lag=lerpf(lag,dt,.06)
-	lag_for=lag_for+dt if lag>.030 else 0.
+	lag_for=lag_for+dt if lag>.035 else 0.
 	if lag_for>3.:
 		fine=1
-		layer.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 
 func _process(dt):
 	watch_speed(dt)
@@ -465,7 +464,7 @@ func _process(dt):
 	var pivot=screen*Vector2(.5,.63)*factor-Vector2(0,38*world_scale*factor)
 	view.position=pivot*(1.-zoom)
 	view.scale=Vector2.ONE*pixel*zoom/fine
-	view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if (pixel==1 and fine==2) or zoom>1. else CanvasItem.TEXTURE_FILTER_NEAREST
+	view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	for o in [weather,lamps,life]:
 		o.scale=Vector2.ONE*zoom
 		o.position=pivot*(1.-zoom)
@@ -558,7 +557,7 @@ func update_light(dt):
 	var k=min(1.0,dt*4)
 	var target=Color(LIGHT[i]).lerp(Color(LIGHT[i+1]),blend)
 	hue=hue.lerp(target,k)
-	var filters=[Color("fff2f6"),Color("f4fff4"),Color("fff8ec"),Color("e6eefa")]
+	var filters=[Color("fff8fa"),Color("fafffa"),Color("fffdf8"),Color("f2f7ff")]
 	layer.modulate=hue*filters[weather.season]*Color(1.+.05*life.glow,1.+.025*life.glow,1.-.02*life.glow)
 	night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
@@ -586,38 +585,23 @@ func update_light(dt):
 		if o.kind=="pole": o.position.x=o.data[0]+(camera.x-o.data[0])*.014
 		o.queue_redraw()
 
-func paper(x,y,w,h,fill,outline=K):
-	for inset in [0,3]:
-		var a=x+inset
-		var b=y+inset
-		var l=w-2*inset
-		var d=h-2*inset
-		var color=outline if inset==0 else fill
-		box(a+6,b,l-12,d,color)
-		box(a+3,b+3,l-6,d-6,color)
-		box(a,b+6,l,d-12,color)
-	line(x+7,y+5,x+w-7,y+5,"fff7d853",2)
-	line(x+7,y+h-5,x+w-7,y+h-5,"44204242",3)
-
 # 전체 폭을 기준으로 자리를 잡고 앞에서부터 shown 글자만 보여 준다.
 func part(x,y,s,shown,size):
 	var w=FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 	draw_string(FONT,Vector2(x-roundf(w/2),y),s.substr(0,shown),HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(K))
 
-func star(x,y,z,col):
-	box(x-z,y-3*z,z*2,z*6,col)
-	box(x-3*z,y-z,z*6,z*2,col)
-	box(x-z,y-z,z*2,z*2,W)
+# 손으로 그린 듯 둥근 종이. 아래쪽에 도톰한 그림자를 붙인다.
+func paper(x,y,w,h,fill,outline=K):
+	var r=int(minf(14,h*.42))
+	box(x,y+3,w,h,"38283840",0,r)
+	box(x,y,w,h,fill,3,r,outline)
 
-func hearts(x,y,z):
-	for j in 5:
-		var half=[2,3,3,2,1][j]
-		box(x-half*z,y+j*z,half*z*2,z,"f85c70")
-	box(x-z,y,z*2,z,K)
+func star(x,y,z,col): piece("b_spark",x,y,z*8,c(col))
+
+func hearts(x,y,z): piece("b_heart",x,y+z*2,z*7)
 
 func button(id,x,y,w,h,label,bg=M,fg=W):
 	buttons[id]=Rect2(x-w/2,y-h/2,w,h)
-	box(x-w/2+2,y-h/2+3,w,h,"45352c66",0,8)
 	paper(x-w/2,y-h/2,w,h,bg)
 	txt(x,y+7,label,19,fg)
 func _draw():
@@ -639,16 +623,13 @@ func _draw():
 		for i in 13:
 			var x=fposmod(i*87+t*15+sin(i+t)*17,u)
 			var y=fposmod(i*153+t*30,v)
-			box(x,y,6,4,"f3b36a")
-			box(x+3,y-3,4,3,"fbd48a")
+			piece("b_leaf",x,y,15,c("ffc77a" if i%2 else "ffe08a"),maxf(.3,absf(cos(t*2+i))))
 		var s=min(1.14,min(u/406,v/556))
 		draw_set_transform(Vector2(cx,cy)*factor,0,Vector2.ONE*factor*s)
 		paper(-108,-244,216,34,K)
 		txt(0,-220,"서울 산책   01   대흥역",17,"ffdf9a")
-		for i in range(-4,5,4):
-			for j in range(-4,9,4): txt(i,-146+j,"타이니 어드벤쳐",44,K)
-		txt(0,-143,"타이니 어드벤쳐",44,"e88158")
-		txt(0,-147,"타이니 어드벤쳐",44,"fff2c2")
+		bold(0,-140,"타이니 어드벤쳐",50,"ff9a6a",20)
+		bold(0,-145,"타이니 어드벤쳐",50,"fffaf0",7,"ff9a6a")
 		star(-174,-168,2,"ffd576")
 		star(174,-143,2,"ffd576")
 		paper(-125,-114,250,38,"412944")
@@ -663,7 +644,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v1.6",13,"ffda8c")
+		txt(0,264,"v1.7",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67),Vector2(0,-60),Vector2(0,-40)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -755,8 +736,7 @@ func _draw():
 			txt((u-95) if u<520 else bx+193,top+172,KEEPERS[guest],17,"8a4a3c")
 		if mark and pop>=1.:
 			var mx=minf(bx+178,u-62)
-			for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(mx+off.x,top+76+off.y+sin(t*5)*3,mark,34,K)
-			txt(mx,top+76+sin(t*5)*3,mark,34,"fffaf0")
+			bold(mx,top+76+sin(t*5)*3,mark,36,"fffaf0",10)
 		# 음식과 그림 클로즈업: 둘째 줄에서 위에서 툭 떨어진다.
 		if page==1 and near>=1 and v>560:
 			var fall=1.-pow(1.-clampf((t-talk_at-.12)*3.4,0.,1.),3.)
@@ -769,8 +749,7 @@ func _draw():
 			draw_texture_rect_region(FOOD,Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168*HD,0,168*HD,124*HD))
 			if fall>=1:
 				var word=["바삭!","매콤!","냠냠!","짜잔!","멍멍!","우와!"][near-1]
-				for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(fx0+fw-46+off.x,fy0+22+off.y,word,34,K)
-				txt(fx0+fw-46,fy0+22,word,34,"ffe08a")
+				bold(fx0+fw-46,fy0+22,word,36,"ffe08a",10)
 		paper(cx-width/2,v-150,width,130,W)
 		if page: hearts(cx+width/2-30,v-164,3)
 		txt(cx,v-114,PLACES[near],19,"b34732")
@@ -790,17 +769,14 @@ func _draw():
 		paper(cx-148,108,296,38,"fff6dbef")
 		txt(cx,135,bubble,17)
 	var p=origin if joy!=-2 else Vector2(87,v-89)
-	for a in [-1,1]:
-		box(p.x-18,p.y+17*a-18,36,36,"35214191")
-		box(p.x+17*a-18,p.y-18,36,36,"35214191")
-		box(p.x-14,p.y+a*34-16,28,32,"fff5cdac")
-		box(p.x+a*34-16,p.y-14,32,28,"fff5cdac")
+	oval(p.x,p.y,56,56,"38283838")
+	oval(p.x,p.y,52,52,"fffaf0b8")
 	for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-		var pad=p+d*35
-		for n in 3:
-			var pt=pad-d*n*3
-			box(pt.x-1-abs(d.y)*n*3,pt.y-1-abs(d.x)*n*3,3+abs(d.y)*n*6,3+abs(d.x)*n*6,"513250cd")
-	paper(p.x+stick.x*38-19,p.y+stick.y*38-19,38,38,"ffce76")
+		var tip=p+d*43
+		draw_colored_polygon(PackedVector2Array([tip,tip-d*10+d.orthogonal()*8,tip-d*10-d.orthogonal()*8]),c("8a7686"))
+	oval(p.x+stick.x*34,p.y+stick.y*34,24,24,K)
+	oval(p.x+stick.x*34,p.y+stick.y*34,21,21,"ffd257")
+	oval(p.x+stick.x*34-6,p.y+stick.y*34-7,6,5,"fff0b0")
 	if near>=0:
 		button("act",u-102,v-77,175,57,PLACES[near],"ffcd54",K)
 	else:

@@ -95,10 +95,7 @@ func mask_actors():
 	floor_pass.set_shader_parameter("cars",cars)
 	floor_pass.set_shader_parameter("hero",game.state.pos)
 
-func star(x,y,z,col):
-	box(x-z,y-3*z,z*2,z*6,col)
-	box(x-3*z,y-z,z*6,z*2,col)
-	box(x-z,y-z,z*2,z*2,W)
+func star(x,y,z,col): piece("b_spark",x,y,z*8,c(col))
 
 func _draw():
 	if not game or game.mode=="select": return
@@ -110,14 +107,14 @@ func _draw():
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
 	for i in 4:
 		var q=base+(spots[1]+Vector2((-61 if i<2 else 34)+16*(i%2)+sin(t*2+i)*6,-80-fposmod(t*19+i*13,47)))*world_scale
-		box(q.x,q.y,5+2*i,5+2*i,"fff1cf65")
+		oval(q.x,q.y,5+2*i,4+2*i,"fffaf07a")
 	for i in 11:
 		var sparkle=fposmod(t*.9+i*.61,4.0)
 		if sparkle<.65:
 			var pos=base+Vector2(715+i*17,-330+sin(i*56)*34)*world_scale
 			star(pos.x,pos.y-sparkle*16,1.0+sin(sparkle*4),"ffde77")
 	if moisture>.01:
-		draw_rect(Rect2(0,0,u,v),Color(.19,.23,.46,.15*moisture))
+		draw_rect(Rect2(0,0,u,v),Color(.3,.38,.62,.12*moisture))
 		for i in int(u*v/2450):
 			var speed=360+(i%7)*47
 			var y=fposmod(i*79.71+t*speed,v+24)-12
@@ -135,18 +132,16 @@ func _draw():
 		var x=fposmod(i*157+t*19+sin(t+i)*16,u)
 		var y=fposmod(i*87+t*(33+i%21),v)
 		if snow>.01:
-			draw_rect(Rect2(x,y,2+i%3,2+i%3),Color(.98,.98,1.,snow))
+			oval(x,y,1.6+i%3,1.6+i%3,Color(.98,.98,1.,snow).to_html())
 		elif season==1:
 			if game.night>.15: draw_circle(Vector2(x,v*.5+sin(t*.6+i)*v*.31),2.,Color(1.,1.,.56,.5+.5*sin(t*2+i)))
 		elif season!=3:
-			box(x,y,4,3,"ffc6dd" if season==0 else "ffaf58")
-			box(x+sin(t*3+i)*3,y-2,3,2,"fff0ee" if season==0 else "e88242")
+			piece("b_petal" if season==0 else "b_leaf",x,y,14,c("ffc9d8" if season==0 else ("ffc77a" if i%2 else "ffe08a")),maxf(.3,absf(cos(t*2.4+i))))
 	if season==2:
 		for i in 8:
 			var x=fposmod(t*42+i*175,u)
 			var y=base.y+(-136-abs(sin(t*4+i))*10)*world_scale
-			box(x,y,6,3,"ed843d")
-			box(x+3,y-3,3,3,"ffce62")
+			piece("b_leaf",x,y,14,c("ffc77a" if i%2 else "ffb070"),maxf(.3,absf(cos(t*3+i))))
 
 func draw_lamps(on):
 	if game.mode=="select": return
