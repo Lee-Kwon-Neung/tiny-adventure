@@ -64,3 +64,9 @@
 - 유리와 간판은 알파 250으로 저장하고 street.gd 셰이더가 밤에 빛나게 한다. 나뭇잎과 담쟁이는 회색으로 저장하고 town.gd LEAF의 계절 색을 곱한다.
 - town.gd: 골목 바닥, 보호구역, 역 기둥, 계절 나무, 가게 장식. street.gd: 거리 소품 배치, 시작 화면. weather.gd: 맑은 날 전체 화면 처리를 끄고 나뭇잎 셰이더를 없앴다.
 - PATCH_NOTES.md 추가. 이유: 인물만 만화풍이라 배경과 따로 놀던 문제를 없애고, 소유자가 준 대흥역 영상 두 편의 분위기를 반영했다. 규칙과 DB 변경 없음.
+
+## 0.9 · 인물 연기 (2026-12-25)
+
+- tools/cast.py: 8컷 걷기와 눌림·늘어남(Cel.sx, sy), 표정 4종 추가(BULGE, PALE, HUGE, CRY), 가게 주인 컷인 npc. cast.png는 10칸 × 15줄, bust.png는 12칸 × 3줄로 바뀌었다.
+- game/ink.gd pose_cell과 FRAMES 배치 변경, street.gd FACES에 가게 주인(100번대) 추가, town.gd 주민 8컷 걷기. 대사와 도장 규칙은 그대로다.
+- tests/route.gd에 새 칸 검사를 추가했다.

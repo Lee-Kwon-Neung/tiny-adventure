@@ -66,13 +66,16 @@ var react_until=0.0
 var fx=""
 var fx_until=0.0
 var horn_at=0.0
+var scares=0
 var intro=0.0
 var reels=false
 var greens=[]
 var talk_at=0.0
 var stage=Node2D.new()
-# 이야기마다 첫 줄과 둘째 줄의 표정 (사자, 토끼 공통)
-const FACES=[[2,6],[7,1],[6,4],[5,6],[3,1]]
+# 이야기마다 첫 줄과 둘째 줄의 얼굴. 0~11은 주인공 표정, 100부터는 가게 주인(두 칸씩: 보통, 웃음)
+const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6]]
+const KEEPERS=["붕어빵 할머니","분식집 사장님","편의점 알바","문구점 주인"]
+const SOUNDS=["","하하!","헉!","흥!","삐질…","쿨쿨","반짝!","호호~","덜덜덜!","싸늘…","우하하!","엉엉!"]
 var buttons={}
 var bubble=""
 var until=0.0
@@ -267,7 +270,7 @@ func advance():
 	talk_at=t-.12
 	if page>=lines.size():
 		mode="album" if completion else "walk"
-		feel(1 if completion else 6,1.6)
+		feel(17 if completion else [16,6,16,1,6][maxi(near,0)],2.2 if completion else 1.6)
 		if completion: burst("완주!",1.8)
 		completion=false
 
@@ -423,10 +426,12 @@ func _process(dt):
 			var gap=car.position-state.pos
 			if absf(gap.y)<34 and gap.x*car.scale.x<0 and absf(gap.x)<130:
 				horn_at=t+5
-				feel(2,.9)
+				scares+=1
+				feel(14 if scares%2 else 15,1.0)
 				burst("빵!",.7)
 				break
-	hero.mood=react if t<react_until and mode=="walk" else -1
+	# 놀란 뒤에는 잠깐 납작해졌다가 돌아온다.
+	hero.mood=(react if t<react_until else (18 if react in [14,16] and t<react_until+.14 else -1)) if mode=="walk" else -1
 	hero.queue_redraw()
 	var beat=int(t*8)!=int((t-dt)*8)
 	for i in 6:
@@ -569,7 +574,7 @@ func _draw():
 		txt(0,-88,"오늘은 누구랑 걸을까?",18,W)
 		for i in 2:
 			var x=-89+i*178
-			mood=[1,6][i] if fposmod(t+i*2.5,5.)<1.4 else -1
+			mood=[16,6][i] if fposmod(t+i*2.5,5.)<1.4 else -1
 			animal(x,112,i,2.0,0,1,false,false,Vector2(cx,cy)*factor,factor*s)
 			paper(x-66,119,132,39,K)
 			txt(x,146,["사자","토끼"][i],22,W)
@@ -577,7 +582,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v0.8",13,"ffda8c")
+		txt(0,264,"v0.9",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -631,7 +636,8 @@ func _draw():
 		# 대화 컷인: 단색 띠와 빗금 위에 상반신을 크게 띄운다.
 		var pop=1.-pow(1.-clampf((t-talk_at)*5.,0.,1.),3.)
 		var top=v-352
-		var tint=[["f0b95a","e6a546"],["7dbfa4","6aaf93"]][k]
+		var guest=int((e-100)/2) if e>=100 else -1
+		var tint=[["f0b95a","e6a546"],["7dbfa4","6aaf93"]][k] if guest<0 else [["e9a7a0","dd9289"],["e0b27a","d3a066"],["8fc3cc","7cb3bd"],["c6b3d6","b7a1ca"]][guest]
 		box(0,top,u*pop,206,K)
 		box(0,top+5,u*pop,196,tint[0])
 		if pop>=1.:
@@ -640,11 +646,15 @@ func _draw():
 				poly([q,top+201,q+18,top+201,q+66,top+5,q+48,top+5],tint[1])
 			for i in int(u/14)+1:
 				for j in 3: oval(i*14+7*(j%2),top+190-j*11,4-j,4-j,"fff6dc")
-		var bob=roundf(absf(sin(t*7))*5) if e in [1,6] else (roundf(sin(t*42)*2) if e==2 and t-talk_at<.7 else 0.)
+		var bob=roundf(absf(sin(t*7))*5) if e in [1,6,10] or (guest>=0 and e%2==1) else (roundf(sin(t*42)*2) if e in [2,8,9] else 0.)
 		var bx=cx-width/2+128
-		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(e*150,k*152,150,152))
+		var cut=Vector2(e*150,k*152) if guest<0 else Vector2((e-100)*150,304)
+		draw_texture_rect_region(BUST,Rect2(bx-128-(1.-pop)*180,top+201-259+bob*.0-bob+3,255,259),Rect2(cut,Vector2(150,152)))
 		box(0,top+201,u*pop,5,K)
-		var mark=["","하하!","헉!","흥!","삐질…","쿨쿨","반짝!","호호~"][e]
+		var mark=SOUNDS[e] if guest<0 else ("" if e%2==0 else ["껄껄!","","헤헤!","허허!"][guest])
+		if guest>=0 and pop>=1.:
+			paper(u-178 if u<520 else bx+110,top+150,166,32,W)
+			txt((u-95) if u<520 else bx+193,top+172,KEEPERS[guest],17,"8a4a3c")
 		if mark and pop>=1.:
 			var mx=minf(bx+178,u-62)
 			for off in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,3)]: txt(mx+off.x,top+76+off.y+sin(t*5)*3,mark,34,K)

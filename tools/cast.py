@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.7 인물 굽기: python tools/cast.py  (Pillow, numpy 필요)
+"""0.9 인물 굽기: python tools/cast.py  (Pillow, numpy 필요)
 사자, 토끼, 주민을 코드로 그려 game/toon/cast.png(72×84 칸)와 bust.png(대화 컷인)에 저장한다.
 같은 얼굴 함수를 배율만 바꿔 쓰므로 표정을 한 번 고치면 거리와 컷인이 함께 바뀐다.
 화풍: 바깥선 두 도트, 안쪽 선 한 도트, 음영 없는 바랜 색, 큰 머리와 짧은 팔다리. 모두 자체 디자인이다."""
@@ -8,7 +8,7 @@ import numpy as np, os, math
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'toon')
 INK = (62, 40, 48); SS = 6
 CW, CH, SOLE, MID = 72, 84, 80, 36
-BASE, LAUGH, SHOCK, POUT, SWEAT, SLEEPY, SPARK, EAT, BLINK = range(9)
+BASE, LAUGH, SHOCK, POUT, SWEAT, SLEEPY, SPARK, EAT, BLINK, BULGE, PALE, HUGE, CRY = range(13)
 def rgb(h): return h if isinstance(h, tuple) else tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
 class Cel:
@@ -74,6 +74,15 @@ def R(x, y, w, h, r=0): return ('R', x, y, w, h, r)
 def P(*v): return ('P', *v)
 def L(*v): return ('L', *v)
 
+def popeyes(c, xs, y, k=1.0):
+    """튀어나온 눈: 눈알이 얼굴 밖으로 뿅"""
+    for x in xs: c.shape('ffffff', E(x, y-3*k, 6.4*k, 9*k)); c.fill(c.mask(E(x, y-1*k, 1.3*k, 1.6*k)), INK); c.arc(x-1*k, y-6*k, 3*k, 4*k, 200, 260, 'd98a86')
+def tears(c, xs, y, h):
+    for x in xs:
+        m = c.shape('9fd3ea', P((x-3.6, y), (x+3.6, y), (x+5.4, y+h), (x-5.4, y+h))); c.fill(m & c.mask(L(1.8, (x-1, y+2), (x-1.6, y+h-1))), 'd8f0f8'); c.arc(x, y-1, 4.4, 2.4, 190, 350, w=1.4)
+def gloom(c, x0, x1, y, h):
+    for i, x in enumerate(np.linspace(x0, x1, 7)): c.pen([(x, y), (x, y+h*(.6+.4*(i % 2)))], '7f8fb0', 1.1)
+
 def star(c, x, y, r, col):
     c.fill(c.mask(P(*[(x+(r if i % 2 == 0 else r*.42)*math.cos(i*math.pi/5-math.pi/2), y+(r if i % 2 == 0 else r*.42)*math.sin(i*math.pi/5-math.pi/2)) for i in range(10)])), col)
 def drop(c, x, y, k=1):
@@ -82,14 +91,16 @@ def drop(c, x, y, k=1):
 def mouth(c, x, y, e, k=1.0):
     """k는 입 크기. 표정마다 모양이 확실히 다르게"""
     if e == BASE: c.arc(x, y-2*k, 4.5*k, 3.5*k, 25, 155)
-    if e in (LAUGH, SPARK):
-        g = 1.0 if e == LAUGH else .72
+    if e in (LAUGH, SPARK, HUGE):
+        g = {LAUGH: 1.0, SPARK: .72, HUGE: 1.75}[e]; y -= 3*k if e == HUGE else 0
         m = c.mask(P(*[(x+7.5*k*g*math.cos(math.radians(a)), y-2.5*k+9*k*g*math.sin(math.radians(a))) for a in range(0, 181, 12)]))
         c.fill(c.grow(m, c.lw) & ~m, INK); c.fill(m, 'b8434a')
         c.fill(m & c.mask(E(x, y+6*k*g, 5*k*g, 3.6*k*g)), 'f29a92'); c.fill(m & c.mask(R(x-9*k, y-3*k, 18*k, 2.6*k*g)), 'fffaf0')
+    if e == BULGE: c.shape('b8434a', E(x, y+4*k, 6*k, 8*k)); c.fill(c.mask(E(x, y+8*k, 4*k, 3*k)), 'f29a92')
+    if e == CRY: c.shape('b8434a', P(*[(x+9*k*math.cos(math.radians(a)), y+8*k+9*k*math.sin(math.radians(a))) for a in range(180, 361, 12)])); c.fill(c.mask(E(x, y+6.6*k, 4.6*k, 2*k)), 'f29a92')
     if e == SHOCK: c.shape('b8434a', E(x, y+1.5*k, 3*k, 4.6*k))
     if e == POUT: c.arc(x, y+3*k, 4*k, 3.4*k, 205, 335)
-    if e == SWEAT: c.pen([(x-6*k, y), (x-4*k, y-1.6*k), (x-1.5*k, y+1*k), (x+1*k, y-1.6*k), (x+3.5*k, y+1*k), (x+6*k, y-.8*k)])
+    if e in (SWEAT, PALE): c.pen([(x-6*k, y), (x-4*k, y-1.6*k), (x-1.5*k, y+1*k), (x+1*k, y-1.6*k), (x+3.5*k, y+1*k), (x+6*k, y-.8*k)])
     if e == SLEEPY: c.shape('b8434a', E(x+1*k, y+1*k, 2.2*k, 2.6*k))
     if e == EAT: c.arc(x, y-1.6*k, 2.4*k, 1.9*k, -90, 90); c.arc(x, y+2*k, 2.4*k, 1.9*k, -90, 90)
 
@@ -110,10 +121,13 @@ def lion_head(c, x, y, view, e):
     for d in ((-1, 1) if view == 0 else (-1,)):
         ex = x+sx+d*13.5; c.shape(FUR, E(ex, y-12.5, 4.8, 4.8)); c.fill(c.mask(E(ex, y-12, 2.4, 2.4)), 'e59a80')
     fx = x+(5 if view == 1 else 0)
-    c.shape(FUR, R(fx-14.5, y-10, 29, 24, 11.5)); c.fill(c.mask(E(fx+(4 if view else 0), y+7, 8, 5.4)), FUR2)
+    c.shape(FUR if e != PALE else 'dfe3e2', R(fx-14.5, y-10, 29, 24, 11.5)); c.fill(c.mask(E(fx+(4 if view else 0), y+7, 8, 5.4)), FUR2 if e != PALE else 'eef0ee')
+    if e == PALE: gloom(c, fx-11, fx+11, y-9, 7)
     gx = fx+(4 if view else 0); gy = y-2.5
     if e == SHOCK: gy = y-11
     if e == SLEEPY: gy = y+1.5
+    if e == BULGE: gy = y-20
+    if e in (HUGE, CRY): gy = y-7 if e == HUGE else y-10
     lens = [(gx-11.5, 10), (gx+1.5, 10)] if view == 0 else [(gx-6, 9.5), (gx+5.5, 7)]
     if e in (SHOCK, SLEEPY):
         for i, (lx, lw) in enumerate(lens):
@@ -126,19 +140,22 @@ def lion_head(c, x, y, view, e):
         c.fill(c.mask(R(lx, gy-3.4, lw, 7.4, 3)), (46, 36, 54))
         if e == SPARK: star(c, lx+lw/2, gy+.4, 3.4, 'ffe27a')
         else: c.pen([(lx+2.2, gy+.6), (lx+4.2, gy-1.6)], 'b9c7dd', 1.1)
-    if e in (POUT, SWEAT, LAUGH):
+    if e in (POUT, SWEAT, LAUGH, HUGE):
         for i, (lx, lw) in enumerate(lens):
-            q = (1 if i == 0 else -1)*{POUT: 1.8, SWEAT: -1.8, LAUGH: 0}[e]
-            if e == LAUGH: c.arc(lx+lw/2, gy-4.4, 3.4, 2.2, 200, 340, INK, 1.2)
+            q = (1 if i == 0 else -1)*{POUT: 1.8, SWEAT: -1.8}.get(e, 0)
+            if e in (LAUGH, HUGE): c.arc(lx+lw/2, gy-4.4, 3.4, 2.2, 200, 340, INK, 1.2)
             else: c.pen([(lx+1, gy-6-q), (lx+lw-1, gy-6+q)], INK, 1.6)
     c.shape('8a4a3c', E(gx, y+4, 2.1, 1.4), line=False)
-    cheeks(c, (fx-10.5, fx+10.5) if view == 0 else (fx-6,), y+6, e)
+    if e != PALE: cheeks(c, (fx-10.5, fx+10.5) if view == 0 else (fx-6,), y+6, e)
     mouth(c, gx, y+8.2, e, .8)
     if e == SWEAT: drop(c, fx-15, y-3, 1.1)
+    if e == BULGE: popeyes(c, (gx-7, gx+7), y-3)
+    if e == CRY: tears(c, (gx-8.5, gx+8.5), y-3, 17)
+    if e == PALE: c.pen([(lens[1][0]+2, gy-2), (lens[1][0]+5, gy+1), (lens[1][0]+4, gy+3)], 'e4e8ee')
 
 WHITE = 'fdf6ea'
 def bunny_head(c, x, y, view, e, lag=0):
-    droop = {POUT: 5, SWEAT: 3, SLEEPY: 6, SHOCK: -1.5}.get(e, 0)
+    droop = {POUT: 5, SWEAT: 3, SLEEPY: 6, SHOCK: -1.5, PALE: 9, CRY: 8, BULGE: -1.5}.get(e, 0)
     ears = ((-9, -1), (9, 1)) if view != 1 else ((-4, -1), (5, -1))
     for dx, d in ears:
         top = -30+abs(droop)*.4
@@ -146,29 +163,33 @@ def bunny_head(c, x, y, view, e, lag=0):
         c.shape(WHITE, L(8.6, *p))
         if view != 2: c.fill(c.mask(L(3.6, *p)), 'f3a9a0')
     fx = x+(2 if view == 1 else 0)
-    c.shape(WHITE, R(fx-19, y-13, 38, 28, 6.5))
+    c.shape(WHITE if e != PALE else 'dfe3e6', R(fx-19, y-13, 38, 28, 6.5))
+    if e == PALE and view != 2: gloom(c, fx-15, fx+15, y-12, 8)
     if view == 2: return
     k = fx+(5 if view else 0); ex = (k-9.5, k+9.5) if view == 0 else (k-5, k+8.5)
     for i, q in enumerate(ex):
         s = 1 if i == 0 else -1; yy = y-1
         if e == BASE: c.fill(c.mask(E(q, yy, 1.7, 2.5)), INK)
         if e == BLINK: c.arc(q, yy-.6, 2.6, 1.6, 10, 170, INK, 1.2)
-        if e in (LAUGH, EAT): c.arc(q, yy+1.6, 3.4, 3.4, 200, 340, INK, 1.3)
+        if e in (LAUGH, EAT, HUGE): c.arc(q, yy+(1.6 if e != HUGE else -2), 3.4, 3.4, 200, 340, INK, 1.3)
         if e == SHOCK: c.shape('ffffff', E(q, yy-.5, 4, 5)); c.fill(c.mask(E(q, yy, 1.2, 1.4)), INK)
         if e == POUT: c.pen([(q-4, yy-1.6-s*1.2), (q+4, yy-1.6+s*1.2)], INK, 1.4); c.fill(c.mask(E(q+1, yy+.6, 1.5, 1.7)), INK)
         if e == SWEAT: c.fill(c.mask(E(q, yy+.4, 1.3, 1.5)), INK)
+        if e == PALE: c.shape('ffffff', E(q, yy, 3.6, 3.6)); c.fill(c.mask(E(q, yy, .9, .9)), INK)
         if e == SLEEPY: c.arc(q, yy-.6, 3.2, 1.9, 10, 170, INK, 1.2)
         if e == SPARK:
             c.shape(INK, E(q, yy, 3.7, 4.5), line=False); c.fill(c.mask(E(q-1.1, yy-1.6, 1.5, 1.6)), 'ffffff'); c.fill(c.mask(E(q+1.4, yy+2, .9, .9)), 'ffffff')
         if e in (BASE, LAUGH, SHOCK, SWEAT, SPARK):
             lift = {BASE: 0, LAUGH: 1.4, SHOCK: 3, SWEAT: .8, SPARK: 1.6}[e]; q2 = s*1.3 if e == SWEAT else 0
             c.pen([(q-2.6, yy-6.2-lift+q2), (q+2.6, yy-6.2-lift-q2)], '9a736c')
-    cheeks(c, (fx-14, fx+14) if view == 0 else (k-9,), y+5, e)
+    if e != PALE: cheeks(c, (fx-14, fx+14) if view == 0 else (k-9,), y+5, e)
     c.shape('e8776f', E(k, y+3.4, 1.6, 1.1), line=False)
     if e in (BASE, BLINK):
         c.arc(k-2.3, y+4.6, 2.3, 2.2, 10, 170); c.arc(k+2.3, y+4.6, 2.3, 2.2, 10, 170); c.shape('ffffff', R(k-1.7, y+7.4, 3.6, 2.8, .5))
     else: mouth(c, k, y+7.4, e, .8)
     if e == SWEAT: drop(c, fx-19, y-4, 1.2)
+    if e == BULGE: popeyes(c, (k-9.5, k+9.5), y-2, 1.1)
+    if e == CRY: tears(c, (k-11, k+11), y-3, 18)
 
 def hand(c, x, y, skin, d=1):
     c.shape(skin, E(x, y, 3.3, 3.2)); c.pen([(x+d*.4, y+.6), (x+d*2, y+.9)])      # 엄지 하나로 손을 표시
@@ -190,11 +211,13 @@ def outfit(c, who, x, top, w, h, view, twist=0):
             c.pen([(x-4, top+13), (x-4, top+17), (x+4, top+17), (x+4, top+13), (x-4, top+13)], 'a84a4c')
 
 LOOK = {'lion': (FUR, 'd9584e', 'fbf3e2'), 'bunny': (WHITE, '6fb08c', 'd9584e')}
-def hero(who, row, step, e=BASE, pose=None, c=None, tick=0):
-    """row 0 앞, 1 옆, 2 뒤 / step 0~3 걷기, 4 눈 감고 서기 / pose blow·tie·yawn·hold"""
+def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None):
+    """row 0 앞, 1 옆, 2 뒤 / step 0~7 걷기, 8 서기, 9 눈 감고 서기 / pose blow·tie·yawn·hold"""
     c = c or Cel(CW, CH); skin, sleeve, shoe = LOOK[who]; x = MID
-    sw = [1, 0, -1, 0, 0][step]; b = -1.4*abs(sw); head = lion_head if who == 'lion' else bunny_head
-    hy = 30+b if who == 'lion' else 36+b; top = 47+b; hip = 66
+    ph = step*math.pi/4; go = step < 8; sw = math.sin(ph) if go else 0; up = math.cos(ph) if go else 0     # sw 다리 벌림, up 드는 발
+    b = -2.6*abs(up); jig = -2.6*abs(math.cos(ph-.55)) if go else 0; lag = 2.4*math.sin(ph-.9) if go else 0; head = lion_head if who == 'lion' else bunny_head
+    c.sx, c.sy = squash or (1+.035*abs(sw), 1-.04*abs(sw))                                             # 디딜 때 눌리고 뜰 때 펴진다
+    hy = 30+jig if who == 'lion' else 36+jig; top = 47+b; hip = 66
     if pose == 'tie':                                          # 쪼그려 앉아 신발끈
         c.shape(shoe, R(x-13, SOLE-6, 11, 5.4, 2.4)); c.shape(shoe, R(x+2, SOLE-6, 13, 5.4, 2.4))
         outfit(c, who, x-2, 56, 25, 20, 1)
@@ -210,27 +233,27 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0):
         lean = 2                                              # 구부정하게 앞으로 기운 걸음
         def arm(d):
             a = -sw*9*d; c.shape(sleeve, L(6.6, (x, 53+b), (x+a*.45, 57+b))); c.shape(skin, L(4.6, (x+a*.6, 59+b), (x+a, 63+b-abs(sw)*2))); hand(c, x+a+(1 if a >= 0 else -1), 64+b-abs(sw)*2, skin)
-        if sw: arm(-1)
-        leg(x-1, hip, x-sw*8-1, SOLE-(2 if sw > 0 else 0)); 
-        if sw: leg(x+1, hip, x+sw*8+1, SOLE-(2 if sw < 0 else 0))
+        if go: arm(-1)
+        leg(x-1, hip, x-sw*9-1, SOLE-4.5*max(0, -up))
+        if go: leg(x+1, hip, x+sw*9+1, SOLE-4.5*max(0, up))
         outfit(c, who, x, top, 22, 23, 1); 
-        if sw: arm(1)
+        if go: arm(1)
         else: c.shape(sleeve, L(6.6, (x-1, 54), (x, 58))); hand(c, x+.5, 63, skin)
-        head(c, x+lean, hy+1, 1, e, *([sw] if who == 'bunny' else [])); return c.finish()
+        head(c, x+lean+(sw*.8 if go else 0), hy+1, 1, e, *([lag] if who == 'bunny' else [])); return c.finish()
     for d in (-1, 1):
-        up = 3 if d*sw > 0 else 0; leg(x+d*6, hip, x+d*6.5, SOLE-up)
+        leg(x+d*6, hip, x+d*6.5, SOLE-(4.5*max(0, d*up) if go else 0)-(1.5 if go and d*sw > .5 else 0))
     def arm(d, ex, ey, hx, hy2):
         c.shape(sleeve, L(6.8, (x+d*11, top+6), (x+d*ex, ey))); c.shape(skin, L(4.6, (x+d*ex, ey+1), (x+d*hx, hy2))); hand(c, x+d*hx, hy2, skin, -d)
     late = []
     if pose in ('blow', 'yawn', 'cheer', 'cross', 'gasp', 'hold'): late = [pose]
     else:
-        for d in (-1, 1): arm(d, 15, 57+b-d*sw*2, 16.5+abs(sw), 63+b-d*sw*4)
+        for d in (-1, 1): arm(d, 15, 57+b-d*sw*3, 16.5+abs(sw), 63+b-d*sw*6)
     outfit(c, who, x, top, 25, 23, row)
     if who == 'bunny' and row == 2: c.shape(WHITE, E(x, 68, 4.6, 4.4))
     if who == 'lion' and row == 2: c.shape(skin, L(2.6, (x, 66), (x+2, 71))); c.shape(MANE, E(x+3, 74, 4, 4.4))
     if 'cheer' in late:
         for d in (-1, 1): arm(d, 18, 50, 25, 43)
-    head(c, x, hy, row, e, *([sw] if who == 'bunny' else []))
+    head(c, x+(sw*1.2 if go else 0), hy, row, e, *([lag] if who == 'bunny' else []))
     m_y = hy+9
     if 'cross' in late:
         for d in (-1, 1): c.shape(sleeve, L(6.6, (x+d*12, 56), (x+d*3, 61)))
@@ -262,11 +285,11 @@ def face(c, x, y, eyes='dot', nose=True, m='smile'):
 
 def folk(kind, step):
     """옆으로 걷는 배달 기사, 책가방 학생, 장보고 오는 할머니"""
-    c = Cel(CW, CH); sw = [1, 0, -1, 0][step]; b = -1.2*abs(sw); x = 35; hy = 27+b
+    c = Cel(CW, CH); ph = step*math.pi/4; sw = math.sin(ph); up = math.cos(ph); b = -2*abs(up); x = 35; hy = 27-2*abs(math.cos(ph-.5)); c.sx, c.sy = 1+.03*abs(sw), 1-.035*abs(sw)
     top, pant, shoe = [('6b94bd', '5a5a70', 'f7efdf'), ('f2e2b4', '7c8cb5', 'd9584e'), ('b48abb', '86677c', 'f7efdf')][kind]
     lean = [3, 2, 6][kind]
     def leg(d):
-        fx = x+sw*8*d; c.shape(pant, L(7.4, (x, 63), (fx, 73))); c.shape(shoe, R(fx-4, 75-(2 if d*sw < 0 else 0), 11, 5, 2.3))
+        fx = x+sw*8*d; c.shape(pant, L(7.4, (x, 63), (fx, 73))); c.shape(shoe, R(fx-4, 75-4*max(0, d*up), 11, 5, 2.3))
     leg(-1)
     if kind == 1: c.shape('d99a4e', R(x-21, 45+b, 14, 20, 5)); c.pen([(x-19, 53+b), (x-9, 53+b)], 'a56f30')
     leg(1); c.shape(top, R(x-11, 43+b, 24 if kind != 2 else 27, 24, 8))
@@ -341,26 +364,64 @@ def umbrella(k):
     for q in (30, 54): c.pen([(42, 7), (42+(q-42)*.8, 18), (q, 30)], dark)
     c.shape(col, R(40.6, 2, 3, 5, 1)); return c.finish()
 
+# ------------------------------------------------------------ 가게 주인 컷인 (모두 자체 디자인)
+def npc(c, kind, joy):
+    """0 붕어빵 할머니, 1 분식집 사장님, 2 편의점 알바, 3 문구점 주인"""
+    x, y = MID, 34; skin = ('f4cfa8', 'efc199', 'f8d8b8', 'f0c8a0')[kind]; top = ('b48abb', 'fbf3e2', '4f9aa0', 'c9a06a')[kind]
+    c.shape(top, R(x-19, 52, 38, 40, 10))
+    if kind == 0: c.shape('f7eed9', R(x-12, 58, 24, 34, 4)); c.pen([(x-10, 59), (x-13, 53)], w=1.4); c.pen([(x+10, 59), (x+13, 53)], w=1.4); c.shape('d99a4e', E(x-1, 68, 6, 3.8), P((x+4, 68), (x+8, 65), (x+8, 71)))
+    if kind == 1: c.shape('c9483d', R(x-13, 58, 26, 34, 3)); c.pen([(x-10, 59), (x-6, 52)], 'c9483d', 2.6); c.pen([(x+10, 59), (x+6, 52)], 'c9483d', 2.6)
+    if kind == 2: c.shape('fbf3e2', P((x-6, 51), (x+6, 51), (x, 62))); c.fill(c.mask(R(x+6, 62, 9, 5, 1)), 'ffe08a'); c.pen([(x, 62), (x, 90)])
+    if kind == 3: c.shape('fbf3e2', P((x-7, 51), (x+7, 51), (x, 66))); c.shape('6f8468', P((x-7, 53), (x, 56), (x-7, 60)), P((x+7, 53), (x, 56), (x+7, 60)))
+    # 뒷머리
+    if kind == 0: c.shape('d3cdd2', E(x, y-6, 24, 19))
+    if kind == 2: c.shape('5a4650', R(x-22, y-14, 44, 32, 15), E(x+22, y+2, 8, 15))
+    if kind == 3: c.shape('c9c3bd', E(x-20, y-1, 6, 9), E(x+20, y-1, 6, 9))
+    c.shape(skin, R(x-20, y-17, 40, 38, (18, 13, 17, 16)[kind])); c.shape(skin, E(x-20, y+3, 3.4, 4.4), E(x+20, y+3, 3.4, 4.4)); c.fill(c.mask(R(x-19, y-2, 38, 10)), skin)
+    if kind == 0:
+        c.shape('d3cdd2', E(x-9, y-14, 11, 6), E(x+9, y-14, 11, 6)); c.shape('c9574c', E(x, y-19, 21, 10)); c.shape('b0483f', R(x-21, y-16, 42, 6, 3)); c.shape('f7eed9', E(x+2, y-29, 4, 3.6))
+    if kind == 1: c.shape('4f4248', R(x-20, y-19, 40, 9, 4)); c.shape('fbf3e2', R(x-21, y-14, 42, 7, 2)); c.fill(c.mask(*[R(x-17+i*9, y-13, 4, 5) for i in range(4)]), 'd9584e'); c.shape('fbf3e2', P((x+20, y-12), (x+29, y-17), (x+28, y-9)))
+    if kind == 2: c.shape('5a4650', E(x-8, y-13, 14, 8), E(x+10, y-14, 11, 7)); c.shape('e8877a', E(x+20, y-9, 3.4, 3))
+    if kind == 3: c.pen([(x-6, y-17), (x-3, y-22), (x+2, y-17), (x+6, y-22)], 'a39a94', 1.6)
+    ex = (x-9, x+9); yy = y-1
+    for i, q in enumerate(ex):
+        if joy or kind == 0: c.arc(q, yy+1.8, 3.8, 3.8, 200, 340, w=1.4)
+        else: c.fill(c.mask(E(q, yy, 1.8, 2.6)), INK)
+        k = 1 if i == 0 else -1; c.pen([(q-4, yy-7+(k if kind == 1 else 0)), (q+4, yy-7-(k if kind == 1 else 0))], '8a807a' if kind in (0, 3) else INK, 2.2 if kind == 1 else 1.4)
+        if kind == 3: c.arc(q, yy, 6.6, 6.2, 0, 360, '7d5a4a', 1.3)
+        if kind == 0: c.pen([(q+(-6 if i == 0 else 6), yy+4), (q+(-9 if i == 0 else 9), yy+5)], 'd9a886')
+    if kind == 3: c.pen([(x-2.4, yy), (x+2.4, yy)], '7d5a4a', 1.3)
+    [c.fill(c.mask(E(q, y+8, 4, 2.6)), 'ef9a86') for q in (x-14, x+14)]; c.arc(x, y+4, 2.4, 2, -40, 200, w=1.2)
+    if kind == 1: c.shape('4f4248', E(x-4, y+9, 5, 2.4), E(x+4, y+9, 5, 2.4), line=False)
+    mouth(c, x, y+13, LAUGH if joy else BASE, .85)
+    if joy: [(c.shape(top, L(8, (x+d*17, 60), (x+d*26, 56))), c.shape(skin, E(x+d*28, 49, 5, 4.8))) for d in (-1, 1)]
+    elif kind == 1: c.shape(skin, L(5, (x+19, 74), (x+25, 62))); c.shape('c9cdc9', R(x+22, 34, 3, 24, 1)); c.shape('c9cdc9', E(x+23.5, 32, 6, 7)); c.shape(skin, E(x+25, 60, 4.6, 4.4))
+    elif kind == 2: c.shape('d9b98f', R(x+17, 58, 17, 19, 1)); c.shape(skin, E(x+18, 70, 4.4, 4.2))
+    elif kind == 3: c.shape('f3b9b4', P((x+18, 52), (x+36, 56), (x+32, 76), (x+15, 72))); star(c, x+26, 64, 5, 'ffe08a'); c.shape(skin, E(x+19, 72, 4.4, 4.2))
+    return c.finish()
+
 EX = [(BASE, None), (LAUGH, 'cheer'), (SHOCK, 'gasp'), (POUT, 'cross'), (SWEAT, None), (SLEEPY, None), (SPARK, 'cheer'), (EAT, 'blow')]
+WILD = [(BULGE, 'cheer'), (PALE, None), (HUGE, 'cheer'), (CRY, None)]          # 망가지는 표정
+STRETCH = {BULGE: (.95, 1.04), HUGE: (1.05, .95), PALE: (.96, 1.0)}
 def main():
-    os.makedirs(OUT, exist_ok=True); C = 10; sheet = np.zeros((CH*9, CW*C, 4), np.uint8)
-    def put(a, col, row, x=0): sheet[row*CH:row*CH+a.shape[0], col*CW+x:col*CW+x+a.shape[1]] = a
+    os.makedirs(OUT, exist_ok=True); C = 10; sheet = np.zeros((CH*15, CW*C, 4), np.uint8)
+    def put(a, col, row): sheet[row*CH:row*CH+a.shape[0], col*CW:col*CW+a.shape[1]] = a
     for k, w in enumerate(('lion', 'bunny')):
         for r in range(3):
-            for s in range(5): put(hero(w, r, s, BLINK if (s == 4 and r < 2 and w == 'bunny') else BASE), s, k*3+r)
-        for i, (e, p) in enumerate(EX): put(hero(w, 0, 1, e, p), 5+i % 5, k*3+i//5)
-        for i, (e, p, t) in enumerate(((EAT, 'blow', 1), (BASE, 'tie', 0), (BASE, 'tie', 1), (SLEEPY, 'yawn', 0), (SLEEPY, 'yawn', 1), (BASE, 'hold', 0))):
-            i += 8; put(hero(w, 0, 1, e, p, tick=t), 5+i % 5, k*3+i//5) if i < 15 else None
+            for s in range(10): put(hero(w, r, s, BLINK if (s == 9 and r < 2) else BASE), s, k*5+r)
+        cells = [hero(w, 0, 8, e, p) for e, p in EX]+[hero(w, 0, 8, EAT, 'blow', tick=1), hero(w, 0, 8, BASE, 'tie'), hero(w, 0, 8, BASE, 'tie', tick=1), hero(w, 0, 8, SLEEPY, 'yawn'), hero(w, 0, 8, SLEEPY, 'yawn', tick=1), hero(w, 0, 8, BASE, 'hold')]
+        cells += [hero(w, 0, 8, e, p, squash=STRETCH.get(e)) for e, p in WILD]+[hero(w, 0, 8, SWEAT, None, squash=(1.12, .84))]
+        for i, a in enumerate(cells): put(a, i % 10, k*5+3+i//10)
     for k in range(3):
-        for s in range(4): put(folk(k, s), k*4+s if k < 2 else s, 6 if k < 2 else 7)
-    for s in range(2): put(ladies(s), 4+s*2, 7, 0); put(keeper(s), 8+s, 6) ; put(umbrella(s), s*2, 8)
-    put(umbrella(2), 4, 8)
-    for s in range(3): put(cat(s), 6+s, 8)
+        for s in range(8): put(folk(k, s), s, 10+k)
+    for s in range(2): put(keeper(s), 8+s, 10); put(ladies(s), s*2, 13)
+    for s in range(3): put(cat(s), 4+s, 13); put(umbrella(s), s*2, 14)
     Image.fromarray(sheet).save(os.path.join(OUT, 'cast.png'))
-    BW, BH, K = 150, 152, 2.45; bust = np.zeros((BH*2, BW*8, 4), np.uint8)
+    BW, BH, K = 150, 152, 2.45; bust = np.zeros((BH*3, BW*12, 4), np.uint8)
     for k, w in enumerate(('lion', 'bunny')):
-        for i, (e, p) in enumerate(EX):
-            c = Cel(BW, BH, K, BW/2-MID*K, 2-(8 if w == 'lion' else 2)*K); bust[k*BH:(k+1)*BH, i*BW:(i+1)*BW] = hero(w, 0, 1, e, p, c)
+        for i, (e, p) in enumerate(EX+WILD):
+            c = Cel(BW, BH, K, BW/2-MID*K, 2-(8 if w == 'lion' else 2)*K); bust[k*BH:(k+1)*BH, i*BW:(i+1)*BW] = hero(w, 0, 8, e, p, c)
+    for i in range(8): c = Cel(BW, BH, 2.1, BW/2-MID*2.1, 6); bust[2*BH:, i*BW:(i+1)*BW] = npc(c, i//2, i % 2)
     Image.fromarray(bust).save(os.path.join(OUT, 'bust.png'))
     print('cast', sheet.shape, 'bust', bust.shape)
 if __name__ == '__main__': main()

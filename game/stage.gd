@@ -49,12 +49,12 @@ func _draw():
 	if game.react_until>t and game.mode=="walk" and game.intro<=0:
 		var p=head+Vector2(38,-14)*game.world_scale
 		match game.react:
-			2:
+			2,14,15:
 				for i in 2: outlined(p.x+i*13,p.y,"!",30,"ff8f7d")
 			4:
 				oval(p.x,p.y,7,9,K)
 				oval(p.x,p.y,5,7,"bfe6f2")
-			6,1:
+			6,1,16,17:
 				for i in 3:
 					var a=t*2.4+i*TAU/3
 					var q=head+Vector2(cos(a)*52,sin(a)*30-8)*game.world_scale

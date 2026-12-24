@@ -70,14 +70,14 @@ func _draw():
 		"car": car(data[0])
 		"ladies": 
 			oval(0,0,56,7,"493b533d")
-			strip(4+int(t*1.4)%2*2,7,120)
+			strip(int(t*1.4)%2*2,13,120)
 		"keeper":
 			oval(0,0,24,6,"493b533d")
-			strip(8+int(t*.8)%2,6,72)
+			strip(8+int(t*.8)%2,10,72)
 		"cat":
 			oval(0,0,18,4,"493b533d")
 			var nap=fposmod(t,5.)
-			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((6+(2 if nap>4.7 else int(t*2)%2))*CW,8*CH,48,40))
+			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+(2 if nap>4.7 else int(t*2)%2))*CW,13*CH,48,40))
 		"thing":
 			cell(data[0],0,0)
 		"post":
@@ -308,12 +308,12 @@ func strip(col,row,w):
 	image_cell(CAST,[col*CW,row*CH,w,CH],0,3/GRID,w/GRID,CH/GRID)
 
 func walker(index):
-	var i=(int(t*7)+index)%4
+	var i=(int(t*11)+index*3)%8
 	oval(0,0,20,5,"493b533d")
-	image_cell(CAST,[CW*(i+(4 if index==1 else 0)),CH*(7 if index==2 else 6),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
+	image_cell(CAST,[CW*i,CH*(10+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
 
 	if rain>.1:
-		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144,CH*8,84,78))
+		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144,CH*14,84,78))
 
 func bird():
 	var up=int(t*3)%6>1 or flying

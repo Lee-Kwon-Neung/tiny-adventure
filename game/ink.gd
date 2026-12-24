@@ -100,7 +100,7 @@ func make_cels():
 		ACTORS.append(CAST)
 		var cells=[]
 		for row in 3:
-			for col in 5: cells.append([col*CW,(k*3+row)*CH,CW,CH])
+			for col in 10: cells.append([col*CW,(k*5+row)*CH,CW,CH])
 		FRAMES.append(cells)
 
 # 원화 한 도트가 화면 한 도트가 되는 크기로만 그린다. (x, y)는 바닥 중앙.
@@ -120,14 +120,15 @@ func halo(x,y,r,color):
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0],area[1],area[2],area[3]),shade)
 
-# 표정과 생활 동작 칸: 0 기본 1 폭소 2 놀람 3 삐짐 4 당황 5 졸림 6 반짝 7·8 호호 9·10 신발끈 11·12 하품 13 우산 들기
+# 걷기 0~7, 서기 8, 눈 감기 9가 앞·옆·뒤 세 줄, 그 아래 두 줄이 표정과 동작이다.
+# 표정과 생활 동작 칸: 0 기본 1 폭소 2 놀람 3 삐짐 4 당황 5 졸림 6 반짝 7·8 호호 9·10 신발끈 11·12 하품 13 우산 들기 14 눈 튀어나옴 15 하얗게 질림 16 입 절반 웃음 17 눈물 폭포 18 납작
 func pose_cell(k,i):
-	return [(5+i%5)*CW,(k*3+int(i/5))*CH,CW,CH]
+	return [(i%10)*CW,(k*5+3+int(i/10))*CH,CW,CH]
 
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
 	var row=2 if back else (1 if side else 0)
 	var phase=fposmod(t+k*.7,3.8)
-	var step=int(stride*.74)%4 if run else (4 if phase>3.6 else 1)
+	var step=int(stride*1.35)%8 if run else (9 if phase>3.6 else 8)
 	var flip=face if side else 1
 	var px=scale1
 	oval(x,y-1,px*18,px*4,"40294361")
@@ -143,9 +144,9 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		elif rest>15. and rest<17.: pose=3
 	if pose>=0: flip=1
 	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio)
-	var cut=pose_cell(k,pose) if pose>=0 else FRAMES[k][5*row+step]
-	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6] else 0.
-	var shake=roundf(sin(t*40)*1.4)*px if pose==2 else 0.
+	var cut=pose_cell(k,pose) if pose>=0 else FRAMES[k][10*row+step]
+	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6,16] else 0.
+	var shake=roundf(sin(t*40)*1.4)*px if pose in [2,14,15] else 0.
 	# 숨쉬기: 다리는 그대로 두고 윗몸만 한 도트 내려온다.
 	var dip=px if not run and phase<1.6 and pose not in [9,10] else 0.
 	image_cell(CAST,[cut[0],cut[1],CW,66],shake,-15*px+dip-hop,CW*px,66*px)
@@ -153,7 +154,7 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	if umbrella:
 		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)
 		if back: tip.x=-14*px
-		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144,CH*8,84,78))
+		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144,CH*14,84,78))
 	if pose in [11,12] or (pose==5): txt((24+sin(t*3)*3)*px,(-66-fposmod(t*9,12))*px,"z",int(13*px),W)
 	if pose in [9,10] and int(t*3)%2: box(24*px,-22*px,2*px,6*px,W)
 	if not back and (cold or eat):

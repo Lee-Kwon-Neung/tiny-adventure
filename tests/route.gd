@@ -31,19 +31,21 @@ func run():
 				print("Incorrect lighting ",hour)
 				error=true
 		for sheet in 2:
-			if a.FRAMES[sheet].size()!=15: error=true
+			if a.FRAMES[sheet].size()!=30: error=true
 			var atlas=a.ACTORS[sheet].get_image()
 			for cell in a.FRAMES[sheet]:
 				var area=Rect2(cell[0],cell[1],cell[2],cell[3])
 				if atlas.get_region(Rect2i(area)).is_invisible(): error=true
 				if not Rect2(Vector2.ZERO,a.ACTORS[sheet].get_size()).encloses(area): error=true
-		# 표정 8종과 생활 동작 6컷, 컷인 상반신이 비어 있지 않은지
+		# 표정과 생활 동작 19컷, 주인공과 가게 주인 컷인이 비어 있지 않은지
 		var poses=a.CAST.get_image()
-		for i in 14:
+		for i in 19:
 			var p=a.pose_cell(character,i)
 			if poses.get_region(Rect2i(p[0],p[1],p[2],p[3])).is_invisible(): error=true
-		for i in 8:
+		for i in 12:
 			if a.BUST.get_image().get_region(Rect2i(i*150,character*152,150,152)).is_invisible(): error=true
+		for i in 8:
+			if a.BUST.get_image().get_region(Rect2i(i*150,304,150,152)).is_invisible(): error=true
 		a.mode="walk"
 		a.start_reels()
 		if not a.reels or a.intro<=0: error=true
