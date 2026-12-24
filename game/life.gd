@@ -24,6 +24,7 @@ var bag=[]
 var stage_at=Vector2.ZERO
 var greeted={}
 var five_at=9.0
+var beside=-1
 var step_n=0
 var body_kind=""
 var body_at=-9.0
@@ -326,10 +327,12 @@ func walk_together(dt):
 	if trail.size()>60: trail.pop_front()
 	var goal=trail[maxi(0,trail.size()-13)]
 	var idle=game.quiet>1.6
-	if idle: goal=p+Vector2(-60*game.face if game.near<0 else -60,2)
+	# 서 있을 때는 겹치지 않게 옆에 나란히 선다.
+	if game.moving==0: goal=p+Vector2(60*beside,2)
+	else: beside=-1 if buddy.position.x<=p.x else 1
 	if buddy.position.distance_to(p)>420: buddy.position=p+Vector2(-50,0)
 	var d=goal-buddy.position
-	var go=d.length()>(9 if idle else 24)
+	var go=d.length()>(5 if game.moving==0 else 24)
 	if go:
 		var s=d.normalized()*minf(d.length(),dt*(236 if d.length()>90 else 178))
 		buddy.position+=s
@@ -356,18 +359,21 @@ func walk_together(dt):
 		buddy_until=t+1.4
 	if game.quiet>five_at and skit<0 and game.mode=="walk" and dance<=0:
 		five_at=game.quiet+15
-		buddy.position=p+Vector2(-58,2)
+		buddy.position=p+Vector2(58*beside,2)
 		game.feel(FIVE,1.2)
-		game.hero.mirror=true
+		game.hero.mirror=beside<0
+		buddy.mirror=beside>0
 		buddy.mood=FIVE
 		buddy_until=t+1.2
 		after(.3,func():
 			game.audio.hit("clap")
-			throw("star",p+Vector2(-29,-46),6)
-			say("짝!",p+Vector2(-29,-86),30,"ffe08a")
+			throw("star",p+Vector2(29*beside,-46),6)
+			say("짝!",p+Vector2(29*beside,-86),30,"ffe08a")
 			cheer(1.5))
 	if game.quiet<=0: five_at=3.4
-	if game.react!=FIVE or game.react_until<t: game.hero.mirror=false
+	if game.react!=FIVE or game.react_until<t:
+		game.hero.mirror=false
+		buddy.mirror=false
 	buddy.queue_redraw()
 
 func greet():
