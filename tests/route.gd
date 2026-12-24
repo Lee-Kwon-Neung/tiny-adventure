@@ -49,6 +49,27 @@ func run():
 		for i in 5:
 			if a.ROOMS.get_height()<(i+1)*124: error=true
 		if a.FOOD.get_width()!=672: error=true
+		# 장면마다 맞는 곡이 골라지고 모든 소리 파일이 열리는지
+		var kept=a.mode
+		a.audio.party=0.
+		var place=a.near
+		for scene in [["select",-1,0.,0.,"title"],["walk",-1,0.,0.,"day"],["walk",-1,1.,0.,"night"],["walk",-1,1.,1.,"rain"],["talk",2,0.,0.,"shop"],["talk",0,0.,0.,"day"]]:
+			a.mode=scene[0]
+			a.near=scene[1]
+			a.night=scene[2]
+			a.weather.moisture=scene[3]
+			if a.audio.pick()!=scene[4]:
+				print("Wrong music ",scene," ",a.audio.pick())
+				error=true
+		a.audio.party=1.
+		if a.audio.pick()!="finish": error=true
+		a.audio.party=0.
+		a.mode=kept
+		a.near=place
+		a.night=0.
+		a.weather.moisture=0.
+		for f in a.audio.Index.AT:
+			if a.audio.clip(f).get_length()<.03: error=true
 		a.mode="walk"
 		a.start_reels()
 		if not a.reels or a.intro<=0: error=true

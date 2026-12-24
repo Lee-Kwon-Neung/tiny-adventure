@@ -62,7 +62,7 @@ function ask(s){
 const auto=op==='push'&&process.argv[3]==='--yes'
 function confirm(s){if(auto)return log(s+'  자동 진행');if(ask(s+'  YES 입력')!=='YES')fail('취소했습니다.')}
 function audit(n,b){
- if(!/^(?:\.gitignore|\.gitattributes|[A-Z_]+\.md|(?:check|push|pull|rollback|apply)\.bat|tests\/route\.gd|(?:tools|tests)\/[\w-]+\.cjs|tools\/(?:art|cast|scene)\.py|game\/(?:[\w-]+\/)*[\w.-]+\.(?:gd|uid|tscn|tres|godot|cfg|import|png|svg|wav|ogg|ttf|txt))$/.test(n)||n.includes('..')||n.includes('/.'))fail('허용 경로 확인 '+n)
+ if(!/^(?:\.gitignore|\.gitattributes|[A-Z_]+\.md|(?:check|push|pull|rollback|apply)\.bat|tests\/route\.gd|(?:tools|tests)\/[\w-]+\.cjs|tools\/(?:art|cast|scene|music|sfx)\.py|game\/(?:[\w-]+\/)*[\w.-]+\.(?:gd|uid|tscn|tres|godot|cfg|import|png|svg|wav|ogg|ttf|txt))$/.test(n)||n.includes('..')||n.includes('/.'))fail('허용 경로 확인 '+n)
  if(b.length>25*1024*1024)fail('대형 파일 검토 '+n)
  if(/gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[\w]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[A-Z]:[\\/]Users[\\/]|(?:password|secret|api_key|access_token)\s*[:=]\s*['"][^'"]+['"]|jdbc:\w+:\/\//i.test(b.toString()))fail('민감정보 검토 '+n)
 }

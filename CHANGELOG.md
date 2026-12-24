@@ -76,3 +76,10 @@
 - tools/scene.py 추가. 가게 안 다섯 곳(game/toon/rooms.png)과 클로즈업 네 장(food.png)을 그린다. python tools/art.py가 배경, 인물, 장면을 한 번에 굽는다.
 - game/street.gd: 컷인 배경을 가게 안 그림으로 바꾸고 둘째 줄에 클로즈업을 띄운다. 대사, 순서, 도장 규칙은 그대로다.
 - 이유: 소유자가 고른 아이디어 9가지(배경 통일, 수채 색, 움직임, 망가지는 표정, 주민 컷인, 가게 안, 음식, 시작 화면, 밤 골목)를 0.8~1.0으로 나눠 모두 반영했다.
+
+## 1.1 · 음악과 효과음 (2026-12-25)
+
+- game/sound.gd 추가. 상태(시작 화면, 대화, 완주, 비, 밤, 낮)를 보고 곡을 고르고 두 플레이어로 교차 전환한다. 효과음은 sfx.wav 한 장에서 잘라 쓰며 자리표는 game/sfx.gd다.
+- tools/music.py: 악보와 편곡. fluidsynth와 FluidR3_GM.sf2(MIT)로 game/sound/bgm_*.ogg를 굽는다. tools/sfx.py: 파형 계산으로 효과음을 굽는다(numpy만 필요).
+- 멜로디는 모두 새로 썼다. 기존 게임 음악의 멜로디나 음원은 쓰지 않는다.
+- 옛 walk.wav, bell.wav, tools/music.cjs는 보존만 하고 배포에서 뺐다.

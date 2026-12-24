@@ -50,8 +50,7 @@ var joy=-2
 var origin=Vector2.ZERO
 var stick=Vector2.ZERO
 var sound=true
-var audio=AudioStreamPlayer.new()
-var chime=AudioStreamPlayer.new()
+var audio=preload("res://sound.gd").new()
 var chime_at=8.0
 var lines=[]
 var page=0
@@ -71,6 +70,7 @@ var intro=0.0
 var reels=false
 var greens=[]
 var talk_at=0.0
+var speaking=false
 var stage=Node2D.new()
 # 이야기마다 첫 줄과 둘째 줄의 얼굴. 0~11은 주인공 표정, 100부터는 가게 주인(두 칸씩: 보통, 웃음)
 const FACES=[[8,6],[7,101],[102,10],[5,105],[106,6]]
@@ -197,17 +197,11 @@ func _ready():
 		folks.append(add_item("walker",0,0,[i%3]))
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
-	add_child(chime)
-	chime.stream=preload("res://bell.wav")
-	chime.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	chime.volume_db=-12
+	audio.game=self
 	add_child(audio)
-	audio.stream=load("res://walk.wav")
-	audio.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
-	audio.volume_db=-11
-	audio.finished.connect(func(): 
-		if sound: audio.play())
 	get_window().focus_exited.connect(reset_stick)
+
+func on_soil(_p): return false
 
 func reset_stick():
 	joy=-2
@@ -229,7 +223,7 @@ func choose(k):
 	intro=3.0
 	feel(6,3.4)
 	notice("5초 쉬면 풍경만 보여요")
-	if sound and not audio.playing: audio.play()
+	audio.hit("sparkle")
 
 func feel(face_id,secs):
 	react=face_id
@@ -256,9 +250,8 @@ func visit():
 	lines=TALES[near].duplicate()
 	if near==1: lines[0]="팥 하나, 슈크림 하나요!" if state.hero==0 else "저, 귀 모양으로도 구워 주세요?"
 	if near==1 and state.hero==1: lines[1]="그럼 붕어가 토끼가 되잖니!"
-	if sound:
-		chime.pitch_scale=1.0+near*.08
-		chime.play()
+	audio.said=0
+	audio.hit("arrive" if near==0 else "whoosh",-2)
 	if not near in state.stamps:
 		state.stamps.append(near)
 		burst("두둥!",1.1)
@@ -267,11 +260,16 @@ func visit():
 
 func advance():
 	page+=1
+	audio.said=0
 	talk_at=t-.12
+	if page<lines.size() and near>=1: audio.hit(["crunch","fire","slurp","tada"][near-1] if near<=4 else "sparkle")
 	if page>=lines.size():
 		mode="album" if completion else "walk"
 		feel(17 if completion else [16,6,16,1,6][maxi(near,0)],2.2 if completion else 1.6)
-		if completion: burst("완주!",1.8)
+		audio.hit("stamp")
+		if completion:
+			burst("완주!",1.8)
+			audio.celebrate()
 		completion=false
 
 func press(p,id):
@@ -286,6 +284,7 @@ func press(p,id):
 	for k in buttons:
 		if buttons[k].has_point(p):
 			reset_stick()
+			if k not in ["lion","bun","act"]: audio.hit({"book":"page","close":"close"}.get(k,"tap"))
 			match k:
 				"lion": choose(0)
 				"bun": choose(1)
@@ -302,10 +301,7 @@ func press(p,id):
 					quiet=6.
 				"music":
 					sound=not sound
-					if sound: audio.play()
-					else:
-						audio.stop()
-						chime.stop()
+					if not sound: audio.silence()
 			return
 	if mode=="walk" and joy==-2:
 		joy=id
@@ -364,8 +360,7 @@ func _process(dt):
 		elapsed+=dt
 		if elapsed>chime_at and sound and abs(state.pos.y)<280:
 			chime_at=elapsed+38
-			chime.pitch_scale=.64
-			chime.play()
+			audio.hit("train",-6)
 		var v=stick
 		if v.length()<.12:
 			v=Vector2(int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))).normalized()
@@ -375,6 +370,7 @@ func _process(dt):
 			reels=false
 			hero.side=abs(v.x)>abs(v.y)
 			hero.stride+=dt*12*v.length()
+			audio.walk(hero.stride)
 			if abs(v.x)>.15: face=sign(v.x)
 			back=v.y<-.6 and not hero.side
 			attempt(Vector2(v.x,0)*dt*218)
@@ -429,6 +425,8 @@ func _process(dt):
 				scares+=1
 				feel(14 if scares%2 else 15,1.0)
 				burst("빵!",.7)
+				audio.hit("honk")
+				audio.hit("boing" if scares%2 else "gasp",-2)
 				break
 	# 놀란 뒤에는 잠깐 납작해졌다가 돌아온다.
 	hero.mood=(react if t<react_until else (18 if react in [14,16] and t<react_until+.14 else -1)) if mode=="walk" else -1
@@ -471,6 +469,7 @@ func _process(dt):
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
+	audio.update(dt)
 	weather.mask_actors()
 	queue_redraw()
 
@@ -522,6 +521,11 @@ func paper(x,y,w,h,fill,outline=K):
 		box(a,b+6,l,d-12,color)
 	line(x+7,y+5,x+w-7,y+5,"fff7d853",2)
 	line(x+7,y+h-5,x+w-7,y+h-5,"44204242",3)
+
+# 전체 폭을 기준으로 자리를 잡고 앞에서부터 shown 글자만 보여 준다.
+func part(x,y,s,shown,size):
+	var w=FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+	draw_string(FONT,Vector2(x-roundf(w/2),y),s.substr(0,shown),HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(K))
 
 func star(x,y,z,col):
 	box(x-z,y-3*z,z*2,z*6,col)
@@ -582,7 +586,7 @@ func _draw():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v1.0",13,"ffda8c")
+		txt(0,264,"v1.1",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+[Vector2(0,-170),Vector2(-96,-128),Vector2(0,-67),Vector2(0,-67),Vector2(0,-67)][i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -679,8 +683,11 @@ func _draw():
 		if page: hearts(cx+width/2-30,v-164,3)
 		txt(cx,v-114,PLACES[near],19,"b34732")
 		var size=21
+		var shown=clampi(int((t-talk_at-.25)*26),0,lines[page].length())
+		speaking=shown<lines[page].length()
+		if speaking: audio.talk(shown,lines[page],["granny","boss","alba","owner"][guest] if guest>=0 else ["lion","bunny"][k])
 		while size>14 and FONT.get_string_size(lines[page],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width-24: size-=1
-		txt(cx,v-72,lines[page],size)
+		part(cx,v-72,lines[page],shown,size)
 		txt(cx,v-37,"누르면 다음 이야기" if page==0 else "도장 쾅!    닫기",15,M)
 		return
 	button("book",u-85,42,142,48,"   수첩 %d/5"%state.stamps.size(),"345268e0")
