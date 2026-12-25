@@ -167,16 +167,22 @@ func tiles(tex,r):
 	draw_texture_rect(tex,Rect2(r.position*2,r.size*2),true)
 	draw_set_transform(Vector2.ZERO)
 
+# 곧은 선은 사각형으로 그려 한 번에 묶이게 한다. 그리기 호출이 크게 준다.
+func bar(x,y,u,v,col,w=3.0):
+	if absf(x-u)<.01: draw_rect(Rect2(x-w*.5,minf(y,v),w,absf(v-y)),c(col))
+	else: draw_rect(Rect2(minf(x,u),y-w*.5,absf(u-x),w),c(col))
+
+func slab(x,y,w,h):
+	draw_rect(Rect2(x,y,w,h),c("887467"))
+	draw_rect(Rect2(x+.6,y+.6,w-1.2,h-1.2),c("c6ab98"))
+
 # 매 화면 또렷하게 그리는 바닥: 보도블록, 도로, 횡단보도, 차선
 func base():
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	tiles(PAVING,Rect2(-2880,-1920,5760,3840))
 	for y in [-526,626]:
 		tiles(ROAD,Rect2(-2400,y-65,4800,130))
-		for a in [-1,1]: line(-2350,y+a*65,2350,y+a*65,W,3)
-		for x in [-1335,1160]:
-			for i in 8:
-				poly([x,y-62+i*16,x+32,y-62+i*16,x+24,y-46+i*16,x-8,y-46+i*16],W if i%2 else "efbb56")
+		for a in [-1,1]: bar(-2350,y+a*65,2350,y+a*65,W,3)
 	for x in [-1040,1040]:
 		if place==1 and x<0: continue
 		box(x-68,-1024,136,1715,"b98d78")
@@ -185,8 +191,7 @@ func base():
 			var py=-1010+i*202
 			if py>560: continue
 			box(x-60,py,120,74,"8fb39f" if i%2 else "cb8f82")
-			for q in 8: poly([x-60+q*15,py+112,x-52+q*15,py+112,x-44+q*15,py+92,x-52+q*15,py+92],"f0d083" if q%2 else "f4ecd8")
-		for e in [-55,55]: line(x+e,-1024,x+e,691,"f0d083",2)
+		for e in [-55,55]: bar(x+e,-1024,x+e,691,"f0d083",2)
 	for y in [-526,626]:
 		for q in [-1500,-640,520,1420]:
 			box(q-96,y-52,192,104,"c98476")
@@ -195,34 +200,33 @@ func base():
 			txt(q-54,y+10,"30",26,"f4ecd8")
 			txt(q+40,y-6,"어린이",22,"f4ecd8")
 			txt(q+40,y+24,"보호구역",22,"f4ecd8")
-		for e in [-58,-52,52,58]: line(-2350,y+e,2350,y+e,"f0c95e",2)
+		for e in [-58,-52,52,58]: bar(-2350,y+e,2350,y+e,"f0c95e",2)
 	for a in [-1,1]:
-		box(-2400,122*a-8,4800,16,"c6ab98",1,0,"887467")
-		box(142*a-9,-1024,18,3100,"c6ab98",1,0,"887467")
+		slab(-2400,122*a-8,4800,16)
+		slab(142*a-9,-1024,18,3100)
 		for i in range(-33,34):
-			line(i*70,122*a-8,i*70,122*a+8,"968b80",1.3)
-			line(133*a,i*70,151*a,i*70,"968b80",1.3)
+			bar(i*70,122*a-8,i*70,122*a+8,"968b80",1.3)
+			bar(133*a,i*70,151*a,i*70,"968b80",1.3)
 	tiles(ROAD,Rect2(-2592,-114,5184,228))
 	tiles(ROAD,Rect2(-133,-1152,266,3072))
 	if place==1: fork()
 	for a in [-1,1]:
 		for b in [-1,1]:
-			line(a*198,b*4,2000*a,b*4,"ffd376",3)
-			line(b*5,a*185,b*5,1024*a,"ffd376",3)
+			bar(a*198,b*4,2000*a,b*4,"ffd376",3)
+			bar(b*5,a*185,b*5,1024*a,"ffd376",3)
 			for i in 24:
-				line((240+i*76)*a,56*b,(270+i*76)*a,56*b,"ddd5c5",3)
-				if i<11: line(68*b,(222+i*76)*a,68*b,(254+i*76)*a,"ddd5c5",3)
+				bar((240+i*76)*a,56*b,(270+i*76)*a,56*b,"ddd5c5",3)
+				if i<11: bar(68*b,(222+i*76)*a,68*b,(254+i*76)*a,"ddd5c5",3)
 		for i in 11:
 			box(a*167-22,-103+i*19,44,11,"fff2d8")
 			box(-116+i*22,a*145-18,13,36,"fff2d8")
 		for j in range(-19,20):
 			if abs(j*78+37)>155:
 				box(j*78,-142*a-5,76,10,"edb94d")
-				for k in 2: line(j*78+3,-142*a-2+4*k,j*78+73,-142*a-2+4*k,"ffdf85",1.3)
+				for k in 2: bar(j*78+3,-142*a-2+4*k,j*78+73,-142*a-2+4*k,"ffdf85",1.3)
 		for x in [-385,400]:
 			for k in 6:
 				box(x-11,152*a+k*a*12,22,11,"efbc52")
-				for d in 3: oval(x-7+7*d,157*a+k*a*12,1.8,1.4,"ffe7a0")
 
 # 북동쪽으로 갈라지는 공릉로
 func fork():
@@ -244,6 +248,21 @@ func ground():
 	speed()
 
 func marks():
+	# 비스듬한 무늬와 점은 구워 두는 쪽에서 그린다. 매번 그리면 호출이 많다.
+	for x in [-1040,1040]:
+		if place==1 and x<0: continue
+		for i in 15:
+			var py=-1010+i*202
+			if py>560: continue
+			for q in 8: poly([x-60+q*15,py+112,x-52+q*15,py+112,x-44+q*15,py+92,x-52+q*15,py+92],"f0d083" if q%2 else "f4ecd8")
+	for y in [-526,626]:
+		for x in [-1335,1160]:
+			for i in 8:
+				poly([x,y-62+i*16,x+32,y-62+i*16,x+24,y-46+i*16,x-8,y-46+i*16],W if i%2 else "efbb56")
+	for a in [-1,1]:
+		for x in [-385,400]:
+			for k in 6:
+				for d in 3: oval(x-7+7*d,157*a+k*a*12,1.8,1.4,"ffe7a0")
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76
 	for i in 110:
