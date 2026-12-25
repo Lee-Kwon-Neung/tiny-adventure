@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.8 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
+"""2.1 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
 가게, 건물, 소품, 차, 나무를 인물과 같은 만화 그림체로 모두 코드로 그려 game/toon/atlas.png에 모은다.
 화풍: 삐뚤한 손맛의 선, 몇 장만 툭툭 그린 벽돌, 두 단계 수채 얼룩, 바랜 색. 상호는 모두 지어낸 것이다.
 밤에 빛나는 유리와 간판은 알파 250으로 표시하고 street.gd의 셰이더가 읽는다. 인물은 tools/cast.py가 맡는다."""
@@ -35,10 +35,22 @@ def window(c, x, y, w, h, on=True, curtain=None, frame=CREAM):
     c.shape(frame, R(x-3, y-3, w+6, h+6, 1)); m = c.lit(LIT, R(x, y, w, h)) if on else c.shape(GLASS, R(x, y, w, h))
     if curtain:
         for d in (0, 1): c.fill(m & c.mask(P((x+d*w, y), (x+w/2-(1-2*d)*w*.12, y), (x+d*w+(1-2*d)*w*.2, y+h*.8), (x+d*w, y+h))), curtain)
+    if on: homelife(c, m, x, y, w, h)
     c.pen([(x+w/2, y), (x+w/2, y+h-1)]); c.pen([(x, y+h*.45), (x+w-1, y+h*.45)])
     if not on: c.pen([(x+3, y+h*.36), (x+w*.3, y+3)], 'deecec', 1.4)
     c.shape(frame, R(x-5, y+h+2, w+10, 3))
 
+LIVES = [0]
+def homelife(c, m, x, y, w, h):
+    """창문 너머 집 안: 밥상, 빨래 개기, 텔레비전, 창가의 고양이, 책 읽는 아이. 밤에는 불빛에 비쳐 보인다"""
+    LIVES[0] += 1; k = LIVES[0] % 7; keep = c.a.copy(); em = c.em.copy(); u = w/40; X = lambda q: x+q*u; Y = lambda q: y+h-q*u; hair = ('5a4038', '3f3840', '8a5540', 'd3cdd2')
+    def person(q, top, col, hc, s=1.0): c.fill(c.mask(R(X(q-5*s), Y(top-4*s), 10*u*s, 14*u, 3*u)), col); c.fill(c.mask(E(X(q), Y(top), 4.6*u*s, 4.8*u*s)), 'f4cfa8'); c.fill(c.mask(E(X(q), Y(top+2.4*s), 5*u*s, 3.2*u*s)), hc); [c.fill(c.mask(E(X(q+d), Y(top-.6*s), .6*u, .8*u)), '4a3a40') for d in (-1.6, 1.8)]
+    if k == 0: person(10, 13, 'e8877a', hair[0]); person(30, 13, '7fb0d6', hair[1]); person(20, 11, 'ffd36e', hair[2], .8); c.fill(c.mask(R(X(4), Y(5), 32*u, 3*u)), 'b0875a'); [c.fill(c.mask(E(X(q), Y(6), 2.6*u, 1.4*u)), 'fffaf0') for q in (11, 20, 29)]; c.fill(c.mask(P((X(16), Y(h/u)), (X(24), Y(h/u)), (X(27), Y(h/u-5)), (X(13), Y(h/u-5)))), 'f0a04c')
+    if k == 1: person(13, 14, 'b89ad6', hair[0]); c.fill(c.mask(R(X(19), Y(9), 12*u, 6*u, 1)), 'fbf6ea'); c.fill(c.mask(R(X(20), Y(12), 11*u, 3*u, 1)), '7fb0d6'); c.fill(c.mask(R(X(20), Y(15), 11*u, 3*u, 1)), 'f59ab0')
+    if k == 2: c.fill(c.mask(R(X(24), Y(17), 13*u, 11*u, 1)), '4a4a5a'); c.fill(c.mask(R(X(25.4), Y(16), 10*u, 8*u, 1)), '9fd8ee'); person(11, 12, '8a9a7f', hair[3])
+    if k == 3: c.fill(c.mask(E(X(20), Y(5), 7*u, 5*u), E(X(20), Y(12), 4.6*u, 4.2*u), P((X(16), Y(13)), (X(16.6), Y(19)), (X(19.6), Y(15.4))), P((X(24), Y(13)), (X(23.4), Y(19)), (X(20.4), Y(15.4)))), 'f0a04c'); [c.fill(c.mask(E(X(q), Y(12), .7*u, .9*u)), '4a3a40') for q in (18, 22)]
+    if k == 4: person(20, 12, '8fc08a', hair[1]); c.fill(c.mask(P((X(13), Y(8)), (X(20), Y(6.4)), (X(27), Y(8)), (X(27), Y(2)), (X(20), Y(.6)), (X(13), Y(2)))), 'fbf6ea'); c.pen([(X(20), Y(6.4)), (X(20), Y(1))], 'c9bfae')
+    out = ~m; c.a[out] = keep[out]; c.em[:] = em
 def ac(c, x, y):
     c.shape('ece6d8', R(x, y, 24, 17, 2)); c.shape('d5cfc2', E(x+9, y+8.5, 5.6, 5.6)); c.arc(x+9, y+8.5, 3, 3, 0, 270); [c.pen([(x+18, y+q), (x+21, y+q)]) for q in (5, 8, 11)]
 def pot(c, x, y, leaf='8fa973', bloom=None, s=1.0):
@@ -519,7 +531,75 @@ def mokgol():
     c = new('parasol', 116, 128); c.shape('8d959a', R(56, 30, 4, 90)); m = c.shape('fbf3e4', P((58, 4), (112, 40), (4, 40))); [c.fill(m & c.mask(P((58, 4), (4+k*18, 41), (22+k*18, 41))), 'e8566c') for k in (0, 2, 4)]; c.shape('c39a68', R(14, 88, 88, 7, 1)); [c.shape('b0875a', R(q, 94, 4, 32)) for q in (18, 94)]; [pear(c, 24+i*14, 80, 7) for i in range(6)]; [pear(c, 31+i*14, 69, 7) for i in range(5)]; c.shape('fffaf0', R(38, 98, 40, 19, 2)); text(c, 58, 98, '꿀배!', 'c0485a', 15)
     c = new('wallpaint', 118, 60); m = c.shape('d9e8d2', R(2, 6, 114, 53, 1)); c.wash(m, 3, 20, 6); c.shape('b9ad98', R(0, 1, 118, 7, 1)); [rose(c, x, y, 8, q) for x, y, q in ((18, 30, 'e8566c'), (40, 22, 'f59ab0'), (98, 28, 'e8566c'))]; [c.pen([(x, y+7), (x, 57)], '7fae78', 2) for x, y in ((18, 30), (40, 22), (98, 28))]; text(c, 69, 32, '먹골', '4a4448', 24)
     return {k: v if isinstance(v, Image.Image) else (v.wobble(len(k)+7, .8) or v.image()) for k, v in o.items()}
-def pears(): return [(f'shop{j}', (lambda w, h: {26: lambda: glass(w, h), 28: lambda: plaza(w, h), 29: lambda: flats(w, h, 'c07a64', 33, 4), 30: lambda: flats(w, h, 'e0cba9', 35, 3)}.get(j, lambda: shop(j, w, h))())(round(MOK[j][0]*Q), round(MOK[j][1]*Q))) for j in MOK]
+# ------------------------------------------------ 2.1 거리뷰로 본 특징과 지하철역 안
+def label(c, x, y, t, col, size=22, gap=None, face='Jua', mid=True, glow=False): text(c, x, y+size*.15, t, col, size, gap, face, mid, glow)
+def lattice(c, x, y, w, h, seed=0):
+    """대흥역과 먹골역 출구의 검은 격자무늬 난간"""
+    for k in range(int(w//9)+1):
+        q = x+k*9
+        for j in range(int(h//9)): (c.pen([(q, y+j*9), (min(x+w, q+9), y+j*9+9)], '4a4a52', 1.5) if (k+j+seed) % 2 else c.pen([(min(x+w, q+9), y+j*9), (q, y+j*9+9)], '4a4a52', 1.5))
+    c.shape('55555e', R(x-2, y-4, w+4, 4.4, 1)); c.shape('55555e', R(x-2, y+h-1, w+4, 3, 1)); [c.shape('55555e', R(q-2, y-5, 4, h+7, 1)) for q in np.linspace(x, x+w, max(2, int(w//46)+1))]
+def granite(c, x, y, w, h, seed=0):
+    rng = np.random.default_rng(seed); u = x
+    while u < x+w-4: k = min(x+w-u, rng.uniform(13, 21)); m = c.shape(('d6cfc4', 'cbc3b8', 'dfd8cd')[int(rng.integers(3))], R(u, y, k-1, h, 2)); c.arc(u+k*.5, y+h*.5, k*.26, h*.25, 190, 330, 'a89f94'); u += k
+def exit_(name, num, col, w=158*Q, h=150*Q):
+    """지붕 없는 출구: 거친 화강암 받침, 검은 격자 난간, 아래로 내려가는 계단"""
+    c = Cel(w, h); base = h-1; m = c.shape('6d6a70', P((30, 58), (w-32, 58), (w-24, base-14), (22, base-14)))
+    for i in range(8): a = i/8; y0, y1 = 60+(base-76)*a**.9, 60+(base-76)*((i+1)/8)**.9; k = 24+16*a; c.shape(('8d8790', '9f9896', 'b3aba3', 'c5bdb2', 'd3cabd', 'ddd5c7', 'e6decf', 'ede6d7')[i], R(w/2-k-14, y0, k*2+28, (y1-y0)+1)); c.pen([(w/2-k-13, y1), (w/2+k+13, y1)], '8f867c', 1)
+    c.pen([(w/2, 62), (w/2, base-18)], 'f0c04f', 2.4); lattice(c, 22, 38, w-46, 20, 1); granite(c, 18, 58, w-38, 9, 2)
+    for x, s in ((4, 3), (w-28, 5)): lattice(c, x+2, 46, 20, base-66, s); granite(c, x, base-20, 24, 19, s)
+    for x in (2, w-27): c.shape('d8d1c6', R(x, base-46, 12, 45, 2)); c.shape('e8e2d8', R(x-1, base-49, 14, 6, 2))
+    c.shape('8d959a', R(26, 6, 3.4, 40)); c.shape('8d959a', R(w-32, 6, 3.4, 40)); c.lit(col, R(16, 4, w-34, 24, 3)); label(c, w/2+10, 4, name, 'fffbe8', 20, glow=True); c.shape('fffbe8', E(33, 16, 9, 9)); label(c, 33, 5.5, num, col, 18); c.wobble(int(num)+30, .8); return c.image()
+def stone_office(w, h):
+    """회색 돌벽 가운데로 초록 유리가 내려오는 백범로 사무실"""
+    c = Cel(w+2, h); base = h-1; m = c.shape('d3ccc2', R(8, 14, w-16, base-14)); c.wash(m, 31, 34, 5); [c.pen([(10, y), (w-10, y)], 'bdb5aa') for y in range(30, int(base-60), 16)]; [c.pen([(x, y), (x, y+16)], 'bdb5aa') for y in range(30, int(base-70), 16) for x in range(22+(y//16 % 2)*14, int(w)-10, 28) if x < 64 or x > w-64]
+    c.shape(CREAM, R(3, 9, w-6, 8, 1)); m = c.shape('93bfae', R(66, 24, w-132, base-96)); [c.fill(m & c.mask(P((66+q, 24), (86+q, 24), (66+q-34, base-72), (46+q-34, base-72))), 'c2e0d2') for q in (20, 70, 120)]; [c.pen([(66, y), (w-66, y)], '6d9a8a', 1.6) for y in range(34, int(base-76), 11)]
+    [c.lit('ffe7ae', R(68, y, w-136, 9)) for y in (56, 111)]; c.shape('f4f4ee', P((78, 92), (104, 92), (108, 101), (82, 101))); c.lit('5f6fae', R(14, 24, 17, 62, 2)); label(c, 22.5, 24, '한의원', 'fbf6ea', 14, 17)
+    y = base-66; c.lit('5a5f68', R(6, y, w-12, 24, 2)); label(c, w/2, y-1, '바른 한의원', 'fbf6ea', 19, glow=True); c.lit(LIT, R(14, y+28, w-28, 37)); [c.pen([(q, y+27), (q, base)], w=2) for q in (w*.32, w*.66)]; [c.shape(('d9584e', 'fbf6ea')[k % 2], E(26+d*(w-52), base-6-k*7, 6, 5)) for d in (0, 1) for k in range(5)]; c.wobble(31, .9); return c.image()
+def corner_clinic(w, h):
+    """네거리 모퉁이 삼층 건물: 층마다 긴 간판 띠와 파란 세로 현수막"""
+    c = Cel(w+2, h); base = h-1; m = c.shape('c9c2b6', R(6, 34, w-12, base-34)); c.wash(m, 32, 30, 6); c.shape(CREAM, R(2, 29, w-4, 8, 1)); m = c.shape('6fa3cf', R(12, 4, 40, base-90, 2)); c.shape('fbf6ea', E(32, 40, 13, 14)); [c.fill(c.mask(E(q, 38, 1.6, 2)), INK) for q in (28, 36)]; c.arc(32, 43, 5, 3.6, 20, 160); label(c, 32, 60, '우리동네', 'fbf6ea', 16, 18)
+    for f, (t, bg, fg) in enumerate((('맑은 이비인후과', '7f9fae', 'fffbe8'), ('쑥쑥 소아과', 'e8b04a', '5a4436'))):
+        y = 44+f*66; c.shape('9fbcc4', R(58, y, w-72, 26, 1)); [c.lit('ffe7ae', R(59+k*(w-72)/5, y+1, (w-72)/5-2, 24)) for k in range(5) if (k+f) % 2]; [c.pen([(58+k*(w-72)/5, y), (58+k*(w-72)/5, y+26)], w=1.4) for k in range(1, 5)]; c.lit(bg, R(56, y+30, w-68, 27, 2)); label(c, 56+(w-68)/2, y+30, t, fg, 21, glow=True)
+    y = base-74; c.lit('c9483d', R(10, y, w/2-8, 26, 2)); label(c, 10+(w/2-8)/2, y-1, '착한 약국', 'fff2cf', 20, glow=True); c.lit('4a7f5a', R(w/2+8, y, w/2-18, 26, 2)); label(c, w/2+8+(w/2-18)/2, y-1, '콩콩 커피', 'fbf6ea', 20, glow=True); c.lit(LIT, R(14, y+30, w/2-20, 43)); c.lit(LIT2, R(w/2+12, y+30, w/2-28, 43)); d_pharm(c, 16, y+26, w/2-46, 44); door(c, w/2-30, y+31, 22, 42, '7fa596'); [c.shape('8a5f48', E(w/2+30+k*26, base-16, 9, 3)) for k in range(3)]; [c.pen([(w/2+30+k*26, base-14), (w/2+30+k*26, base-2)], w=2) for k in range(3)]; c.wobble(32, .9); return c.image()
+def d_clothes(c, x, y, w, h):
+    c.pen([(x+3, y+10), (x+w-3, y+10)], '8d959a', 2); [c.shape(q, P((x+8+i*15, y+12), (x+19+i*15, y+12), (x+22+i*15, y+38), (x+5+i*15, y+38))) for i, q in enumerate(('e8566c', '7fb0d6', 'ffd36e', '8fc08a', 'b89ad6', 'f59ab0', 'fbf6ea')) if x+22+i*15 < x+w]; [(c.shape('f4e0c8', E(q, y+h-34, 5, 6)), c.shape(z, R(q-9, y+h-27, 18, 26, 5))) for q, z in ((x+18, 'd9584e'), (x+w-20, '6f8fb5'))]
+SHOPS.update({33: ('e6ebe2','tile','flat',('초록 옷가게','3f8a62','fbf6ea'),('4fa376','3f8a62'),d_clothes,'5f8f76',None), 34: ('e9dcc6','brick','flat',('뭐든지 만물상','d9483f','fff2cf'),('e0564c','d9483f'),d_store,'8a5f48',None)})
+MOK.update({31: (262, 372), 32: (268, 322), 33: (262, 264), 34: (262, 270)})
+def places21():
+    o = {'exit6': exit_('대흥역', '6', 'b5722c'), 'exit7': exit_('먹골역', '7', '6f7a2e')}
+    def new(n, w, h): c = Cel(w, h); o[n] = c; return c
+    c = new('kiosk', 150, 134); c.shape('efe6d8', R(12, 62, 126, 71, 2)); c.shape(CREAM, R(16, 70, 118, 30)); c.lit(LIT, R(18, 72, 114, 27)); d_mandu(c, 30, 58, 90, 41); m = c.shape('f0a3ac', P((14, 42), (136, 42), (148, 66), (2, 66))); [c.pen([(14+k*20, 43), (2+k*24, 65)], 'd9838f', 1.4) for k in range(1, 6)]; [c.shape('f0a3ac', E(8+k*12.2, 66, 6, 4)) for k in range(12)]; c.lit('c9433d', R(10, 8, 130, 33, 3)); c.shape('fffaf0', E(29, 24, 12, 12)); [c.fill(c.mask(E(q, 22, 1.4, 1.8)), INK) for q in (25, 33)]; c.arc(29, 26, 4, 3, 10, 170); label(c, 89, 9, '오늘 만두', 'ffe9b0', 25, glow=True); c.shape('d9d2c6', R(12, 100, 126, 7)); [c.shape('fbf6ea', R(q, 110, 26, 16, 1)) for q in (24, 60, 96)]; [label(c, q+13, 109, t, 'b8392f', 13) for q, t in ((24, '떡'), (60, '순대'), (96, '튀김'))]
+    c = new('stools', 84, 34); [(c.shape('d9483f', E(q, 11, 13, 4.6)), c.shape('c23c34', P((q-9, 14), (q+9, 14), (q+12, 32), (q+7, 32), (q+5, 20), (q-5, 20), (q-7, 32), (q-12, 32)))) for q in (18, 62)]
+    c = new('rack', 92, 74); c.pen([(8, 12), (84, 12)], '8d959a', 2.4); [c.pen([(q, 12), (q, 71)], '8d959a', 2.4) for q in (10, 82)]; [c.pen([(q-7, 72), (q+7, 72)], '8d959a', 2.4) for q in (10, 82)]; [(c.pen([(18+k*11, 12), (18+k*11, 16)]), c.shape(z, P((14+k*11, 16), (22+k*11, 16), (25+k*11, 46+(k % 3)*4), (11+k*11, 46+(k % 3)*4)))) for k, z in enumerate(('e8566c', 'fbf6ea', '7fb0d6', 'ffd36e', '8fc08a', 'b89ad6'))]; c.shape('fbf6ea', R(34, 52, 26, 16, 1)); label(c, 47, 50, '세일', 'd9483f', 15)
+    c = new('rocks', 118, 40); rng = np.random.default_rng(21); [c.shape(('b9b4ac', 'c9c3ba', 'aaa59d')[int(rng.integers(3))], P(*[(x+(9+rng.uniform(-2, 3))*math.cos(q), y+(8+rng.uniform(-2, 2))*math.sin(q)) for q in np.arange(0, 6.2, .9)])) for y in (13, 29) for x in range(10+(y % 3)*3, 112, 17)]; [c.shape('8fb87a', E(x, 8, 7, 5)) for x in (22, 60, 98)]
+    c = new('tent', 132, 116); [c.shape('8d959a', R(q, 44, 4, 71)) for q in (12, 116)]; m = c.shape('fff7ea', P((66, 4), (128, 40), (4, 40))); [c.fill(m & c.mask(P((66, 4), (4+k*25, 41), (29+k*25, 41))), 'f59ab0') for k in (0, 2, 4)]; c.shape('e8566c', R(4, 40, 124, 15, 2)); label(c, 66, 37, '장미축제', 'fffaf0', 17); c.shape(WOOD, R(14, 84, 104, 6)); c.shape('f6d7dc', R(16, 90, 100, 24)); [rose(c, 28+k*19, 80, 7, ('e8566c', 'f59ab0', 'ffd36e')[k % 3]) for k in range(5)]
+    c = new('gymout', 74, 88); c.shape('4f9a78', R(33, 6, 6, 80)); c.shape('f0c04f', R(8, 6, 58, 6, 3)); [c.pen([(q, 12), (q, 34)], '8d959a', 2) for q in (14, 60)]; [c.shape('d9584e', R(q-7, 34, 14, 5, 2)) for q in (14, 60)]; c.shape('4f9a78', R(18, 60, 36, 6, 2)); c.shape('d9584e', E(20, 74, 9, 5)); c.shape('d9584e', E(52, 74, 9, 5)); c.shape('8d959a', R(16, 82, 40, 5, 2))
+    c = new('roadsign', 96, 92); c.shape('8d959a', R(8, 4, 4, 87)); m = c.shape('4a6fb0', P((14, 10), (84, 10), (94, 21), (84, 32), (14, 32))); label(c, 50, 10, '동일로159길', 'fbf6ea', 15)
+    # ---- 역 안
+    c = new('train', 372, 118); m = c.shape('e6e4dc', R(-6, 8, 384, 100)); c.wash(m, 5, 40, 4); [c.fill(m & c.mask(R(-6, y, 384, h)), 'cfcfca') for y, h in ((78, 11), (100, 9))]; cols = ('d9584e', '6f8fb5', 'e8b04a', '8fc08a', 'b89ad6', 'f59ab0')
+    for i, q in enumerate((98, 222)): c.lit('d4ecee', R(q, 26, 52, 34, 5)); [(c.shape(('5a4a48', '8a5540', '3f3840', 'a9a0a4')[(i*2+d) % 4], E(q+15+d*22, 46, 8, 8)), c.fill(c.mask(E(q+15+d*22, 48, 5.6, 5)), 'f4cfa8'), c.shape(cols[(i*2+d) % 6], R(q+5+d*22, 54, 20, 7, 2))) for d in (0, 1)]
+    [c.lit('d4ecee', R(q, 26, 26, 34, 5)) for q in (4, 342)]; [c.shape('8d99a0', R(q, 20, 44, 82)) for q in (40, 164, 288)]; [c.shape('f0b04c', R(q, 104, 44, 4)) for q in (40, 164, 288)]
+    c = new('tdoor', 24, 84); c.shape('eceae2', R(1, 1, 21, 81, 1)); c.lit('d4ecee', R(5, 9, 13, 36, 3))
+    c = new('psd', 124, 124); [c.shape('c9ced0', R(q, 16, 5, 107)) for q in (0, 36, 82, 118)]; c.shape('b9c0c2', R(0, 2, 123, 16, 1)); m = c.shape('dfeeee', R(5, 20, 30, 102)); c.fill(m, 'dfeeee')
+    c = new('gates', 128, 66); 
+    for k in range(4): x = 3+k*34; c.shape('b9c0c4', R(x, 24, 18, 41, 3)); c.shape('8d979c', R(x-1, 19, 20, 8, 3)); c.lit(('8fd06a', '8fd06a', 'f0705c', '8fd06a')[k], R(x+5, 30, 8, 5, 1)); c.shape('f0705c', P((x+18, 36), (x+27, 38), (x+27, 50), (x+18, 52))) if k < 3 else None
+    c = new('vend', 56, 98); c.shape('d9584e', R(3, 3, 50, 93, 4)); c.lit('fff3d2', R(8, 9, 30, 52, 2)); [c.shape(('8fc08a', 'ffd36e', '7fb0d6', 'f59ab0', 'fbf6ea')[(i+r*2) % 5], R(11+i*9, 13+r*16, 6, 11, 2)) for r in range(3) for i in range(3)]; c.shape('4a4448', R(9, 72, 28, 12, 2)); [c.shape('ffe08a', E(46, 22+k*9, 2.6, 2.6)) for k in range(4)]; label(c, 27, 82, '음료', 'fffaf0', 11)
+    c = new('metromap', 110, 84); c.shape('8d959a', R(2, 2, 106, 66, 3)); m = c.lit('fbf8ee', R(7, 7, 96, 56, 1)); [c.pen(p, z, 3) for p, z in (([(12, 20), (40, 20), (56, 38), (98, 38)], 'b5722c'), ([(20, 56), (40, 44), (60, 24), (94, 14)], '7d8a34'), ([(14, 40), (36, 34), (70, 52), (98, 54)], '4fa376'), ([(52, 10), (52, 60)], '5f8fd0'))]; [c.shape('ffffff', E(x, y, 2.6, 2.6)) for x, y in ((40, 20), (56, 38), (60, 24), (40, 44), (52, 30))]; [c.shape('8d959a', R(q, 68, 5, 15)) for q in (20, 84)]
+    c = new('mbench', 104, 40); c.shape('d3a26c', R(3, 14, 98, 9, 2)); [c.shape('8d959a', R(q, 23, 5, 16)) for q in (12, 48, 86)]; [c.pen([(q, 5), (q, 14)], '8d959a', 2) for q in (36, 68)]
+    c = new('cycle', 74, 82); c.arc(50, 60, 17, 17, 0, 360, w=3); c.shape('d9584e', E(50, 60, 9, 9)); c.pen([(24, 74), (34, 38), (52, 58)], '5f8fb5', 4); c.pen([(50, 60), (56, 26), (48, 22)], '5f8fb5', 4); c.shape('4a4448', R(24, 32, 20, 6, 3)); c.shape('8d959a', R(10, 74, 58, 6, 2)); c.lit('8fd0e8', R(48, 8, 20, 14, 2))
+    c = new('weights', 92, 84); [c.shape('8d959a', R(q, 6, 5, 76)) for q in (10, 76)]; c.shape('8d959a', R(8, 4, 75, 6, 2)); [c.shape(z, R(26+k*3, 44+k*9, 40-k*6, 8, 1)) for k, z in enumerate(('d9584e', 'f0c04f', '5f8fb5'))]; c.pen([(46, 10), (46, 44)], w=2); c.pen([(28, 24), (64, 24)], '4a4448', 4); c.shape('4a4448', R(20, 74, 52, 7, 3))
+    c = new('gymsign', 176, 34); c.lit('3f8a9a', R(3, 3, 170, 28, 5)); label(c, 88, 2, '지하철 운동방', 'fffbe8', 24, glow=True)
+    c = new('locker', 100, 82); [(c.shape(('f0c04f', '7fb0c6')[(i+r) % 2], R(3+i*24, 3+r*26, 23, 25, 1)), c.shape('4a4448', E(21+i*24, 16+r*26, 1.6, 1.6)), label(c, 11+i*24, 4+r*26, str(i+r*4+1), 'fffbe8', 13)) for r in range(3) for i in range(4)]
+    c = new('booth', 116, 104); c.shape('e6e2d6', R(3, 24, 110, 79, 2)); c.lit('4a6fb0', R(1, 3, 114, 22, 3)); label(c, 58, 1, '고객안내', 'fbf6ea', 18, glow=True); c.lit(LIT, R(12, 34, 92, 36, 2)); c.shape(SKIN_, R(48, 40, 22, 21, 9)); c.shape('4a5a80', R(46, 35, 26, 9, 4)); [c.fill(c.mask(E(q, 51, 1.4, 1.8)), INK) for q in (54, 64)]; c.arc(59, 53, 4, 3, 20, 160); c.shape('5f7fb0', R(44, 61, 30, 9, 3)); c.shape('d9b27c', R(6, 70, 104, 7, 1))
+    c = new('hang6', 190, 40); [c.pen([(q, 0), (q, 9)], w=2) for q in (30, 160)]; c.lit('3f3c44', R(3, 8, 184, 28, 3)); c.shape('b5722c', E(24, 22, 10, 10)); label(c, 24, 10, '6', 'fffbe8', 20); label(c, 106, 9, '신내  ·  응암 방면'.replace('·', '/'), 'fffbe8', 18, glow=True)
+    c = new('hang7', 190, 40); [c.pen([(q, 0), (q, 9)], w=2) for q in (30, 160)]; c.lit('3f3c44', R(3, 8, 184, 28, 3)); c.shape('7d8a34', E(24, 22, 10, 10)); label(c, 24, 10, '7', 'fffbe8', 20); label(c, 106, 9, '장암 / 석남 방면', 'fffbe8', 18, glow=True)
+    c = new('escal', 120, 250); m = c.shape('cfc8ba', R(4, 4, 112, 244)); [c.shape(('e4dccb', 'd6cdbb')[i % 2], R(14, 10+i*13, 92, 12)) for i in range(18)]; [c.shape('6f9fc0', R(q, 4, 6, 244, 3)) for q in (6, 108)]; c.pen([(60, 10), (60, 244)], 'f0c04f', 3)
+    c = new('outstair', 120, 120); [c.shape(('e8e0d0', 'dcd3c2', 'd0c7b5', 'c4bba9', 'b8af9e', 'aca392', 'a09786')[6-i], R(14+i*0, 104-i*15, 92, 15)) for i in range(7)]; [c.pen([(q, 112), (q, 12)], '8d959a', 3) for q in (12, 108)]; c.lit('ffd257', R(26, 2, 68, 22, 4)); label(c, 60, 1, '나가는 곳', '4a4448', 16)
+    return {k: v if isinstance(v, Image.Image) else (v.wobble(len(k)+9, .7) or v.image()) for k, v in o.items()}
+SKIN_ = 'f4cfa8'
+
+def pears(): return [(f'shop{j}', (lambda w, h: {26: lambda: glass(w, h), 28: lambda: plaza(w, h), 29: lambda: flats(w, h, 'c07a64', 33, 4), 30: lambda: flats(w, h, 'e0cba9', 35, 3), 31: lambda: stone_office(w, h), 32: lambda: corner_clinic(w, h)}.get(j, lambda: shop(j, w, h))())(round(MOK[j][0]*Q), round(MOK[j][1]*Q))) for j in MOK]
 
 def tower(w, h, k):
     c = Cel(w, h); wall, band = [('eadfca', 'dcaa8e'), ('dfddd4', 'a9b9b9'), ('ecE3d3'.lower(), 'cdb894')][k]; m = c.shape(wall, R(2, 12, w-4, h), R(w*.3, 3, w*.4, 12)); c.wash(m, k, 30, 6); c.fill(c.mask(R(w*.4, 13, w*.2, h)), band)
@@ -586,7 +666,7 @@ def main():
     for i, (w, h) in enumerate(((44, 92), (96, 30), (60, 60))): parts.append((f'ivy{i}', ivy(w, h, i+3)))
     for k in range(3): parts.append((f'tower{k}', tower(W(118), W(236-k*34), k)))
     for k in range(7): parts.append((f'car{k}', car(k)))
-    parts += list(dets().items())+list(pieces().items()) ; pave(); title(parts); parts += list(mokgol().items())+pears(); parts.sort(key=lambda p: -p[1].height)
+    parts += list(dets().items())+list(pieces().items()) ; pave(); title(parts); parts += list(mokgol().items())+list(places21().items())+pears(); parts.sort(key=lambda p: -p[1].height)
     SW = 4096; x = y = row = 0; at = {}
     for n, im in parts:
         if x+im.width+2 > SW: x, y, row = 0, y+row+2, 0

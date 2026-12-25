@@ -42,6 +42,7 @@ const SULK=29
 const DANCE=30
 const FIVE=36
 const BURNT=38
+const BLUSH=42
 # 이름: [[글자, 소리, 조각, 개수, 출렁임, 주인공 표정], ...] 누를 때마다 다음 줄로 넘어간다
 const REACT={
  "tree":[["우수수~","page","leaf",16,"shake",6],["도토리다!","pop","acorn",6,"shake",1],["벌이다아!","gasp","bee",9,"jelly",-14]],
@@ -64,6 +65,20 @@ const REACT={
  "walker11":[["쉿, 방금 잠들었어","tap","zed",4,"",BLANK],["까꿍!","giggle","heart",6,"jelly",LOVE]],
  "walker12":[["후! 후! 하! 하!","voice_alba","drop",6,"jelly",4],["같이 뛸래요?","voice_alba","note",5,"jump",2]],
  "walker13":[["따르릉~ 지나갑니다","bell","note",5,"jelly",WAVE],["파 떨어진다!","slip","leek",6,"jump",-14]],
+ "worker0":[["쓱싹쓱싹","sweep","leaf",7,"jelly",6],["낙엽이 끝이 없네~","voice_owner","leaf",12,"shake",4]],
+ "worker1":[["조물조물, 꾹!","voice_boss","steam",5,"jelly",6],["하나 터졌다!","pop","star",6,"jump",-14]],
+ "worker2":[["싱싱해요, 싱싱해!","voice_granny","star",6,"jelly",6],["앗, 떨어진다!","slip","orange",6,"jump",2]],
+ "worker3":[["물 많이 먹어~","splash","drop",9,"jelly",LOVE],["활짝 폈네!","sparkle","petal",12,"jump",1]],
+ "kiosk":[["만두 나왔어요~","voice_granny","steam",9,"jelly",LOVE],["떡볶이도 있어!","fire","fire",7,"jump",6]],
+ "stools":[["앉으면 삐걱","slip","dust",4,"shake",11],["빙글빙글~","boing","star",6,"spin",DIZZY]],
+ "rack":[["펄럭~ 세일!","whoosh","sock",7,"shake",6],["이거 나 어때?","shutter","star",6,"jelly",SMIRK]],
+ "rocks":[["돌 틈에 꽃이!","sparkle","petal",7,"jelly",6]],"tent":[["장미 사세요~","voice_alba","petal",14,"shake",LOVE],["축제다!","applause","confetti",18,"jump",1]],
+ "gymout":[["하나, 둘!","bell","drop",6,"shake",4],["팔이 안 올라가…","slip","drop",8,"shake",-MELT]],"roadsign":[["이쪽이 159길","tap","star",4,"shake",6]],
+ "pass":[["삑!","gate","star",4,"shake",6],["잔액이 부족… 농담!","gate","star",5,"jump",2]],"booth":[["무엇을 도와드릴까요?","voice_alba","star",4,"jelly",WAVE],["우산 찾으러 왔어요?","voice_alba","note",4,"jelly",6]],
+ "vend":[["덜컹! 음료수","coin","milk",3,"shake",6],["두 개 나왔다!","coin","milk",7,"jump",-16]],"metromap":[["여기가… 어디지?","page","star",4,"jelly",DIZZY],["다음 역은 먼 나라!","sparkle","star",7,"jelly",6]],
+ "mbench":[["엉덩이가 따뜻해","slip","steam",4,"jelly",5]],"locker":[["누구 짐이지?","thud","sock",4,"shake",2],["양말이 나왔다!","pop","sock",8,"jump",-14]],
+ "cycle":[["영차영차!","bell","drop",7,"shake",4],["다리가 안 보여!","whoosh","dust",9,"shake",-MELT]],"weights":[["끄으응…","belly","drop",7,"jelly",4],["번쩍! 들었다!","applause","star",10,"jump",ROAR]],
+ "gymsign":[["지하철 타기 전에 하나, 둘!","applause","star",7,"shake",6]],"escal":[["한 칸, 두 칸…","tap","star",3,"",4]],"outstair":[["바람이 들어온다","whoosh","leaf",7,"",6]],
  "gate":[["저쪽이 옆 동네!","tap","star",5,"jelly",6],["걸어서 여행 가자!","sparkle","heart",6,"shake",1]],
  "rosearch":[["반짝반짝 장미길","sparkle","petal",16,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
  "rosearch2":[["하트 앞에서 찰칵!","shutter","heart",10,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
@@ -115,7 +130,7 @@ const SHOP={0:["뽀글뽀글","pop","bubble","옷이 쏙 줄었어!","slip","soc
  15:["누구 창문이야?","giggle","sock","이불 털기~","whoosh","fluff"],16:["딩동댕동~","bell","note","와아 끝났다!","giggle","paper"],17:["창문이 반짝","sparkle","spark","저녁 먹자!","voice_granny","steam"],
  18:["백반 하나요!","voice_boss","steam","밥 한 그릇 더!","slurp","rice"],19:["빨래 걷어라~","voice_granny","sock","누구 양말이야?","giggle","sock"],20:["회의 끝!","bell","paper","퇴근이다아!!","giggle","confetti"],
  21:["배가 주렁주렁","sparkle","star","얼굴만 하지?","voice_granny","star"],22:["만두 나왔어요!","slurp","steam","뚜껑 열린다!","whoosh","steam"],23:["한 획, 두 획…","page","paper","먹물 튀었다!","splash","drop"],24:["한 다발 줄까?","sparkle","petal","온통 장미!","sparkle","petal"],25:["따르릉~","bell","note","바퀴 굴러간다!","slip","star"],
- 26:["위잉, 승강기","arrive","star","창문 닦는 중~","slip","bubble"],27:["보글보글보글","slurp","steam","밥 비벼 먹자!","slurp","rice"],28:["도레미파솔~","giggle","note","태권!","roar","spark"],29:["빨래 걷어라~","voice_granny","sock","저녁 먹자!","voice_granny","steam"],30:["이불 털기~","whoosh","fluff","누구 양말이야?","giggle","sock"]}
+ 26:["위잉, 승강기","arrive","star","창문 닦는 중~","slip","bubble"],27:["보글보글보글","slurp","steam","밥 비벼 먹자!","slurp","rice"],28:["도레미파솔~","giggle","note","태권!","roar","spark"],29:["빨래 걷어라~","voice_granny","sock","저녁 먹자!","voice_granny","steam"],30:["이불 털기~","whoosh","fluff","누구 양말이야?","giggle","sock"],31:["침 한 대 맞을까?","voice_owner","star","따끔!!","zap","spark"],32:["아~ 해 보세요","voice_alba","star","주사 싫어!","gasp","drop"],33:["새 옷 들어왔어요","voice_alba","sock","단추가 뿅!","pop","star"],34:["없는 게 없어요","voice_boss","box","와르르!","thud","box"]}
 const COLORS={"heart":"ee5f78","star":"ffd257","spark":"ffe27a","drop":"9fd3ea","dust":"d9cbb4","steam":"fffaf0","note":"6f5a9a","petal":"f6a9bd","leaf":"e8925a","fluff":"f6ead2"}
 
 # 마을이 바뀌면 옛 물건에 걸린 일을 모두 잊는다.
@@ -191,6 +206,7 @@ func take(pose,secs,word=""):
 	game.feel(BLANK,.5)
 	var face={14:8,15:9,16:10,17:11,DIZZY:12,LOVE:13,SMIRK:15,ROAR:16,MELT:5,38:8}.get(pose,8)
 	game.stage.slam(face)
+	after(.5,func(): game.kick=1.)
 	after(.5,func():
 		game.feel(pose,secs)
 		body("long" if pose in [14,16,ROAR,38] else ("flat" if pose==15 else "jelly"))
@@ -218,7 +234,7 @@ func party():
 func key_of(o):
 	match o.kind:
 		"walker","car": return o.kind+str(o.data[0])
-		"npc": return "npc"+str(o.data[0])
+		"npc","worker": return o.kind+str(o.data[0])
 		"thing": return str(o.data[0])
 		"detail": return "det"+str(o.data[0])
 		"shop": return "shop"
@@ -229,11 +245,12 @@ func box_of(o):
 	match o.kind:
 		"shop": return Vector2(118,game.Town.FACADES[o.data[1]][3])
 		"thing":
+			if o.data[0]=="pass": return Vector2(18,66)
 			var r=Cells.AT[o.data[0]]
 			return Vector2(maxf(16,r[2]*.5/FINE),maxf(34,r[3]/FINE))
 		"detail": return Vector2(maxf(22,o.data[1]*.4),o.data[1])
 		"actor": return Vector2(28,86)
-	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
+	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
 
 # 화면에서 누른 곳(동네 좌표)에 가장 앞에 있는 것을 건드린다.
 func poke(p):
@@ -264,13 +281,13 @@ func respond(key,o,p,soft=false):
 	else:
 		var list=REACT.get(key,REACT.road)
 		r=list[n%list.size()]
-	game.audio.hit(r[1],-11 if soft else -2,rng.randf_range(.9,1.12))
+	game.audio.hit(r[1],-11 if soft else -2,rng.randf_range(.9,1.12),p)
 	var at=p
 	if o!=null: at=Vector2(clampf(p.x,o.position.x-50,o.position.x+50),minf(p.y,o.position.y-24))
 	throw(r[2],at,r[3])
 	if r[2]=="flash" and not soft: game.stage.flash=.5
 	# 사람이 하는 말은 말풍선, 물건 소리는 만화 글자
-	var human=o!=null and (o.kind in ["walker","keeper","ladies","npc","hero"] or key in ["cart","car3","car5","car6"])
+	var human=o!=null and (o.kind in ["walker","keeper","ladies","npc","hero","worker"] or key in ["cart","kiosk","booth","car3","car5","car6"])
 	say(r[0],Vector2(o.position.x,o.position.y-box_of(o).y-16) if human else Vector2(at.x,at.y-34),18 if human else 25,"fff6dc",1.3,human)
 	if o!=null:
 		match r[4]:
@@ -299,7 +316,7 @@ func update(dt):
 	t=game.t
 	var on=game.mode!="select"
 	visible=on
-	bloom.visible=on
+	bloom.visible=on and not game.indoor
 	buddy.visible=on
 	glow=lerpf(glow,joy/100.,1.-exp(-dt*1.5))
 	for q in later.duplicate():
@@ -372,13 +389,15 @@ func walk_together(dt):
 	var d=goal-buddy.position
 	var go=d.length()>(5 if game.moving==0 else 24)
 	if go:
-		var s=d.normalized()*minf(d.length(),dt*(236 if d.length()>90 else 178))
+		var s=d.normalized()*minf(d.length(),dt*(236 if d.length()>90 else 178)*game.pace)
 		buddy.position+=s
-		buddy.stride+=dt*11
+		buddy.stride+=dt*11*lerpf(1.,game.pace,.6)
+		buddy.dash=game.hero.dash and absf(d.x)>absf(d.y)
 		buddy.side=absf(d.x)>absf(d.y)*.8
 		if absf(d.x)>3: buddy.data[2]=signf(d.x)
 		buddy.data[3]=d.y< -4 and not buddy.side
-	elif idle:
+	else: buddy.dash=false
+	if not go and idle:
 		buddy.side=false
 		buddy.data[3]=false
 	buddy.data[0]=1-game.state.hero
@@ -392,7 +411,7 @@ func walk_together(dt):
 	buddy.sq=Vector2.ONE
 	if t>buddy_until: buddy.mood=-1
 	# 주인공이 크게 놀라면 짝꿍은 한 박자 늦게 반응한다.
-	if game.hero.mood in [14,17,20,21,ROAR,BURNT] and buddy.mood<0 and not go:
+	if game.hero.mood in [14,17,20,21,ROAR,BURNT,BLUSH] and buddy.mood<0 and not go:
 		buddy.mood=[SMIRK,16,2,BLANK][int(t)%4]
 		buddy_until=t+1.4
 	if game.quiet>five_at and skit<0 and game.mode=="walk" and dance<=0:
@@ -447,8 +466,8 @@ func step(kind):
 # ------------------------------------------------ 정해진 순서 없이 저절로 노는 동네
 var play_at=5.0
 var mug_at=6.0
-const MUGS=[1,2,3,4,5,6,14,16,17,18,MELT,LOVE,DIZZY,BLANK,SMIRK,ROAR,WAVE,SULK,DANCE,DANCE+1,DANCE+2,DANCE+3]
-const ANSWERS=[1,2,4,16,BLANK,SMIRK,LOVE,SULK,DANCE+1]
+const MUGS=[1,2,3,4,5,6,14,16,17,18,MELT,LOVE,DIZZY,BLANK,SMIRK,ROAR,WAVE,SULK,BLUSH,DANCE,DANCE+1,DANCE+2,DANCE+3]
+const ANSWERS=[1,2,4,16,17,BLUSH,BLANK,SMIRK,LOVE,SULK,DANCE+1]
 func play_around(_dt):
 	if game.mode!="walk" or dance>0 or skit>=0: return
 	var calm=game.quiet>2.
@@ -458,7 +477,7 @@ func play_around(_dt):
 		var near_by=[]
 		for o in game.obstacles+things+game.folks+game.traffic+game.birds:
 			var d=o.position-game.camera
-			if absf(d.x)<game.screen.x/game.world_scale*.46 and d.y> -game.screen.y/game.world_scale*.5 and d.y<game.screen.y/game.world_scale*.34 and not springs.has(o): near_by.append(o)
+			if o.visible and absf(d.x)<game.screen.x/game.world_scale*.46 and d.y> -game.screen.y/game.world_scale*.5 and d.y<game.screen.y/game.world_scale*.34 and not springs.has(o): near_by.append(o)
 		if near_by.size()>0:
 			var o=near_by[rng.randi()%near_by.size()]
 			respond(key_of(o),o,o.position+Vector2(rng.randf_range(-12,12),-minf(box_of(o).y*.55,150)),true)
@@ -528,7 +547,7 @@ func run_skit(dt):
 	if dance>0: return
 	if skit<0:
 		skit_rest=maxf(0.,skit_rest-dt)
-		if game.mode!="walk" or game.quiet<16. or skit_rest>0: return
+		if game.mode!="walk" or game.indoor or game.quiet<16. or skit_rest>0: return
 		if bag.is_empty():
 			bag=range(SKITS)
 			for i in range(SKITS-1,0,-1):

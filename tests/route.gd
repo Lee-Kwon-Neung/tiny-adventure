@@ -68,11 +68,53 @@ func neighbour(a):
 				print("Walker stopped ",i)
 				error=true
 			last[i]=a.folks[i].position.x
+	under(a)
 	a.state.pos=Vector2(-1540,-135)
 	for n in 5: a.attempt(Vector2(-4,0))
 	ride(a,0)
 	if a.state.stamps.size()!=a.spots.size(): error=true
 	print("Neighbour town ","FAIL" if error else "OK")
+
+func wait(a,secs):
+	for n in int(secs/.05): a._process(.05)
+
+# 출구로 걸어 들어가 개찰구를 지나 승강장까지 내려가고, 전철로 옆 동네에 갔다가 돌아와 밖으로 나온다.
+func under(a):
+	for trip in 2:
+		var exit=a.obstacles.filter(func(o): return o.kind=="station")[1]
+		a.state.pos=exit.position+Vector2(0,30)
+		for n in 12: a.attempt(Vector2(0,-4))
+		wait(a,1.5)
+		if not a.indoor or a.obstacles.size()>12:
+			print("Did not enter station ",a.town)
+			error=true
+		a.audio.party=0.
+		if a.audio.pick()!="metro": error=true
+		for o in a.life.things+a.obstacles:
+			for n in 2: a.life.respond(a.life.key_of(o),o,o.position)
+			if not a.life.REACT.has(a.life.key_of(o)):
+				print("No reaction ",a.life.key_of(o))
+				error=true
+		wait(a,2.)
+		for v in [Vector2(-420,20),Vector2(-300,20),Vector2(562,20),Vector2(562,380),Vector2(108,380),Vector2(108,340)]: go(a,v)
+		var from=a.town
+		var n=0
+		while a.mode=="walk" and n<400:
+			a._process(.05)
+			a.attempt(Vector2(0,-4))
+			n+=1
+		if a.mode!="trip":
+			print("Could not board ",a.state.pos)
+			error=true
+		wait(a,4.)
+		if a.town==from or not a.indoor or a.mode!="walk": error=true
+		for v in [Vector2(-36,380),Vector2(562,380),Vector2(562,20),Vector2(-300,20),Vector2(-700,20)]: go(a,v)
+		for q in 14: a.attempt(Vector2(-4,0))
+		wait(a,1.5)
+		if a.indoor or a.mode!="walk":
+			print("Did not leave station")
+			error=true
+	print("Subway ","FAIL" if error else "OK")
 
 func run():
 	glyphs()

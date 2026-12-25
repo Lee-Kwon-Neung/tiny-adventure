@@ -126,3 +126,15 @@
 - game/town.gd: base()는 또렷한 바닥(보도, 도로, 횡단보도), ground()와 ground2()는 한 번만 굽는 자잘한 바닥이다. 느린 기기에서는 base도 함께 굽는다. gate()는 옆 동네 안내판.
 - 그림: atlas.png 4096×3024로 넓힘, cast2.png(새 이웃), bust2.png(먹골 주인), rooms2.png, food2.png 추가. paving.png와 road.png는 두 배 크기.
 - 저장 구조와 DB는 그대로다. 두 마을 도장은 따로 모으며 저장하지 않는다.
+
+## 1.9~2.1 · 소리, 움직임, 지하철 (2026-12-25)
+
+- 이유: 소유자가 그림·움직임·동네·소리 제안을 모두 적용하되 무겁지 않게 해 달라고 했다. 네이버 지도는 도구에서 접속이 막혀 구글 거리뷰로 확인했다(화면은 저장소에 넣지 않음).
+- tools/music.py: MuseScore General(MIT)로 바꾸고 class Real이 VCSL(CC0) 녹음 악기를 연주한다. hall()은 울림. 새 곡 rose(먹골 낮), metro(역 안). tools/sfx.py: esc(), kit()으로 CC0 녹음을 잘라 쓴다. 출처는 SOUND_CREDITS.md.
+- game/sound.gd: hit()에 자리를 주면 좌우로 들린다. surround()가 지글지글, 물소리, 지나가는 차를 맡는다.
+- tools/cast.py: move.png(주인공 7줄×2, 16칸)와 worker()(cast2.png 8~11줄). hero()의 step은 소수도 받는다. c.sway, c.tilt, c.look이 갈기·귀·눈길.
+- game/ink.gd animal(): 걷기, 달리기, 미끄러짐, 방향, 숨쉬기를 move.png에서 고른다. snap()은 표정이 바뀔 때의 탄력. 42번은 빨개지기.
+- game/street.gd: indoor와 lay_station(), run_metro(), board(), go_down(), go_up(), find_offer(). 달리기 pace, 카메라 lead와 kick, turn_page(), draw_iris(), rush().
+- game/town.gd: station_hall()(역 단면), metro(), psd(), turnstile(). 숲길 두 색, 버스 차로, 모자이크 보도.
+- 바람은 leaf_mats 셰이더 여섯 장(자리마다 박자가 다름), 물결은 tide 셰이더. 사각형 하나라 가볍다.
+- tools/art.py: places21()(출구, 분식, 역 소품), homelife()(창문 속 살림), 가게 31~34. atlas.png 4096×3606.

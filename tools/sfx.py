@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""1.1 효과음 굽기: python tools/sfx.py  (numpy만 필요)
-녹음이나 외부 음원 없이 파형을 계산해 game/sound/sfx.wav(22050Hz, 모노) 한 장에 이어 붙이고, 자리표를 game/sfx.gd에 적는다."""
-import numpy as np, wave, os
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'sound'); SR = 22050; rng = np.random.default_rng(6); BANK = {}
+"""1.9 효과음 굽기: python tools/sfx.py  (numpy, soundfile 필요)
+물건, 동물, 날씨, 전철은 누구나 쓸 수 있게 공개된(CC0) 녹음에서 잘라 쓰고, 목소리와 만화 소리는 파형을 계산해 만든다.
+받는 곳(환경 변수로 폴더를 알려 준다): ESC=ESC-50 모음(github.com/karolpiczak/ESC-50, 원본이 CC0인 것만 고름), KIT=SFX Kit(npm @fastmotion/sfx, CC0), VCSL=github.com/sgossner/VCSL(CC0).
+결과는 game/sound/sfx.wav(24000Hz, 모노) 한 장과 자리표 game/sfx.gd. 쓴 녹음의 이름과 만든 이는 SOUND_CREDITS.md."""
+import numpy as np, wave, os, soundfile
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'sound'); SR = 24000; rng = np.random.default_rng(6); BANK = {}
 T = lambda d: np.arange(int(SR*d))/SR
 def env(t, a=.004, k=12.0): return np.minimum(t/a, 1)*np.exp(-k*t)
 def osc(f, t, shape='sin'):
@@ -22,9 +24,24 @@ def vowel(f, d, f1, f2, k=9):
         q = float(np.mean(base))*h; g = np.exp(-((q-f1)/230)**2)+.7*np.exp(-((q-f2)/330)**2)+.05; a += g*osc(base*h, t)/h**.4
     return a*np.minimum(t/.008, 1)*np.minimum((d-t)/.03, 1)*np.exp(-k*t*.3)
 def save(name, a, gain=.7):
-    a = np.asarray(a, float); a = a/abs(a).max()*gain; n = min(len(a)//4, 180)
-    if name not in ('rain', 'cricket'): a[-n:] *= np.linspace(1, 0, n)
+    a = np.asarray(a, float); a = a/abs(a).max(); crest = 1/np.sqrt((a**2).mean()); a = np.tanh(a*min(5, crest/3.6)) if crest > 6 and not name.startswith('voice') else a; a = a/abs(a).max()*gain; n = min(len(a)//4, 180)
+    if name not in ('rain', 'cricket', 'sizzle', 'stream', 'rail'): a[-n:] *= np.linspace(1, 0, n)
     BANK[name] = (a*32767).astype('<i2')
+HOME = os.path.expanduser('~/snd'); ESC, KIT, VCSL = (os.environ.get(k, HOME+v) for k, v in (('ESC', '/esc/audio'), ('KIT', '/npm/package/sounds'), ('VCSL', '/vcsl')))
+def clip(f, at=0, d=None):
+    """녹음 한 토막을 우리 표본 속도로"""
+    a, r = soundfile.read(f, always_2d=True); a = a.mean(1); a = a[int(at*r):int((at+d)*r) if d else None]; n = int(d*SR) if d and len(a) >= int(d*r)-2 else int(len(a)*SR/r); F = np.fft.rfft(a); k = n//2+1; F = F[:k] if len(F) >= k else np.pad(F, (0, k-len(F))); return np.fft.irfft(F, n)
+def esc(f, at=0, d=None): return clip(f'{ESC}/{f}.wav', at, d)
+def kit(f, at=0, d=None): return clip(f'{KIT}/{f}.flac', at, d)
+def snug(a, d, start=.02):
+    """앞의 빈 곳을 자르고 뒤를 부드럽게 닫는다"""
+    m = abs(a); i = max(0, int(np.argmax(m > m.max()*start))-int(SR*.004)); a = a[i:i+int(SR*d)].copy(); n = min(len(a), int(SR*min(.12, d*.4))); a[-n:] *= np.linspace(1, 0, n); a[:60] *= np.linspace(0, 1, min(60, len(a))); return a
+def steps(a, n, d=.17):
+    """걷는 녹음에서 가장 또렷한 발소리 n개"""
+    w = int(SR*.01); e = np.array([np.sqrt((a[i:i+w]**2).mean()) for i in range(0, len(a)-w, w)]); rise = e[2:]-e[:-2]; out = []; r = rise.copy()
+    while len(out) < n: i = int(np.argmax(r)); out.append(snug(a[max(0, i*w-int(.01*SR)):][:int(SR*(d+.05))], d, .08)); r[max(0, i-25):i+25] = -1
+    return out
+def band(a, lo, hi): F = np.fft.rfft(a); f = np.fft.rfftfreq(len(a), 1/SR); return np.fft.irfft(F/(1+(lo/np.maximum(f, 1))**4)/(1+(f/hi)**4), len(a))
 def loop(d, a): n = int(SR*d); m = len(a)-n; a = a.copy(); k = np.linspace(0, 1, m); a[:m] = a[:m]*np.sqrt(k)+a[n:n+m]*np.sqrt(1-k); return a[:n]
 
 def main():
@@ -69,6 +86,23 @@ def main():
     t = T(.3); save('whoosh', noise(.3, 500, 4200)*np.sin(np.pi*t/.3)**2, .34)
     a = noise(4.6, 500, 6500)*.55; [a.__setitem__(slice(i, i+260), a[i:i+260]+env(T(.0118), .0005, 420)[:260]*osc(rng.uniform(1300, 3200), T(.0118))[:260]*rng.uniform(.1, .5)) for i in rng.integers(0, len(a)-300, 330)]; save('rain', loop(4.0, a), .4)
     t = T(4.4); save('cricket', loop(4.0, osc(4150, t)*(.5+.5*np.sin(2*np.pi*31*t))*((t % 1.0) < .55)*np.sin(np.pi*np.minimum((t % 1.0)/.55, 1))+.02*noise(4.4, 200, 2000)), .1)
+    # ---- 진짜 녹음으로 바꾸기. 위에서 만든 같은 이름을 덮어쓴다
+    for kind, f, lo, hi, g in (('stone', '1-155858-A-25', 90, 7000, .34), ('alley', '5-244310-A-25', 110, 6000, .32), ('wet', '1-51147-A-25', 200, 8000, .3), ('soil', '4-218304-A-25', 160, 9000, .28)):
+        for n, x in enumerate(steps(band(esc(f), lo, hi), 2)): save(f'step_{kind}{n+1}', x, g)
+    save('fire', snug(esc('5-213802-A-12', .6, 1.3)*np.linspace(1, .4, int(1.3*SR)), 1.2), .5); save('slurp', snug(esc('1-37226-A-29', 2.35, .75), .7), .42); save('page', snug(kit('everyday-props/props-page-turn'), .5), .4)
+    save('honk', snug(esc('2-125520-A-43', 0, .5), .45), .34); save('splash', snug(kit('everyday-props/props-splash'), .66), .45); save('bell', snug(kit('everyday-props/props-shop-bell'), 1.35), .4); save('shutter', kit('mechanical/mechanical-shutter-light'), .5)
+    x = kit('everyday-props/props-scissors'); save('snip', mix(.62, *[(q, x) for q in (0, .19, .38)]), .4); save('thud', snug(kit('impacts/impact-heavy-soft'), .32), .75); save('pop', kit('pops/pop-small-bubble'), .5)
+    save('meow', snug(esc('2-110011-A-5'), .95), .36); save('bark', mix(.72, (0, snug(esc('3-155312-A-0', 0, .33), .32)), (.36, snug(esc('3-155312-A-0', .4, .33), .32))), .42); save('chirp', snug(esc('3-181132-A-14', .3, .75), .7), .2)
+    c = [clip(f'{VCSL}/Idiophones/Struck Idiophones/Claps/Clap_rr{q}.wav') for q in (1, 3)]; save('clap', snug(c[0], .22), .5)
+    save('car', snug(esc('5-243773-A-44', 1, 1.5)*np.hanning(int(1.5*SR))**1.3, 1.45, .0), .3); save('bus', mix(1.2, (0, esc('3-128160-A-44', .5, 1.15)*np.linspace(.8, .1, int(1.15*SR))*.8), (0, BANK['bus']/32767*.6)), .36)
+    save('train', snug(esc('4-165845-A-45', .4, 2.2)*np.hanning(int(2.2*SR))**.7, 2.15, 0), .5)
+    save('brake', snug(esc('5-197118-A-45', .2, 3.0)*np.linspace(1, .25, 3*SR), 2.95, 0), .42)          # 역에 서는 전철
+    x = kit('mechanical/mechanical-slider-heavy'); save('door', mix(1.05, (0, bell(988, .3, 9)*.12), (.14, bell(784, .3, 9)*.12), (.28, x/abs(x).max())), .42)       # 안전문
+    save('gate', mix(.3, (0, env(T(.09), .003, 20)*osc(2093, T(.09))), (.11, env(T(.15), .003, 14)*osc(2637, T(.15)))), .26)                     # 삑, 교통카드
+    save('sweep', mix(.8, *[(q, snug(kit('writing-and-drawing/writing-wipe', 0, .34), .33)) for q in (0, .42)]), .24); save('coin', snug(kit('money/money-coin-drop'), .66), .34); save('spring', snug(kit('bounce-spin-zoom/move-spring'), .85), .42)
+    save('applause', kit('celebration/celebration-applause-small', 0, 2.4)*np.linspace(1, 0, int(2.4*SR)), .4); save('thunder', snug(esc('4-156993-A-19', .45, 2.6)*np.linspace(1, 0, int(2.6*SR))**.7, 2.5), .55); save('achoo', snug(esc('1-59324-A-21', .28, .75), .7), .48)
+    save('rain', loop(4.0, band(esc('1-50060-A-10', .2, 4.5), 200, 9000)), .3); save('cricket', loop(4.0, band(esc('4-202749-A-13', .2, 4.5), 1200, 11000)), .12)
+    save('sizzle', loop(2.6, band(esc('5-186924-A-12', .3, 3.0), 700, 10000)), .26); save('stream', loop(3.4, band(esc('1-51433-A-17', 0, 3.7), 250, 7000)), .26); save('rail', loop(3.6, band(esc('5-197121-A-45', .4, 4.0), 50, 4200)), .36)
     at, gap, all_, row = 0, np.zeros(64, '<i2'), [], []
     for n, x in BANK.items(): row.append(f'"{n}":[{at},{len(x)}],\n'); all_ += [x, gap]; at += len(x)+64
     with wave.open(f'{OUT}/sfx.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.concatenate(all_).tobytes())

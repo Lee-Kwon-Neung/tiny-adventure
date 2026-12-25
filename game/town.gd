@@ -7,9 +7,10 @@ const FACADES=[
  [1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],
  [0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],
  [2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357],[0,0,262,236],[0,0,256,338],[0,0,262,330],
- [0,0,262,272],[0,0,258,286],[0,0,252,280],[0,0,256,278],[0,0,252,262],[0,0,264,452],[0,0,258,284],[0,0,262,356],[0,0,250,338],[0,0,256,296]]
+ [0,0,262,272],[0,0,258,286],[0,0,252,280],[0,0,256,278],[0,0,252,262],[0,0,264,452],[0,0,258,284],[0,0,262,356],[0,0,250,338],[0,0,256,296],[0,0,262,372],[0,0,268,322],[0,0,262,264],[0,0,262,270]]
 # 지금 마을. street.gd가 바꾼다.
 static var place=0
+static var hall=false
 var step=0
 var kind=""
 var data=[]
@@ -53,11 +54,22 @@ func _draw():
 			for i in range(-21,22): cell("fence",i*114,2)
 			box(-54,-59,108,27,"43749a",2,4)
 			txt(0,-40,["대흥로","장미길"][place],20,W)
-		"base": base()
+		"base":
+			if hall: station_hall()
+			else: base()
 		"street":
-			if place==0: ground()
+			if hall: pass
+			elif place==0: ground()
 			else: ground2()
 		"gate": gate()
+		"water": draw_rect(Rect2(-2400,872,4800,136),Color(1,1,1,.8))
+		"metro": metro()
+		"psd": psd()
+		"hang":
+			cell("hang7" if place else "hang6",0,0)
+		"worker":
+			oval(8,0,30,6,"493b533d")
+			image_cell(CAST2,[CW*(int(t*8)%8),CH*(8+data[0]),CW,CH],8,3/GRID,CW/GRID,CH/GRID)
 		"grove":
 			for i in range(-20,21):
 				var fx=i*114
@@ -138,7 +150,10 @@ func _draw():
 				for a in [[-4,-10],[4,-10],[0,-14],[0,-6]]: oval(x+a[0],y+a[1],3.4,3.2,col)
 				oval(x,y-10,2.4,2.2,"e8925a" if i%5!=4 else "fff0b0")
 		"thing":
-			cell(data[0],0,0)
+			match data[0]:
+				"pass": turnstile()
+				"gymsign": cell("gymsign",0,-104)
+				_: cell(data[0],0,0)
 		"post":
 			box(-5,-228,10,230,"a8a29a",2,0,"60464a")
 			cell("trafo",0,-196)
@@ -209,7 +224,13 @@ func base():
 			bar(133*a,i*70,151*a,i*70,"968b80",1.3)
 	tiles(ROAD,Rect2(-2592,-114,5184,228))
 	tiles(ROAD,Rect2(-133,-1152,266,3072))
-	if place==1: fork()
+	if place==1:
+		fork()
+		# 동일로의 파란 버스 전용 차로
+		for a in [-1,1]:
+			for i in 40:
+				var x=-1980+i*100
+				if absf(x+25)>185: box(x,a*86-2.5,52,5,"6fb4e0")
 	for a in [-1,1]:
 		for b in [-1,1]:
 			bar(a*198,b*4,2000*a,b*4,"ffd376",3)
@@ -227,6 +248,90 @@ func base():
 		for x in [-385,400]:
 			for k in 6:
 				box(x-11,152*a+k*a*12,22,11,"efbc52")
+
+# 역 안 단면: 위는 대합실, 아래는 승강장. 모두 사각형이라 가볍다.
+func station_hall():
+	var line_col=["b5722c","7d8a34"][place]
+	var wall=[["efe6d6","e4d8c4"],["e9ecdc","dce1c8"]][place]
+	# 땅 위 동네와 땅속까지 한 장의 단면으로
+	box(-2400,-1500,4800,1100,"cfe9f2")
+	for q in [[-700,-880,90,24],[-620,-900,70,30],[80,-960,100,26],[170,-940,70,34],[640,-860,90,26]]: oval(q[0],q[1],q[2],q[3],"ffffff")
+	for i in 7: cell("shop%d"%([31,2,20,8,32,9,11] if place==0 else [30,21,26,22,28,24,29])[i],-840+i*280,-436)
+	box(-2400,-436,4800,12,"c6ab98")
+	box(-2400,-424,4800,26,"bdbab8")
+	for i in 24: box(-900+i*76,-412,34,3,"fff8dc")
+	box(-2400,-398,4800,2600,"a98a72")
+	for i in 90:
+		var x=fposmod(i*137.5,1920)-960
+		var y=-380+fposmod(i*23.7,106) if i%3==0 else 474+fposmod(i*41.3,520)
+		oval(x,y,9+i%4*5,6+i%3*3,["8f7260","c0a288","9a7c68"][i%3])
+	# 땅속에 묻힌 것들: 뼈다귀, 항아리, 겨울잠 자는 개구리
+	for q in [[-260,560],[420,640],[-600,700]]:
+		box(q[0]-22,q[1]-4,44,8,"f4ecd8",2,4)
+		for s in [-1,1]:
+			for w in [-5,5]: oval(q[0]+s*23,q[1]+w,7,6.5,"f4ecd8")
+	oval(90,600,34,24,"6f5848")
+	oval(90,606,20,13,"9cc88a")
+	for s in [-1,1]: oval(90+s*10,596,7,7,"9cc88a")
+	for s in [-1,1]: path([90+s*10-4,597,90+s*10,599,90+s*10+4,597],K,1.6)
+	txt(132,586,"쿨쿨",16,"fff0d8")
+	for floor_y in [-262,96]:
+		box(-900,floor_y,1800,250,wall[0])
+		for i in 31: box(-900+i*60,floor_y,1.6,204,wall[1])
+		for i in 5: box(-900,floor_y+26+i*40,1800,1.6,wall[1])
+		box(-900,floor_y+18,1800,14,line_col)
+		box(-900,floor_y,1800,10,"cfc8bc")
+		for i in 9: box(-780+i*190,floor_y+3,110,7,"fff8dc")
+	# 대합실 바닥
+	box(-900,-60,1800,140,"ded6c8")
+	for i in 31:
+		for j in 3:
+			if (i+j)%2==0: box(-900+i*60,-60+j*46,60,46,"d3cabb")
+	box(-900,-60,1800,4,"b9ae9e")
+	for i in 60: box(-690+i*22,0,18,16,"edb94d")
+	box(-900,78,1800,18,"8d8378")
+	# 선로
+	box(-900,196,1800,136,"57525d")
+	for i in 31: box(-900+i*60,196,8,120,"4c4853")
+	box(-900,306,1800,5,"b9b4b0")
+	box(-900,318,1800,4,"b9b4b0")
+	# 승강장 바닥
+	box(-900,330,1800,150,"d9d2c6")
+	for i in 31:
+		for j in 3:
+			if (i+j)%2: box(-900+i*60,330+j*46,60,46,"cdc5b6")
+	box(-900,330,1800,5,"8d8378")
+	for i in 82: box(-900+i*22,338,18,13,"edb94d")
+	box(-900,440,1800,14,"8d8378")
+	txt(-60,-190,["대흥역 대합실","먹골역 대합실"][place],26,"8a6a50")
+	txt(-180,178,["대흥","먹골"][place],34,"6a5a50")
+	for q in [-790,130,560]:
+		box(q-34,-196,68,84,"fffaf0",2)
+		box(q-28,-190,56,50,["f0b04c","f59ab0"][place])
+		oval(q,-160,15,15,"fffaf0")
+		txt(q,-120,["가을 산책","장미 축제"][place],13)
+
+func turnstile():
+	var r=Cells.AT["gates"]
+	oval(0,0,15,4,"493b533d")
+	draw_texture_rect_region(ATLAS,Rect2(-13,-r[3]/FINE,30.*HD/FINE,r[3]/FINE),Rect2(r[0],r[1],30*HD,r[3]))
+
+const PITCH=124./GRID
+# 열차: 세 칸을 이어 그리고, powder만큼 문이 양쪽으로 열린다.
+func metro():
+	var r=Cells.AT["train"]
+	for i in range(-2,3): draw_texture_rect_region(ATLAS,Rect2(i*3*PITCH-1.5*PITCH-36.3+PITCH*.0,-r[3]/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
+	var d=Cells.AT["tdoor"]
+	for i in range(-7,8):
+		var x=-36.3+(i)*PITCH-1.5*PITCH+62./GRID
+		if absf(x+position.x)>900: continue
+		box(x-24,-96,48,88,"fff0c8")
+		for q in [-14,12]: box(x+q-1,-96,2,22,"c9bfa8")
+		for s in [-1,1]: draw_texture_rect_region(ATLAS,Rect2(x+(-24 if s<0 else 0)+s*powder*21,-98,24,92),Rect2(d[0],d[1],d[2],d[3]))
+
+func psd():
+	cell("psd",0,0)
+	if powder<.5: box(-20,-122,40,120,"dfeeee70")
 
 # 북동쪽으로 갈라지는 공릉로
 func fork():
@@ -341,6 +446,11 @@ func ground2():
 	for a in [-1,1]:
 		box(a*143-9,860,18,156,"cfc6b6",2,3,"887467")
 		for i in 6: box(a*143-6,866+i*25,12,14,"a9a196",0,2)
+	# 분홍과 회색이 섞인 모자이크 보도
+	for i in 420:
+		var x=-1980+fposmod(i*223.7,3960)
+		var y=(-232+fposmod(i*17.,72)) if i%2 else (142+fposmod(i*17.,72))
+		if absf(x)>170 and not (y<0 and absf(x+470)<150): box(snappedf(x,36),snappedf(y,18),34,16,["e8b8ae70","c9c4be80","e3cfae70","d9a59c60"][i%4])
 	for i in 11: box(-116+i*22,724,13,46,"fff2d8")
 	# 장미 거리 바닥 그림과 꽃잎
 	for q in [300,500]:
@@ -361,11 +471,19 @@ func greenway():
 		if absf(x)>200: oval(x,y,24+i%5*9,7+i%3*3,"c9dfa6" if i%2 else "aec88c")
 	for a in [-1,1]:
 		var walk=[]
-		for i in 26:
-			walk.append(a*(151+i*92))
-			walk.append(838+sin(i*.9)*24)
-		path(walk,"8d7a66",66)
-		path(walk,"e0cfae",58)
+		for i in 104:
+			walk.append(a*(151+i*23))
+			walk.append(838+sin(i*.225)*24)
+		path(walk,"8d7a66",70)
+		path(walk,"d8bd94",62)
+		var paved=[]
+		for i in range(0,walk.size(),2): paved+=[walk[i],walk[i+1]+17]
+		path(paved,"c9c6c4",28)
+		for i in 150:
+			var run=fposmod(i*16.,2260)
+			var mid_y=838+sin((run)/92.*.9)*24+1
+			oval(a*(156+run),mid_y,7,4.4,"8f8a86")
+			oval(a*(156+run),mid_y-1,5.6,3.2,"d6d0c8")
 		for i in 120: oval(a*(170+fposmod(i*37.7,2200)),822+fposmod(i*17.3,34)+sin((fposmod(i*37.7,2200)+19)/92.*.9)*24,3,1.6,"cdb98f")
 		# 옛 철길 자국
 		for i in 86: box(a*(190+i*26)-5,914,10,34,"94745a")
@@ -393,21 +511,21 @@ func shop(_title,j):
 		draw_texture_rect_region(ATLAS,Rect2(-a,-h*.86,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 		r=Cells.AT["ivy1"]
 		draw_texture_rect_region(ATLAS,Rect2(a-r[2]/FINE,-h*.87,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
-	if season==0 and (j<15 or j in [21,22,23,24,25,27]):
+	if season==0 and (j<15 or j in [21,22,23,24,25,27,33,34]):
 		for n in 13: oval(-a+18+n*(2*a-30)/12.,-h*.625+sin(n*13)*3,5,4,"f3b3c4" if n%2 else "fbe3e6")
 	if season==3 or powder>.1:
-		for n in 12: oval(-a+10+n*(2*a-20)/11.,-h*(.985 if j in [15,17,19,26,28,29,30] else .93),13,4+3*powder,"f6f4ee")
+		for n in 12: oval(-a+10+n*(2*a-20)/11.,-h*(.985 if j in [15,17,19,26,28,29,30,31] else .93),13,4+3*powder,"f6f4ee")
 		if season==3 and j<15:
 			for n in 12: oval(-a+16+n*(2*a-30)/11.,-h*.63+absf(sin(n*1.3))*4,3,4,["e0584c","f3d27c","86b09a"][n%3])
 	if rain>.1:
 		for i in 4: box(i*64-104,-112+fposmod(t*130+i*77+position.x,105),2,7,"a2d5e5b6")
 	# 이층 창 안에서 움직이는 사람 그림자
-	if (j<14 or j in [21,22,23,24,25,27]) and j!=7 and j!=12 and dark>.2 and j%3!=1:
+	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j!=7 and j!=12 and dark>.2 and j%3!=1:
 		var nx=-a+48+sin(t*.7+j)*10
 		oval(nx,-h*.79,5,6,"6a4a4a70")
 		oval(nx,-h*.74,8,6,"6a4a4a70")
 	# 밤에는 창문마다 다른 저녁: 밥 먹는 가족, 춤추는 아이
-	if (j<14 or j in [21,22,23,24,25,27]) and j!=7 and j!=12 and dark>.2 and j%3==1:
+	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j!=7 and j!=12 and dark>.2 and j%3==1:
 		var nx=a-54
 		var b=absf(sin(t*5+j))*4 if j%2 else 0.
 		for q in ([-9,0,9] if j%2==0 else [0]):
@@ -434,16 +552,15 @@ func shop(_title,j):
 
 func station(n):
 	oval(0,-1,98,8,"56465243")
-	if place==1: cell("prop7_150",0,0)
-	else: prop(0,0,0,150)
+	cell("exit7" if place==1 else "exit6",0,0)
 	cell("pillar7" if place==1 else "pillar",104,8)
 	txt(104,-82,str(n),26,"ffe08a" if place==0 else "eaf09a")
 
 # 잎은 회색 그림에 계절 색을 곱한다. 은행나무와 느티나무가 번갈아 선다.
 const LEAF=[["ffc9d6","cdeb9f"],["a5d68c","92c99a"],["ffe07a","ffb978"],["ffffff","ffffff"]]
-func leafy(id,x,y,h,tint,sway=0.0):
+func leafy(id,x,y,h,tint):
 	var r=Cells.AT["%s_%d"%[id,h]]
-	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE+sway,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
 
 func street_tree(x,y,h,k):
 	if season==3 or powder>.6:
@@ -451,7 +568,7 @@ func street_tree(x,y,h,k):
 		else: leafy(["gink","zelk"][k],x,y,h,"ffffff")
 		return
 	leafy(["gink","zelk"][k],x,y,h,"ffffff")
-	leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k],snapped(sin(t*1.6+x+position.x),.5)*1.2/GRID)
+	leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k])
 
 func tree():
 	oval(sun*51,0,84,16,"50465a33")

@@ -86,7 +86,7 @@ func update_scene(dt):
 	floor_pass.set_shader_parameter("clock",t)
 	floor_pass.set_shader_parameter("snow",snow)
 	# 맑은 날에는 화면 전체 처리를 건너뛰어 가볍게 한다.
-	game.view.material=floor_pass if moisture+snow>.01 else null
+	game.view.material=floor_pass if moisture+snow>.01 and not game.indoor else null
 	queue_redraw()
 	if game.night>.05 or glowing:
 		glowing=game.night>.05
@@ -102,7 +102,7 @@ func mask_actors():
 func star(x,y,z,col): piece("b_spark",x,y,z*8,c(col))
 
 func _draw():
-	if not game or game.mode=="select": return
+	if not game or game.mode=="select" or game.indoor: return
 	var u=game.screen.x
 	var v=game.screen.y
 	var base=game.base_px
@@ -117,6 +117,15 @@ func _draw():
 		if sparkle<.65:
 			var pos=base+(spots[1]+Vector2(-85+i*17,-134+sin(i*56)*34))*world_scale
 			star(pos.x,pos.y-sparkle*16,1.0+sin(sparkle*4),"ffde77")
+	# 해 질 녘에는 한쪽에서 주황빛이 길게 들어온다.
+	var dusk=clampf(1.-absf(game.hour-17.6)/1.7,0.,1.)*(1.-moisture)
+	if dusk>.02:
+		var a=Color(1.,.62,.3,.27*dusk)
+		var b=Color(1.,.7,.5,.02*dusk)
+		draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(u,0),Vector2(u,v),Vector2(0,v)]),PackedColorArray([Color(a,a.a*.7),b,Color(b,.05*dusk),a]))
+		for i in 4:
+			var x=u*(.02+.2*i)+sin(t*.2+i)*14
+			draw_polygon(PackedVector2Array([Vector2(x-u*.1,-6),Vector2(x+u*.02,-6),Vector2(x+u*.34,v+6),Vector2(x+u*.1,v+6)]),PackedColorArray([Color(1,.86,.6,.12*dusk),Color(1,.86,.6,.12*dusk),Color(1,.86,.6,0),Color(1,.86,.6,0)]))
 	if moisture>.01:
 		draw_rect(Rect2(0,0,u,v),Color(.3,.38,.62,.12*moisture))
 		for i in int(u*v/2450):
@@ -148,7 +157,7 @@ func _draw():
 			piece("b_leaf",x,y,14,c("ffc77a" if i%2 else "ffb070"),maxf(.3,absf(cos(t*3+i))))
 
 func draw_lamps(on):
-	if game.mode=="select": return
+	if game.mode=="select" or game.indoor: return
 	var u=game.screen.x
 	var v=game.screen.y
 	var base=game.base_px
@@ -175,8 +184,13 @@ func draw_lamps(on):
 				"shop":
 					var j=o.data[1]
 					var h=game.Town.FACADES[j][3]
-					if j in [15,17,19,7,16,20,26,28,29,30]: lamps=[[0,-h*.55,120]]
+					if j in [15,17,19,7,16,20,26,28,29,30,31,32]: lamps=[[0,-h*.55,120]]
 					else: lamps=[[-14,-h*.16,150],[0,-h*.42,120]]
+					if j<15 or j in [18,21,22,23,24,25,27,33,34]:
+						# 가게 불빛이 길바닥까지 번진다.
+						var pool=p+Vector2(-14,30)*world_scale
+						var glow=night*o.modulate.a*(1.-o.late*.8)
+						on.draw_texture_rect(HALO,Rect2(pool.x-150*world_scale,pool.y-44*world_scale,300*world_scale,88*world_scale),false,Color(1,.7,.32,.2*glow))
 					if j==18: lamps=[[-61,-140,52],[4,-140,52],[84,-140,52],[0,-50,150]]
 			for lamp in lamps:
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale

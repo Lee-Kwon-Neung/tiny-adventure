@@ -97,6 +97,7 @@ const BH=228.0
 const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
 const BUST=preload("res://toon/bust.png")
+const MOVE=preload("res://toon/move.png")
 const CAST2=preload("res://toon/cast2.png")
 const BUST2=preload("res://toon/bust2.png")
 const ROOM=[ROOMS,preload("res://toon/rooms2.png")]
@@ -112,6 +113,14 @@ var coast=0.0
 var side=false
 var mood=-1
 var umbrella=false
+# 움직임: 달리기, 미끄러져 멈추기, 방향 바꾸기, 출발 움찔, 눈길, 표정이 바뀐 때
+var dash=false
+var skid_at=-9.0
+var turn_at=-9.0
+var start_at=-9.0
+var gaze=-1
+var pop_at=-9.0
+var last_mood=-1
 # 몸 개그용 늘이기와 좌우 뒤집기
 var sq=Vector2.ONE
 var mirror=false
@@ -151,16 +160,23 @@ func pose_cell(k,i):
 	if i>=20: return [(i%10)*CW,(20+k*2+int((i-20)/10))*CH,CW,CH]
 	return [(i%10)*CW,(k*5+3+int(i/10))*CH,CW,CH]
 
+# 표정이 바뀔 때: 움찔 눌렸다가 확 늘어나고 출렁이며 제자리로
+func snap():
+	var a=t-pop_at
+	if a<.07: return Vector2(1.13,.84)
+	if a<.8: return Vector2.ONE+Vector2(-.15,.2)*exp(-6.5*(a-.07))*cos((a-.07)*25)
+	return Vector2.ONE
+
+# move.png는 주인공마다 일곱 줄: 앞 걷기, 옆 걷기, 뒤 걷기, 달리기, 숨쉬기와 눈길, 멈춤·방향·출발·눈물·김, 빨개지기
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
-	var row=2 if back else (1 if side else 0)
-	var phase=fposmod(t+k*.7,3.8)
-	var step=int(stride*1.35)%8 if run else (9 if phase>3.6 else 8)
 	var flip=face if side else 1
 	var px=scale1
-	oval(x,y-1,px*18,px*4,"40294361")
 	var pivot=Vector2(x,y)
 	var rest=fposmod(idle,18.)
 	var pose=-1
+	if mood!=last_mood:
+		if mood>=0 and mood not in [27,28,30,31,32,33]: pop_at=t
+		last_mood=mood
 	if mood>=0 and not back: pose=mood
 	elif not run and not back:
 		if eat: pose=7+int(t*2.4)%2
@@ -170,14 +186,41 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		elif rest>15. and rest<17.: pose=3
 	if pose>=0: flip=-1 if mirror else 1
 	if pose==20: pose+=int(t*3)%2
-	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq)
-	var cut=pose_cell(k,pose) if pose>=0 else FRAMES[k][10*row+step]
-	var hop=roundf(absf(sin(t*9))*4)*px if pose in [1,6,16,22] else 0.
-	var shake=roundf(sin(t*40)*1.4)*px if pose in [2,14,15,26,38] else 0.
-	# 숨쉬기: 다리는 그대로 두고 윗몸만 한 도트 내려온다.
-	var dip=px if not run and phase<1.6 and pose not in [9,10] else 0.
-	image_cell(CAST,[cut[0],cut[1],CW,66],shake,-15*px+dip-hop,CW*px,66*px)
-	image_cell(CAST,[cut[0],cut[1]+66,CW,18],shake,3*px-hop,CW*px,18*px)
+	var tex=MOVE
+	var cut=[0,0]
+	var ghost=false
+	if pose>=0:
+		# 우는 얼굴은 분수로, 버럭은 김이 나는 화로 이어진다.
+		if pose==17 and t-pop_at>.3: cut=[7+int(t*11)%4,5]
+		elif pose==26 and t-pop_at>.35: cut=[11+int(t*8)%3,5]
+		elif pose==42: cut=[clampi(int((t-pop_at)*4.5),0,3),6]
+		else:
+			tex=CAST
+			cut=pose_cell(k,pose)
+	elif run and t-start_at<.07: cut=[5 if side else 6,5]
+	elif run and side and t-turn_at<.13: cut=[3 if t-turn_at<.05 else 4,5]
+	elif run and dash and side:
+		cut=[int(stride*4.)%16,3]
+		ghost=true
+	elif run: cut=[int(stride*2.7)%16,2 if back else (1 if side else 0)]
+	elif t-skid_at<.34 and side: cut=[clampi(int((t-skid_at)*9.),0,2),5]
+	elif back or side:
+		tex=CAST
+		cut=FRAMES[k][(20 if back else 10)+8]
+	elif gaze>=0: cut=[12+gaze,4]
+	elif fposmod(t+k*.7,3.8)>3.65: cut=[15,4]
+	else: cut=[int(fposmod(t/2.3+k*.37,1.)*12.),4]
+	if tex==MOVE: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
+	oval(x,y-1,px*(21 if ghost else 18),px*4,"40294361")
+	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq*(snap() if pose>=0 else Vector2.ONE))
+	var hop=absf(sin(t*9))*4*px if pose in [1,6,16,22] else 0.
+	var shake=sin(t*40)*1.4*px if pose in [2,14,15,38] else 0.
+	if ghost:
+		image_cell(tex,cut,-24*px,3*px,CW*px,CH*px,Color(1,1,1,.16))
+		image_cell(tex,cut,-12*px,3*px,CW*px,CH*px,Color(1,1,1,.3))
+		for i in 3: draw_rect(Rect2(-px*(38+fposmod(t*90+i*17,26)),-px*(16+i*19),px*(18-i*3),px*1.6),Color(1,1,.95,.75))
+	image_cell(tex,cut,shake,3*px-hop,CW*px,CH*px)
+	var dip=0.
 	if umbrella:
 		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)
 		if back: tip.x=-14*px
