@@ -1,14 +1,7 @@
 extends "res://ink.gd"
 # 이야기 끝에 나오는 네 컷 만화. 칸마다 잘리는 창(Control)을 하나씩 두고 그 안에 그린다.
 # 칸: bg 배경, e 표정(ink.gd의 컷인 번호), text 말풍선, word 효과 글자, fx 덧그림, hit 효과음, mate 짝꿍이 나온다
-const GAGS=[
- [{"bg":"room","e":6,"text":"온다, 온다!","hit":"train"},{"bg":"wind","e":8,"word":"휘이잉!","hit":"whoosh"},{"bg":"gloom","e":9,"text":"…머리 다 망가졌어","hit":"boing"},{"bg":"burst","e":10,"text":"한 번 더!","hit":"tada"}],
- [{"bg":"food","e":7,"text":"앙!","hit":"crunch"},{"bg":"burst","e":8,"word":"앗 뜨거!","fx":"fire","hit":"fire"},{"bg":"gloom","e":11,"word":"호— 호—","fx":"steam","hit":"cry"},{"bg":"warm","e":10,"text":"그래도 하나 더!","hit":"tada"}],
- [{"bg":"room","e":0,"text":"이 정도는 하나도 안 매워","hit":"slurp"},{"bg":"warm","e":4,"text":"…어?","hit":"pop"},{"bg":"burst","e":8,"word":"매워어어!","fx":"fire","hit":"fire"},{"bg":"gloom","e":9,"text":"물… 아니, 김밥…","hit":"boing"}],
- [{"bg":"food","e":6,"text":"딱 3분만 기다리자!","hit":"sparkle"},{"bg":"warm","e":5,"text":"이제… 1분…","hit":"pop"},{"bg":"night","e":5,"word":"쿨… 쿨…","hit":"cricket"},{"bg":"burst","e":11,"word":"퉁퉁 불었어!","fx":"noodle","hit":"cry"}],
- [{"bg":"room","e":6,"text":"나, 멋지게 그려 줘!","hit":"sparkle"},{"bg":"warm","e":3,"word":"쓱쓱 싹싹","mate":true,"hit":"page"},{"bg":"food","e":-1,"word":"완성!","hit":"tada"},{"bg":"burst","e":8,"text":"눈이 너무 작잖아!","hit":"gasp"}],
- [{"bg":"room","e":1,"text":"가을 냄새 좋다~","hit":"chirp"},{"bg":"wind","e":4,"text":"어, 콧등에 낙엽이…","hit":"whoosh"},{"bg":"warm","e":5,"word":"에… 에…","hit":"pop"},{"bg":"burst","e":8,"word":"에취이!","fx":"leaves","hit":"boing"}],
- [{"bg":"room","e":6,"text":"이 정도 계단쯤이야!","hit":"sparkle"},{"bg":"warm","e":4,"text":"헉… 헉…","hit":"pop"},{"bg":"gloom","e":9,"text":"아직… 반이나 남았어?","hit":"boing"},{"bg":"food","e":6,"text":"그래도 서울이 다 보여!","hit":"tada"}]]
+# 내용은 towns.gd의 gags에 마을마다 적는다.
 const GAP=.95
 var game
 var frames=[]
@@ -61,7 +54,7 @@ func _process(_dt):
 		return
 	t=game.t
 	while rung<4 and age(rung)>=0.:
-		if not skip: game.audio.hit(GAGS[game.near][rung].hit,-2)
+		if not skip: game.audio.hit(game.here.gags[game.near][rung].hit,-2)
 		rung+=1
 	var u=game.screen.x
 	var v=game.screen.y
@@ -101,7 +94,7 @@ func rays(on,w,h,one,two,spin):
 		on.draw_colored_polygon(PackedVector2Array([mid,mid+Vector2.from_angle(a)*w,mid+Vector2.from_angle(a+.22)*w]),c(two))
 
 func paint(on,i):
-	var g=GAGS[game.near][i]
+	var g=game.here.gags[game.near][i]
 	var a=maxf(0.,age(i))
 	var w=frames[i].size.x/game.factor
 	var h=frames[i].size.y/game.factor
@@ -111,11 +104,11 @@ func paint(on,i):
 	match g.bg:
 		"room":
 			var span=maxf(w,h*480/118.)
-			on.draw_texture_rect_region(ROOMS,Rect2((w-span)/2,0,span,span*118/480),Rect2(0,game.near*124*HD,480*HD,118*HD))
+			on.draw_texture_rect_region(ROOM[game.town],Rect2((w-span)/2,0,span,span*118/480),Rect2(0,game.near*124*HD,480*HD,118*HD))
 			on.draw_rect(Rect2(0,0,w,h),Color(1,.95,.82,.2))
 		"food":
 			var fh=w*124/168
-			on.draw_texture_rect_region(FOOD,Rect2(0,(h-fh)*.5,w,fh),Rect2(maxi(0,game.near-1)*168*HD,0,168*HD,124*HD))
+			on.draw_texture_rect_region(MEAL[game.town],Rect2(0,(h-fh)*.5,w,fh),Rect2(maxi(0,game.near-1)*168*HD,0,168*HD,124*HD))
 		"burst": rays(on,w,h,"ffd76e","fff0b8",floorf(t*6)*.09)
 		"warm":
 			on.draw_rect(Rect2(0,0,w,h),c("f6c9a8"))

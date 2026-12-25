@@ -115,3 +115,14 @@
 - game/ink.gd: 글꼴을 Jua(OFL)로 바꾸고 bold(), piece()를 추가했다. 거리와 원화는 LINEAR 필터로 그린다.
 - game/life.gd play_around: 화면 안의 아무나 무작위로 반응하고 주인공과 짝꿍이 얼굴 놀이를 한다. 콩트는 드물게(25~45초 간격), 출연자는 무작위.
 - Galmuri 글꼴은 보존만 하고 배포에서 뺐다. 도트 버전은 커밋 13dcced(1.6)에 있다.
+
+## 1.8 · 먹골 (2026-12-25)
+
+- 이유: 소유자가 옆 마을 먹골, 더 만화 같은 그림, 네모로 깨지는 글자와 멈추는 주민 수정을 요청했다.
+- 네모 글자: Jua 글꼴에 … ♪ — 가 없었다. tools/art.py extra_font()가 직접 그린 기호 글꼴 game/fonts/Extra.ttf를 만들고 street.gd가 대체 글꼴로 잇는다. tests/route.gd glyphs()가 모든 .gd 글자를 검사한다.
+- 멈추는 주민: 다리 그림이 초당 8번만 바뀌어 걸음과 어긋났고, 학생은 제자리에서 뛰었다. street.gd stroll()이 간 거리로 걸음을 정한다. 콩트에서 서 있는 사람도 숨 쉬듯 움직인다.
+- game/towns.gd 추가: 마을마다 다른 장소, 대사, 얼굴, 가게 주인, 주민 동선, 차, 네 컷 만화. comic.gd의 GAGS도 여기로 옮겼다.
+- game/street.gd: furnish()가 마을을 새로 놓고 lay_daeheung(), lay_mokgol()이 배치를 맡는다. travel(), arrive(), ride(), draw_trip()이 이동 장면이다. mood_back()은 감정 배경.
+- game/town.gd: base()는 또렷한 바닥(보도, 도로, 횡단보도), ground()와 ground2()는 한 번만 굽는 자잘한 바닥이다. 느린 기기에서는 base도 함께 굽는다. gate()는 옆 동네 안내판.
+- 그림: atlas.png 4096×3024로 넓힘, cast2.png(새 이웃), bust2.png(먹골 주인), rooms2.png, food2.png 추가. paving.png와 road.png는 두 배 크기.
+- 저장 구조와 DB는 그대로다. 두 마을 도장은 따로 모으며 저장하지 않는다.

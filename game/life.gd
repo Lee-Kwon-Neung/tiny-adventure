@@ -56,6 +56,27 @@ const REACT={
  "walker3":[["오늘 세일이래!","voice_granny","star",5,"jump",6],["파가 천 원!","voice_granny","leek",5,"jelly",2]],
  "walker4":[["으아아 늦었다","voice_alba","dust",9,"spin",2],["우당탕!","thud","bread",3,"spin",-15]],
  "walker5":[["허허, 산책 좋지","voice_owner","note",3,"jelly",WAVE],["콩이야 같이 가~","bark","heart",4,"jump",LOVE]],
+ "walker6":[["하나 둘, 하나 둘!","voice_granny","dust",6,"jelly",6],["팔을 더 크게!","voice_granny","star",5,"jump",1]],
+ "walker7":[["퇴근이다…","voice_boss","drop",4,"jelly",4],["앗, 넥타이!","slip","star",4,"spin",2]],
+ "walker8":[["병아리 반이에요!","giggle","note",6,"jump",LOVE],["손 꼭 잡고~","giggle","heart",6,"jelly",1]],
+ "walker9":[["정상이 코앞이야!","voice_owner","star",5,"jump",6],["오이 하나 먹어","voice_owner","leek",3,"jelly",7]],
+ "walker10":[["태! 권!","voice_alba","spark",7,"jump",ROAR],["얍! 얍! 얍!","giggle","star",8,"shake",1]],
+ "walker11":[["쉿, 방금 잠들었어","tap","zed",4,"",BLANK],["까꿍!","giggle","heart",6,"jelly",LOVE]],
+ "walker12":[["후! 후! 하! 하!","voice_alba","drop",6,"jelly",4],["같이 뛸래요?","voice_alba","note",5,"jump",2]],
+ "walker13":[["따르릉~ 지나갑니다","bell","note",5,"jelly",WAVE],["파 떨어진다!","slip","leek",6,"jump",-14]],
+ "gate":[["저쪽이 옆 동네!","tap","star",5,"jelly",6],["걸어서 여행 가자!","sparkle","heart",6,"shake",1]],
+ "rosearch":[["반짝반짝 장미길","sparkle","petal",16,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
+ "rosearch2":[["하트 앞에서 찰칵!","shutter","heart",10,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
+ "tunnel_b":[["장미 향기~","sparkle","petal",10,"shake",LOVE]],
+ "tunnel_f":[["우수수, 꽃잎!","sparkle","petal",18,"jelly",LOVE],["벌도 꽃구경 중","gasp","bee",5,"shake",-14]],
+ "rosebed":[["활짝!","sparkle","petal",12,"jelly",LOVE],["앗, 가시!","zap","star",5,"shake",2]],
+ "canola":[["유채꽃 간질간질","page","petal",9,"jelly",1]],
+ "duck0":[["꽥!","chirp","drop",6,"jump",1],["꽥꽥!!","chirp","feather",7,"spin",-14]],
+ "duck1":[["꽥?","chirp","drop",6,"jump",BLANK],["엄마 저기 있다!","chirp","heart",5,"jelly",LOVE]],
+ "heron":[["…","tap","drop",2,"",BLANK],["물고기 잡았다!","splash","drop",12,"jump",2]],
+ "parasol":[["꿀배 한 입 해요!","voice_granny","star",6,"jelly",6],["데굴데굴…","slip","orange",7,"shake",2]],
+ "wallpaint":[["벽에도 장미가 피었네","sparkle","petal",7,"jelly",6]],
+ "car6":[["초록 버스 왔어요~","bus","dust",7,"jelly",WAVE],["뒷문이요!!","honk","drop",6,"jump",-14]],
  "car0":[["빈 차!","honk","note",3,"jelly",WAVE],["부릉부릉","car","dust",7,"jelly",6]],
  "car1":[["빵빵!","honk","star",3,"jump",2]],"car2":[["덜컹!","thud","box",4,"jump",2],["배추 떨어진다!","thud","leek",6,"jump",-14]],
  "car3":[["출발합니다~","bus","dust",7,"jelly",WAVE],["안녕! 안녕!","giggle","heart",6,"jump",LOVE]],"car4":[["부웅!","car","dust",9,"jelly",2]],
@@ -92,8 +113,21 @@ const SHOP={0:["뽀글뽀글","pop","bubble","옷이 쏙 줄었어!","slip","soc
  9:["어서 오세요~","bell","star","딸랑딸랑","bell","note"],10:["좋은 집 있어요","voice_boss","star","바퀴도 있어요","gasp","fly"],11:["스티커 팡팡","sparkle","star","색종이 비다!","tada","confetti"],
  12:["뜨끈~하다","slurp","steam","바나나우유 최고","slurp","milk"],13:["갓 구운 빵!","sparkle","bread","소금빵 품절!","gasp","bread"],14:["영화 시작해요","tada","confetti","팝콘 폭발!","crunch","corn"],
  15:["누구 창문이야?","giggle","sock","이불 털기~","whoosh","fluff"],16:["딩동댕동~","bell","note","와아 끝났다!","giggle","paper"],17:["창문이 반짝","sparkle","spark","저녁 먹자!","voice_granny","steam"],
- 18:["백반 하나요!","voice_boss","steam","밥 한 그릇 더!","slurp","rice"],19:["빨래 걷어라~","voice_granny","sock","누구 양말이야?","giggle","sock"],20:["회의 끝!","bell","paper","퇴근이다아!!","giggle","confetti"]}
+ 18:["백반 하나요!","voice_boss","steam","밥 한 그릇 더!","slurp","rice"],19:["빨래 걷어라~","voice_granny","sock","누구 양말이야?","giggle","sock"],20:["회의 끝!","bell","paper","퇴근이다아!!","giggle","confetti"],
+ 21:["배가 주렁주렁","sparkle","star","얼굴만 하지?","voice_granny","star"],22:["만두 나왔어요!","slurp","steam","뚜껑 열린다!","whoosh","steam"],23:["한 획, 두 획…","page","paper","먹물 튀었다!","splash","drop"],24:["한 다발 줄까?","sparkle","petal","온통 장미!","sparkle","petal"],25:["따르릉~","bell","note","바퀴 굴러간다!","slip","star"],
+ 26:["위잉, 승강기","arrive","star","창문 닦는 중~","slip","bubble"],27:["보글보글보글","slurp","steam","밥 비벼 먹자!","slurp","rice"],28:["도레미파솔~","giggle","note","태권!","roar","spark"],29:["빨래 걷어라~","voice_granny","sock","저녁 먹자!","voice_granny","steam"],30:["이불 털기~","whoosh","fluff","누구 양말이야?","giggle","sock"]}
 const COLORS={"heart":"ee5f78","star":"ffd257","spark":"ffe27a","drop":"9fd3ea","dust":"d9cbb4","steam":"fffaf0","note":"6f5a9a","petal":"f6a9bd","leaf":"e8925a","fluff":"f6ead2"}
+
+# 마을이 바뀌면 옛 물건에 걸린 일을 모두 잊는다.
+func forget():
+	for list in [springs,pokes,bits,words,later]: list.clear()
+	skit=-1
+	cloud_on=false
+	for a in actors: a.visible=false
+
+func follow_here():
+	trail.clear()
+	buddy.position=game.state.pos+Vector2(-60*game.face,2)
 
 func shine(): return dance>0 or joy>=99.9
 
@@ -108,8 +142,8 @@ func setup(host):
 	bloom=game.add_item("bloom",0,0)
 	bloom.z_index=-3
 
-func say(s,p,size=24,col="fff6dc",life=1.3): 
-	words.append({"s":s,"p":p,"age":0.,"size":size,"col":col,"life":life})
+func say(s,p,size=24,col="fff6dc",life=1.3,talk=false):
+	words.append({"s":s,"p":p,"age":0.,"size":size,"col":col,"life":life+(.35 if talk else 0.),"talk":talk})
 	if words.size()>9: words.pop_front()
 
 func after(secs,what): later.append([t+secs,what])
@@ -199,7 +233,7 @@ func box_of(o):
 			return Vector2(maxf(16,r[2]*.5/FINE),maxf(34,r[3]/FINE))
 		"detail": return Vector2(maxf(22,o.data[1]*.4),o.data[1])
 		"actor": return Vector2(28,86)
-	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
+	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
 
 # 화면에서 누른 곳(동네 좌표)에 가장 앞에 있는 것을 건드린다.
 func poke(p):
@@ -235,7 +269,9 @@ func respond(key,o,p,soft=false):
 	if o!=null: at=Vector2(clampf(p.x,o.position.x-50,o.position.x+50),minf(p.y,o.position.y-24))
 	throw(r[2],at,r[3])
 	if r[2]=="flash" and not soft: game.stage.flash=.5
-	say(r[0],Vector2(at.x,at.y-34),25)
+	# 사람이 하는 말은 말풍선, 물건 소리는 만화 글자
+	var human=o!=null and (o.kind in ["walker","keeper","ladies","npc","hero"] or key in ["cart","car3","car5","car6"])
+	say(r[0],Vector2(o.position.x,o.position.y-box_of(o).y-16) if human else Vector2(at.x,at.y-34),18 if human else 25,"fff6dc",1.3,human)
 	if o!=null:
 		match r[4]:
 			"wake","grin","belly","startle":
@@ -382,11 +418,11 @@ func greet():
 	if game.mode!="walk" or dance>0: return
 	for f in game.folks:
 		var d=f.position-game.state.pos
-		if absf(d.x)>74 or absf(d.y)>46 or f.data[0]==4: continue
+		if absf(d.x)>74 or absf(d.y)>46 or f.data[0] in [4,12,13]: continue
 		if t<greeted.get(f,-1.): continue
 		greeted[f]=t+26
 		f.bow=t
-		say(["안녕하세요!","안녕~","아이고, 산책해?","좋은 날이네!","","허허, 안녕"][f.data[0]],f.position+Vector2(0,-108),20)
+		say(["안녕하세요!","안녕~","아이고, 산책해?","좋은 날이네!","","허허, 안녕","같이 걸어요!","아, 네… 안녕…","안녕하세요오!","어이, 반갑네!","안녕하십니까!","안녕, 쉿!"][f.data[0]],f.position+Vector2(0,-104),18,"fff6dc",1.3,true)
 		if game.moving==0 and game.react_until<t: game.feel(WAVE+int(t*4)%2,1.)
 		cheer(1.2)
 	for f in game.folks:
@@ -449,6 +485,7 @@ func put(i,x,y,face=0,fps=11,rot=0.0,sq=Vector2.ONE):
 	var next=stage_at+Vector2(x,y)
 	if face==0: face=signf(next.x-a.position.x) if absf(next.x-a.position.x)>.05 else signf(a.scale.x)
 	a.position=next
+	if fps==0 and sq==Vector2.ONE and rot==0.: sq=Vector2(1.-.025*sin(t*7+i),1.+.035*sin(t*7+i))
 	a.scale=Vector2(face,1)*sq
 	a.rotation=rot
 	a.t=t
@@ -810,12 +847,25 @@ func _draw():
 		var x=clampf(q.x,half+8,maxf(half+8,game.screen.x-half-8))
 		var y=clampf(q.y-a*16,size+10,game.screen.y-20)
 		if a>w.life-.18: y-=(a-w.life+.18)*90
+		if w.talk:
+			balloon(x,clampf(q.y,58,game.screen.y-20),w.s,size,q.x)
+			continue
 		bold(x,y,w.s,size,w.col,maxi(6,int(size*.27)))
 	# 영혼 가출
 	if game.hero.mood==15 and game.mode=="walk":
 		var q=base+(game.state.pos+Vector2(18+sin(t*3)*5,-66-minf(34.,(t-game.react_until+1.8)*26)))*k
 		var r=pose_cell(game.state.hero,39)
 		draw_texture_rect_region(CAST,Rect2(q.x-26*k,q.y-50*k,52*k,60*k),Rect2(r[0]*HD,r[1]*HD,CW*HD,CH*HD),Color(1,1,1,.88))
+
+# 꼬리 달린 말풍선
+func balloon(x,y,s,size,tip):
+	var w=FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x+24
+	var h=size+17.
+	tip=clampf(tip,x-w/2+16,x+w/2-16)
+	box(x-w/2,y-h,w,h,"fffdf6",3,int(h*.46))
+	poly([tip-7,y-5,tip+6,y-5,tip-3,y+10],"fffdf6")
+	path([tip-7,y-3,tip-3,y+10,tip+6,y-3],K,2.6)
+	txt(x,y-h*.5+size*.36,s,size)
 
 func big(x,y,s,size,col): draw_string(SIGN,Vector2(x-roundf(SIGN.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x/2),y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c(col))
 

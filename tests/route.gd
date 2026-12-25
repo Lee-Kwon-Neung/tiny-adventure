@@ -2,7 +2,80 @@ extends SceneTree
 var error=false
 func _initialize():
 	run.call_deferred()
+# 화면에 나올 수 있는 모든 글자가 글꼴에 있는지. 없으면 게임에서 네모로 깨진다.
+func glyphs():
+	var fonts=[load("res://fonts/Jua.ttf"),load("res://fonts/Extra.ttf")]
+	var missing={}
+	for f in DirAccess.get_files_at("res://"):
+		if not f.ends_with(".gd"): continue
+		for row in FileAccess.get_file_as_string("res://"+f).split("\n"):
+			for ch in row.split("#")[0]:
+				var code=ch.unicode_at(0)
+				if code>127 and not fonts[0].has_char(code) and not fonts[1].has_char(code): missing[ch]=f
+	if missing.size()>0:
+		print("Missing letters ",missing)
+		error=true
+
+func go(a,v):
+	var diff=v-a.state.pos
+	var steps=ceili(diff.length()/4.0)
+	for i in steps: a.attempt(diff/steps)
+	if v.distance_to(a.state.pos)>1:
+		print("blocked ",v," at ",a.state.pos)
+		error=true
+	a._process(.01)
+
+func ride(a,to):
+	if a.mode!="trip": error=true
+	for n in 90: a._process(.05)
+	if a.town!=to or a.mode!="walk":
+		print("Trip failed ",a.town," ",a.mode)
+		error=true
+
+# 동쪽 끝까지 걸어 먹골로 가고, 일곱 곳을 모두 들른 뒤 서쪽 끝으로 돌아온다.
+func neighbour(a):
+	a.life.play_at=1e9
+	a.mode="walk"
+	a.quiet=0.
+	a.state.pos=Vector2(1540,-135)
+	for n in 5: a.attempt(Vector2(4,0))
+	ride(a,1)
+	for v in [Vector2(-1500,-135),Vector2(306,-135),Vector2(306,-160),Vector2(306,-135),Vector2(819,-135),Vector2(819,-150),Vector2(819,-135),Vector2(0,-135),Vector2(0,250),Vector2(-395,250),Vector2(0,250),Vector2(0,430),Vector2(0,520),Vector2(-826,520),Vector2(0,520),Vector2(0,745),Vector2(-760,745),Vector2(0,745),Vector2(0,800),Vector2(430,800),Vector2(430,880),Vector2(430,950)]:
+		go(a,v)
+		if a.near>=0 and not a.near in a.state.stamps:
+			a.visit()
+			for n in 4:
+				a._process(.05)
+				a.advance()
+			for n in 5:
+				if a.mode=="talk": a.advance()
+	print("mokgol stamps ",a.state.stamps," ",a.mode)
+	if a.state.stamps.size()!=7 or a.mode!="album": error=true
+	a.mode="walk"
+	for o in a.obstacles+a.life.things+a.folks+a.traffic:
+		for n in 3: a.life.respond(a.life.key_of(o),o,o.position+Vector2(0,-20))
+		if a.life.key_of(o)!="shop" and not a.life.REACT.has(a.life.key_of(o)):
+			print("No reaction ",a.life.key_of(o))
+			error=true
+	# 주민이 1분 동안 한 번도 멈추지 않는지
+	var last=[]
+	for f in a.folks: last.append(f.position.x)
+	for n in 1200:
+		a.quiet=0.
+		a._process(.05)
+		for i in a.folks.size():
+			if absf(a.folks[i].position.x-last[i])<.5:
+				print("Walker stopped ",i)
+				error=true
+			last[i]=a.folks[i].position.x
+	a.state.pos=Vector2(-1540,-135)
+	for n in 5: a.attempt(Vector2(-4,0))
+	ride(a,0)
+	if a.state.stamps.size()!=a.spots.size(): error=true
+	print("Neighbour town ","FAIL" if error else "OK")
+
 func run():
+	glyphs()
 	for character in [0,1]:
 		var a=load("res://street.tscn").instantiate()
 		root.add_child(a)
@@ -163,6 +236,7 @@ func run():
 		a.update_light(.25)
 		if a.hour!=19.: error=true
 		print("Seasons, rain clearing, idle HUD, 19h ", "FAIL" if error else "OK")
+		neighbour(a)
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")
 	quit(1 if error else 0)

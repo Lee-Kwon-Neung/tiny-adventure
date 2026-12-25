@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.7 인물 굽기: python tools/cast.py  (Pillow, numpy, opencv-python 필요)
+"""1.8 인물 굽기: python tools/cast.py  (Pillow, numpy, opencv-python 필요)
 사자, 토끼, 주민을 코드로 그려 game/toon/cast.png(72×84 좌표를 HD배로 촘촘하게)와 bust.png(대화 컷인)에 저장한다.
 같은 얼굴 함수를 배율만 바꿔 쓰므로 표정을 한 번 고치면 거리와 컷인이 함께 바뀐다.
 화풍: TV 만화 셀화. 굵기가 변하는 붓펜 선, 음영 없는 밝은 단색, 큰 머리와 짧은 팔다리. 모두 자체 디자인이다.
@@ -546,6 +546,86 @@ def npc(c, kind, joy):
     elif kind == 3: c.shape('f3b9b4', P((x+18, 52), (x+36, 56), (x+32, 76), (x+15, 72))); star(c, x+26, 64, 5, 'ffe08a'); c.shape(skin, E(x+19, 72, 4.4, 4.2))
     return c.finish()
 
+# ------------------------------------------------------------ 1.8 새 이웃 여덟과 먹골 가게 주인 (모두 자체 디자인)
+def folk3(kind, step):
+    """0 뽀글머리 파워 워킹, 1 퇴근길 회사원, 2 노란 모자 유치원생 둘, 3 등산 할아버지, 4 태권도 꼬마, 5 아기 업은 엄마, 6 달리는 언니, 7 자전거 아저씨"""
+    c = Cel(CW*DR, CH*DR, DR); ph = step*math.pi/4; sw = math.sin(ph); up = math.cos(ph); fast = kind in (0, 6); b = -(4 if kind == 6 else 2.4)*abs(up); x = 35; hy = 27+b*.9
+    if kind != 7: c.sx, c.sy = 1+.035*abs(sw), 1-.04*abs(sw)
+    def leg(d, x, pant, shoe, y0=63, k=1.0, w=7.4, lift=4):
+        fx = x+sw*8*d*k; up_ = lift*max(0, d*up); c.shape(pant, L(w, (x, y0+b*.5), ((x+fx)/2+1, 69-up_*.3), (fx, 73-up_))); c.shape(shoe, R(fx-4, 75-up_, 11, 5, 2.3))
+    def arm(top, x, y, d, k=6, w=7, bend=0): a = -sw*k*d; h = (x+a+3, y+12+b-bend*abs(sw)); c.shape(top, L(w, (x, y+b), (x+a*.5, y+6+b))); c.shape(SK, L(4.4, (x+a*.6, y+8+b), h), E(h[0], h[1], 3, 2.9)); return h
+    if kind == 0:
+        arm('e0567a', x-3, 50, -1, 12, bend=7); leg(-1, x, '6a5a8a', 'fbf6ea', k=1.3); leg(1, x, '6a5a8a', 'fbf6ea', k=1.3); c.shape('ee7f9a', R(x-15, 42+b, 31, 26, 11)); [c.fill(c.mask(E(x+q, w+b, 2, 2)), z) for q, w, z in ((-8, 50, 'ffe08a'), (1, 47, 'fbf6ea'), (8, 54, 'ffe08a'), (-3, 60, 'fbf6ea'), (6, 63, 'ffe08a'))]; arm('ee7f9a', x+1, 50, 1, 13, bend=8)
+        fx = x+3; c.shape('4a3a40', *[E(fx+q, hy+w, 6.4, 6) for q, w in ((-14, 2), (-16, -5), (-12, -11), (-5, -15), (3, -16), (10, -13), (-14, 9))]); c.shape(SK, R(fx-13, hy-9, 28, 24, 11.5)); c.shape('4a3a40', *[E(fx+q, hy-9, 5, 4.4) for q in (-9, -2, 5, 11)]); c.shape('8fd0c0', R(fx-4, hy-9, 24, 4, 2)); c.lit('8a76a8', R(fx-2, hy-4, 17, 7, 3)); c.pen([(fx+1, hy-2), (fx+4, hy-2)], 'd9cfe8', 1.4); c.fill(c.mask(E(fx-4, hy+7, 3.2, 2.1)), 'ef9a86'); c.arc(fx+5, hy+3, 1.8, 1.5, -60, 120); c.shape('c8434a', E(fx+5, hy+10, 3.4, 2.2))
+    if kind == 1:
+        hy -= 3; leg(-1, x, '4f5670', '5a4640', 62, 1.1, 6.4); leg(1, x, '4f5670', '5a4640', 62, 1.1, 6.4); c.shape('6b7596', R(x-10, 40+b, 21, 28, 7)); c.shape('fbf6ea', P((x+4, 41+b), (x+11, 41+b), (x+9, 52+b))); c.shape('d9584e', P((x+7, 42+b), (x+10, 44+b), (x+12+3*sw, 56+b), (x+8+3*sw, 57+b))); h = arm('6b7596', x-1, 48, 1, 7, 6.4); c.shape('8a5f48', R(h[0]-8, h[1]+1, 17, 12, 2)); c.pen([(h[0]-3, h[1]+1), (h[0]+4, h[1]+1)], 'd9b27c', 1.4)
+        fx = x+2; c.shape(SK, R(fx-12, hy-11, 25, 27, 11)); c.shape('3f3840', E(fx-3, hy-9, 12, 7), R(fx-14, hy-9, 6, 14, 3), P((fx+2, hy-14), (fx+13, hy-9), (fx+4, hy-6))); face(c, fx+1, hy+2, 'dot', m='flat'); [c.arc(q, hy+2, 4, 3.6, 0, 360, '5a5a66', 1.1) for q in (fx-1, fx+8)]; drop(c, fx-16, hy-10+abs(sw)*3, .9)
+    if kind == 2:
+        for d, x0, top, p in ((-1, 21, '7fb4d6', 0), (1, 47, 'f59ab0', 2.4)):
+            s2 = math.sin(ph+p); u2 = -3*abs(math.cos(ph+p)); y = 48+u2
+            for e in (-1, 1): fx = x0+s2*5*e; c.shape('5f6f9a', L(6, (x0, 68), (fx, 74))); c.shape('fbf6ea', R(fx-3, 76, 8, 4, 2))
+            c.shape(top, R(x0-9, 56+u2, 18, 15, 6)); c.shape(SK, R(x0-13, y-12, 27, 23, 11)); c.shape('5a4338', R(x0-13, y-10, 27, 8, 4)) if d < 0 else (c.shape('5a4338', R(x0-14, y-10, 28, 8, 4)), c.shape('5a4338', E(x0-15, y+3, 4.4, 5)))
+            c.shape('ffd44f', E(x0, y-11, 13, 8)); c.shape('ffd44f', R(x0-16, y-9, 33, 4, 2)); face(c, x0+1, y+1.5, 'joy' if d > 0 else 'dot', m='open'); c.shape('ffd44f', R(x0-13, 58+u2, 6, 10, 2))
+        c.shape(SK, L(4, (30, 63), (34, 60), (38, 63)))
+    if kind == 3:
+        c.shape('e08a3c', R(x-24, 40+b, 16, 24, 5)); c.shape('5f8f6a', R(x-25, 36+b, 18, 6, 3)); leg(-1, x, '7a6a58', '8a4a3a', k=.9); leg(1, x, '7a6a58', '8a4a3a', k=.9); c.shape('d9483f', R(x-12, 43+b, 25, 24, 8)); c.pen([(x+4, 45+b), (x+4, 66+b)]); c.fill(c.mask(R(x-11, 53+b, 23, 3)), 'ffd257'); px = x+20+3*sw; c.pen([(px-1, 44+b), (px+3-4*sw, 79)], '8d959a', 2); c.shape('d9483f', L(7, (x, 51+b), (x+10, 54+b))); c.shape(SK, E(px-2, 52+b, 3.2, 3))
+        fx = x+3; c.shape(SK, R(fx-13, hy-10, 27, 25, 11)); c.shape('d3cdd2', R(fx-14, hy-5, 6, 11, 3)); c.shape('5f8f6a', E(fx, hy-10, 14, 9)); c.shape('5f8f6a', R(fx-18, hy-9, 38, 4.4, 2)); c.fill(c.mask(R(fx-13, hy-12, 27, 2.6)), 'ffd257'); face(c, fx+2, hy+2, 'joy'); c.shape('d3cdd2', E(fx+5, hy+11, 6.6, 4)); c.arc(fx+5, hy+8.4, 3, 1.6, 20, 160)
+    if kind == 4:
+        hy += 9; leg(-1, x, 'fbf8ee', SK, 66, 1.1, 8); leg(1, x, 'fbf8ee', SK, 66, 1.1, 8); c.shape('fbf8ee', R(x-12, 50+b, 24, 19, 6)); c.pen([(x-3, 51+b), (x+5, 59+b)], w=1.3); c.shape('ffd257', R(x-12, 61+b, 24, 4, 1)); c.shape('ffd257', L(3, (x+3, 64+b), (x+1-3*sw, 72+b))); h = arm('fbf8ee', x, 55, 1, 13, 7.4, 6); fx = x+2; c.shape(SK, R(fx-14, hy-11, 29, 25, 12)); c.shape('3f3840', E(fx-1, hy-9, 14.5, 7.4), R(fx-15, hy-9, 7, 13, 3)); c.pen([(fx-3, hy-15), (fx-6, hy-20)], w=1.6); face(c, fx+2, hy+2, 'dot', m='open'); c.pen([(fx-3, hy-2.6), (fx+2, hy-1.4)], w=1.6); c.pen([(fx+7, hy-1.4), (fx+12, hy-2.6)], w=1.6)
+    if kind == 5:
+        leg(-1, x+3, '7f8fb0', 'fbf6ea'); leg(1, x+3, '7f8fb0', 'fbf6ea'); c.shape('f6c7cf', E(x-12, 53+b, 11, 13)); c.shape('8fc4b0', R(x-8, 43+b, 24, 24, 8)); c.shape('f6c7cf', L(3.6, (x-6, 60+b), (x+15, 57+b))); c.shape('f6c7cf', L(3, (x-4, 46+b), (x+12, 58+b))); y = 38+b*1.3; c.shape(SK, E(x-15, y, 10, 9)); c.shape('5a4338', P((x-18, y-7), (x-15, y-13), (x-12, y-7))); [c.arc(q, y+1, 1.9, 1.6, 10, 170, INK, 1) for q in (x-18, x-12)]; c.fill(c.mask(E(x-21, y+3, 2, 1.4), E(x-9, y+3, 2, 1.4)), 'ef9a86'); arm('8fc4b0', x+5, 50, 1, 5)
+        fx = x+9; c.shape('7a4f42', E(fx-13, hy-10, 6.4, 6)); c.shape(SK, R(fx-12, hy-10, 27, 25, 11.5)); c.shape('7a4f42', E(fx-1, hy-8, 13.4, 7.4), R(fx-14, hy-8, 7, 13, 3)); face(c, fx+2, hy+2, 'dot', m='smile')
+    if kind == 6:
+        b2 = b; arm('7fc4d6', x-2, 50, -1, 12, 6, 7); leg(-1, x, '4f4a66', 'ff9a5a', k=1.8, w=6.4, lift=11); leg(1, x, '4f4a66', 'ff9a5a', k=1.8, w=6.4, lift=11); c.shape('9adbe6', R(x-9, 43+b2, 21, 23, 8)); c.fill(c.mask(R(x-8, 52+b2, 19, 3)), 'fffaf0'); arm('9adbe6', x+1, 50, 1, 13, 6, 8); fx = x+6; c.shape('b5703f', P((fx-10, hy-12), (fx-27, hy-9+4*sw), (fx-22, hy+3+3*sw), (fx-11, hy-5))); c.shape(SK, R(fx-13, hy-10, 27, 25, 11.5)); c.shape('b5703f', E(fx-1, hy-8, 14, 8), R(fx-14, hy-8, 6, 11, 3)); c.shape('ff7f98', R(fx-14, hy-9, 28, 3.6, 1.6)); face(c, fx+2, hy+3, 'joy', m='open'); drop(c, fx-18, hy-13, .8)
+    if kind == 7:
+        x, w = 34, 68; [c.arc(q, w, 10, 10, 0, 360, w=2.6) for q in (17, 56)]; [[c.pen([(q, w), (q+9*math.cos(ph*.5+k*1.05), w+9*math.sin(ph*.5+k*1.05))], 'a9a4a8') for k in range(6)] for q in (17, 56)]; c.pen([(17, w), (28, 55), (48, 55), (56, w)], '4f9fc0', 3); c.pen([(28, 55), (34, 69), (48, 55)], '4f9fc0', 3); c.pen([(48, 55), (46, 46), (52, 46)], w=2.4); c.shape('5a5054', R(21, 51, 13, 4, 2)); c.shape('e3c48f', R(50, 44, 17, 12, 2)); c.shape('8ec07c', L(2.6, (56, 44), (58, 35)), L(2.6, (60, 44), (64, 37)))
+        for d in (-1, 1): px, py = 34+5*math.cos(ph)*d, 69+5*math.sin(ph)*d; c.shape('7a8f6a', L(6.4, (28, 51), (39, 56+d), (px, py-3))); c.shape('6a4a3a', R(px-4, py-2, 10, 4, 2))
+        c.shape('f0c04f', R(18, 30, 22, 23, 8)); c.shape('f0c04f', L(6.4, (32, 36), (42, 42))); c.shape(SK, L(4, (42, 42), (48, 46)), E(49, 46, 3, 2.8)); fx, hy = 34, 17; c.shape(SK, R(fx-13, hy-9, 27, 24, 11)); c.shape('d9584e', E(fx, hy-6, 14.5, 8.6)); [c.pen([(fx+q, hy-13), (fx+q*1.4, hy-5)], 'f7efdf', 1.8) for q in (-6, 0, 6)]; face(c, fx+2, hy+4, 'joy', m='open'); c.shape('5a4640', E(fx+5, hy+7.6, 4.4, 1.6), line=False)
+    return c.finish()
+
+def npc2(c, kind, joy):
+    """먹골 가게 주인: 0 배 아주머니, 1 만두 사장님, 2 붓글씨 할아버지, 3 꽃집 언니, 4 자전거 아저씨, 5 장미 정원사 할머니"""
+    x, y = MID, 34; skin = ('f6d0a8', 'f0c49a', 'f3d0ac', 'f9dcc0', 'e9b98c', 'f4cfa8')[kind]; top = ('b9c86a', 'fbf6ea', 'e6e0d2', 'f2a9b8', 'f0c04f', '8fb0a0')[kind]
+    hair = ('5a4038', '3f3840', 'e4e0e2', '8a5540', '4a4048', 'dcd6da')[kind]
+    if kind == 0: c.shape(hair, *[E(x+q, y+w, 9, 8.6) for q, w in ((-20, -6), (20, -6), (-22, 6), (22, 6))])
+    if kind == 3: c.shape(hair, R(x-23, y-15, 46, 48, 17))
+    if kind == 5: c.shape('e9d3a0', E(x, y-12, 35, 9)); c.shape(hair, E(x-19, y+4, 7, 9), E(x+19, y+4, 7, 9))
+    if kind == 2: c.shape(hair, E(x-20, y-1, 6, 10), E(x+20, y-1, 6, 10))
+    c.shape(top, R(x-(22 if kind in (0, 1) else 19), 52, 44 if kind in (0, 1) else 38, 40, 11))
+    if kind == 0: c.shape('fbf3e2', R(x-13, 59, 26, 34, 4)); c.pen([(x-11, 60), (x-14, 53)], w=1.4); c.pen([(x+11, 60), (x+14, 53)], w=1.4)
+    if kind == 1: c.shape('d9584e', P((x-9, 53), (x+9, 53), (x, 62))); [c.fill(c.mask(E(x+6, q, 1.4, 1.4)), 'b9aea0') for q in (68, 76)]
+    if kind == 2: c.shape('6f7a8a', P((x-19, 53), (x-6, 52), (x-9, 92), (x-19, 92)), P((x+19, 53), (x+6, 52), (x+9, 92), (x+19, 92))); c.pen([(x-6, 53), (x+2, 62)], w=1.6)
+    if kind == 3: c.shape('6fae90', R(x-13, 60, 26, 34, 4)); [c.pen([(x+d*10, 61), (x+d*13, 53)], '6fae90', 2.4) for d in (-1, 1)]
+    if kind == 4: c.shape('fbf6ea', R(x-19, 66, 38, 5)); c.pen([(x, 54), (x, 92)])
+    if kind == 5: c.shape('f3e6c8', R(x-12, 60, 24, 34, 4)); star(c, x, 74, 5, 'e8566c')
+    c.shape(skin, R(x-20, y-17, 40, 38, (17, 18, 15, 17, 14, 17)[kind])); c.shape(skin, E(x-20, y+3, 3.4, 4.4), E(x+20, y+3, 3.4, 4.4)); c.fill(c.mask(R(x-19, y-2, 38, 10)), skin)
+    if kind == 0: c.shape(hair, *[E(x+q, y+w, 7, 6) for q, w in ((-15, -13), (-6, -17), (5, -17), (15, -13))]); c.shape('e6c56a', R(x-19, y-25, 38, 8, 4)); c.shape('e6c56a', E(x+17, y-27, 5, 4), E(x+22, y-21, 4, 5))
+    if kind == 1: c.shape('fbf6ea', R(x-17, y-26, 34, 14, 3)); c.shape('fbf6ea', E(x-10, y-29, 10, 8), E(x+10, y-29, 10, 8), E(x, y-33, 11, 9)); c.fill(c.mask(R(x-15, y-26, 30, 8)), 'fbf6ea')
+    if kind == 2: c.shape('4a4448', R(x-12, y-31, 24, 15, 3)); c.shape('4a4448', R(x-24, y-19, 48, 4.4, 2)); c.shape(hair, P((x-7, y+15), (x+7, y+15), (x+1, y+36)))
+    if kind == 3: c.shape(hair, E(x-9, y-13, 13, 8), E(x+10, y-14, 11, 7.4)); star(c, x-19, y-13, 5, 'e8566c'); c.fill(c.mask(E(x-19, y-13, 1.6, 1.6)), 'ffe08a')
+    if kind == 4: c.shape('d9584e', E(x, y-15, 22, 12)); c.shape('d9584e', R(x-22, y-14, 44, 5, 2)); [c.pen([(x+q, y-25), (x+q*1.5, y-14)], 'fbf6ea', 2.4) for q in (-7, 0, 7)]; [c.pen([(x+d*20, y-9), (x+d*10, y+20)], '5a5054', 1.4) for d in (-1, 1)]
+    if kind == 5: c.shape(hair, E(x-9, y-13, 11, 5.4), E(x+9, y-13, 11, 5.4)); c.shape('f1dfb2', E(x, y-19, 20, 11)); c.shape('f1dfb2', R(x-34, y-16, 68, 5, 2.5)); c.fill(c.mask(R(x-19, y-20, 38, 4)), 'e8566c')
+    yy = y-1
+    for i, q in enumerate((x-9, x+9)):
+        k = 1 if i == 0 else -1
+        if joy or kind == 5: c.arc(q, yy+1.8, 3.8, 3.8, 200, 340, w=1.4)
+        elif kind == 2: c.arc(q, yy-.6, 3.8, 2.4, 10, 170, w=1.4)
+        else: c.fill(c.mask(E(q, yy, 1.8, 2.6)), INK)
+        if kind == 2: c.shape('f2eef0', E(q-k*1.5, yy-7, 6.4, 2.4), line=False)
+        else: c.pen([(q-4, yy-7+(k if kind == 1 else 0)), (q+4, yy-7-(k if kind == 1 else 0))], INK if kind != 5 else '8a807a', 2.4 if kind in (1, 4) else 1.4)
+        if kind == 3: [c.pen([(q-k*3, yy-2), (q-k*6, yy-4)], w=1.2)]
+    [c.fill(c.mask(E(q, y+8, 4, 2.6)), 'ef9a86') for q in (x-14, x+14)]; c.arc(x, y+4, 2.4, 2, -40, 200, w=1.2)
+    if kind == 4: c.shape('5a4640', R(x-8, y+7, 16, 3.6, 1.6), line=False)
+    if kind == 2: c.shape('f2eef0', E(x-5, y+9, 6, 2.4), E(x+5, y+9, 6, 2.4), line=False)
+    mouth(c, x, y+13, LAUGH if joy else BASE, .85)
+    if joy and kind in (1, 4): [(c.shape(top, L(8, (x+d*17, 60), (x+d*26, 56))), c.shape(skin, E(x+d*28, 49, 5, 4.8))) for d in (-1, 1)]
+    elif kind == 0: c.shape('e6c56a', E(x+20, 68, 12, 11)); c.fill(c.mask(E(x+16, 64, 4, 3)), 'f7e3a4'); c.pen([(x+20, 58), (x+22, 52)], '7d5a3f', 2); c.shape(skin, E(x+12, 74, 4.6, 4.4))
+    elif kind == 1: c.shape('d9b27c', R(x+9, 66, 26, 10, 2)); [c.shape('fffaf0', E(q, 64, 6, 4.6)) for q in (x+16, x+28)]; c.shape(skin, E(x+12, 74, 4.6, 4.4))
+    elif kind == 2: c.shape('a9774f', L(3, (x+22, 80), (x+27, 50))); c.shape(INK, P((x+24, 50), (x+31, 51), (x+29, 38))); c.shape(skin, E(x+23, 72, 4.6, 4.4)); [c.fill(c.mask(E(x-15, y+12, 2.6, 1.8), E(x+11, y-3, 1.4, 1.4)), INK) if joy else None]
+    elif kind == 3: [(c.pen([(x+23, 78), (x+20+q, 60)], '7fae78', 2), c.shape(z, E(x+20+q, 56-abs(q-4)*.4, 6.4, 6)), swirl(c, x+20+q, 56-abs(q-4)*.4, 4.4)) for q, z in ((-3, 'f59ab0'), (11, 'ffd36e'), (4, 'e8566c'))]; c.shape('fbf6ea', P((x+13, 66), (x+34, 66), (x+25, 86))); c.shape(skin, E(x+20, 77, 4.6, 4.4))
+    elif kind == 5: c.pen([(x+18, 72), (x+31, 58)], '8d959a', 3); c.pen([(x+22, 72), (x+34, 63)], '8d959a', 3); c.shape('d9584e', L(4, (x+14, 80), (x+20, 71))); c.shape(skin, E(x+17, 75, 4.6, 4.4))
+    return c.finish()
+
 EX = [(BASE, None), (LAUGH, 'cheer'), (SHOCK, 'gasp'), (POUT, 'cross'), (SWEAT, None), (SLEEPY, None), (SPARK, 'cheer'), (EAT, 'blow')]
 WILD = [(BULGE, 'cheer'), (PALE, None), (HUGE, 'cheer'), (CRY, None), (DIZZY, None), (LOVE, 'cheer'), (BLANK, None), (SMIRK, 'cross'), (ROAR, 'cheer')]          # 망가지는 표정
 STRETCH = {BULGE: (.95, 1.04), HUGE: (1.05, .95), PALE: (.96, 1.0)}
@@ -580,5 +660,11 @@ def main():
                 c = Cel(BW*OS, BH*OS, K*OS, (BW/2-MID*K)*OS, (3-(8 if w == 'lion' else 2)*K)*OS); c.say = c.wink = bool(say); y = (k+say*3)*BH; bust[y:y+BH, i*BW:(i+1)*BW] = settle(hero(w, 0, 8, e, p, c))
         for i in range(12): c = Cel(BW*OS, BH*OS, 3.15*OS, (BW/2-MID*3.15)*OS, 9*OS); c.say = bool(say); y = (2+say*3)*BH; bust[y:y+BH, i*BW:(i+1)*BW] = settle(npc(c, i//2, i % 2))
     Image.fromarray(bust).save(os.path.join(OUT, 'bust.png'))
+    town = np.zeros((H*8, W*8, 4), np.uint8); host = np.zeros((BH*2, BW*12, 4), np.uint8)      # 새 이웃과 먹골 주인
+    for k in range(8):
+        for s in range(8): town[k*H:(k+1)*H, s*W:(s+1)*W] = settle(folk3(k, s))
+    for say in (0, 1):
+        for i in range(12): c = Cel(BW*OS, BH*OS, 3.15*OS, (BW/2-MID*3.15)*OS, 9*OS); c.say = bool(say); host[say*BH:(say+1)*BH, i*BW:(i+1)*BW] = settle(npc2(c, i//2, i % 2))
+    Image.fromarray(town).save(os.path.join(OUT, 'cast2.png')); Image.fromarray(host).save(os.path.join(OUT, 'bust2.png'))
     TONE = keep; print('cast', sheet.shape, 'bust', bust.shape)
 if __name__ == '__main__': main()

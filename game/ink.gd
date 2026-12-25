@@ -97,6 +97,10 @@ const BH=228.0
 const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
 const BUST=preload("res://toon/bust.png")
+const CAST2=preload("res://toon/cast2.png")
+const BUST2=preload("res://toon/bust2.png")
+const ROOM=[ROOMS,preload("res://toon/rooms2.png")]
+const MEAL=[FOOD,preload("res://toon/food2.png")]
 static var FRAMES=[]
 static var ACTORS=[]
 static var DISC

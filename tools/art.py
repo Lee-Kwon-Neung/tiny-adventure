@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.7 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
+"""1.8 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
 가게, 건물, 소품, 차, 나무를 인물과 같은 만화 그림체로 모두 코드로 그려 game/toon/atlas.png에 모은다.
 화풍: 삐뚤한 손맛의 선, 몇 장만 툭툭 그린 벽돌, 두 단계 수채 얼룩, 바랜 색. 상호는 모두 지어낸 것이다.
 밤에 빛나는 유리와 간판은 알파 250으로 표시하고 street.gd의 셰이더가 읽는다. 인물은 tools/cast.py가 맡는다."""
@@ -298,8 +298,8 @@ def plane(h):
 
 # ------------------------------------------------ 차
 def car(k):
-    if k == 3:                                                 # 파란 시내버스
-        c = Cel(178, 80); y = 70; m = c.shape('7fb4cf', R(4, 6, 168, 60, 7)); c.fill(m & c.mask(R(4, 44, 168, 10)), 'f7f1e2'); c.lit('d4ecee', R(10, 14, 150, 22, 3)); [c.pen([(q, 14), (q, 36)], w=2) for q in (34, 58, 82, 106, 134)]; c.lit('4a4448', R(108, 3, 44, 9, 2)); c.shape('d4ecee', R(136, 14, 28, 34, 3)); c.pen([(150, 14), (150, 48)], w=2); c.lit('fff3d2', E(169, 52, 3, 4)); c.shape('d9584e', R(4, 48, 4, 8)); [c.fill(c.mask(E(q, 49, 2.6, 2.6)), 'd9584e') for q in range(20, 120, 14)]; ws = (36, 138)
+    if k in (3, 6):                                            # 파란 시내버스와 초록 동네 버스
+        c = Cel(178, 80); y = 70; m = c.shape('7fb4cf' if k == 3 else '8cc46a', R(4, 6, 168, 60, 7)); c.fill(m & c.mask(R(4, 44, 168, 10)), 'f7f1e2'); c.lit('d4ecee', R(10, 14, 150, 22, 3)); [c.pen([(q, 14), (q, 36)], w=2) for q in (34, 58, 82, 106, 134)]; c.lit('4a4448', R(108, 3, 44, 9, 2)); c.shape('d4ecee', R(136, 14, 28, 34, 3)); c.pen([(150, 14), (150, 48)], w=2); c.lit('fff3d2', E(169, 52, 3, 4)); c.shape('d9584e', R(4, 48, 4, 8)); [c.fill(c.mask(E(q, 49, 2.6, 2.6)), 'd9584e') for q in range(20, 120, 14)]; ws = (36, 138)
     elif k == 2:                                               # 파란 트럭
         c = Cel(122, 76); y = 66; c.shape('6f8fb5', R(4, 34, 74, 20, 2)); c.shape('c39a68', R(12, 16, 26, 18), R(40, 22, 22, 12)); c.shape('7d9cc0', R(76, 12, 40, 44, 7)); c.shape(GLASS, R(86, 18, 25, 17, 4)); c.lit('fff3d2', E(114, 46, 3, 4)); c.pen([(4, 43), (76, 43)], '4f6f95'); ws = (24, 96)
     else:
@@ -400,22 +400,126 @@ def pieces():
 
 def pave():
     """되풀이되는 바닥 두 장: 수채 얼룩이 번진 보도블록과 도로. 이음매가 없다"""
-    W0, H0 = 576, 384; rng = np.random.default_rng(76); fy = np.minimum(np.arange(H0), H0-np.arange(H0))[:, None]/H0; fx = np.minimum(np.arange(W0), W0-np.arange(W0))[None, :]/W0*W0/H0; rad = np.hypot(fy*H0, fx*H0)
+    Z = 2; W0, H0 = 576*Z, 384*Z; rng = np.random.default_rng(76); fy = np.minimum(np.arange(H0), H0-np.arange(H0))[:, None]/H0; fx = np.minimum(np.arange(W0), W0-np.arange(W0))[None, :]/W0*W0/H0; rad = np.hypot(fy*H0, fx*H0)
     def cloud(size): n = np.fft.ifft2(np.fft.fft2(rng.standard_normal((H0, W0)))*np.exp(-(rad*size/H0)**2*2)).real; return n/n.std()
     for name, base in (('paving', 'eadfca'), ('road', 'bdbab8')):
-        k = np.zeros((H0, W0, 3), np.float32)+np.array(cast.rgb(base), np.float32); a = cloud(70); b = cloud(26); k += np.tanh(a*1.4)[..., None]*4.5+np.tanh(b*2)[..., None]*2.2
+        k = np.zeros((H0, W0, 3), np.float32)+np.array(cast.rgb(base), np.float32); a = cloud(70*Z); b = cloud(26*Z); k += np.tanh(a*1.4)[..., None]*4.5+np.tanh(b*2)[..., None]*2.2
         if name == 'paving':
-            big = np.zeros((H0*3, W0*3), np.uint8)
-            for j in range(H0//16):
-                for i in range(W0//36):
+            big = np.zeros((384*6, 576*6), np.uint8); cv2.setNumThreads(1); rec, seg = cv2.rectangle, cv2.line; up = lambda p: (p[0]*2, p[1]*2)
+            for j in range(24):
+                for i in range(16):
                     x, y = i*36+18*(j % 2), j*16; q = rng.random()
-                    if q < .1: cv2.rectangle(big, (x*3+4, y*3+4), (x*3+103, y*3+43), 60, -1)
-                    if rng.random() < .62: cv2.line(big, (x*3+int(rng.integers(0, 14)), y*3+int(rng.integers(-2, 3))), (x*3+108-int(rng.integers(0, 16)), y*3+int(rng.integers(-2, 3))), 150, 3, cv2.LINE_AA)
-                    if rng.random() < .5 and x+36 < W0: cv2.line(big, (x*3+108, y*3+int(rng.integers(0, 8))), (x*3+108+int(rng.integers(-2, 3)), y*3+48-int(rng.integers(0, 12))), 150, 3, cv2.LINE_AA)
+                    if q < .1: rec(big, up((x*3+4, y*3+4)), up((x*3+103, y*3+43)), 60, -1)
+                    if rng.random() < .62: seg(big, up((x*3+int(rng.integers(0, 14)), y*3+int(rng.integers(-2, 3)))), up((x*3+108-int(rng.integers(0, 16)), y*3+int(rng.integers(-2, 3)))), 170, 5, cv2.LINE_AA)
+                    if rng.random() < .5 and x+36 < 576: seg(big, up((x*3+108, y*3+int(rng.integers(0, 8)))), up((x*3+108+int(rng.integers(-2, 3)), y*3+48-int(rng.integers(0, 12)))), 170, 5, cv2.LINE_AA)
             m = cv2.resize(big, (W0, H0), interpolation=cv2.INTER_AREA)[..., None]/255.; k = k*(1-m*.34)+np.array([168, 146, 128], np.float32)*m*.34
         else:
-            for _ in range(60): x, y = int(rng.integers(8, W0-20)), int(rng.integers(6, H0-6)); cv2.line(k, (x, y), (x+int(rng.integers(3, 11)), y+int(rng.integers(-1, 2))), tuple(float(v)-13 for v in cast.rgb(base)), 1, cv2.LINE_AA)
+            for _ in range(110): x, y = int(rng.integers(8, W0-30)), int(rng.integers(6, H0-6)); cv2.line(k, (x, y), (x+int(rng.integers(5, 20)), y+int(rng.integers(-2, 3))), tuple(float(v)-13 for v in cast.rgb(base)), 2, cv2.LINE_AA)
         Image.fromarray(np.clip(k, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, 'toon', name+'.png'))
+
+# ------------------------------------------------ 1.8 옆 마을 먹골
+def rose(c, x, y, r, col='e8566c', leaf=True):
+    """겹겹이 말린 장미 한 송이"""
+    if leaf: c.fill(c.mask(E(x-r*1.05, y+r*.6, r*.6, r*.36), E(x+r*1.05, y+r*.5, r*.6, r*.36)), '7fae78')
+    c.shape(col, E(x-r*.34, y+r*.1, r*.74, r*.7), E(x+r*.36, y+r*.12, r*.72, r*.7), E(x, y-r*.22, r*.72, r*.7))
+    hi = tuple(min(255, v+34) for v in cast.rgb(col)); lo = tuple(max(0, v-46) for v in cast.rgb(col)); c.fill(c.mask(E(x-r*.12, y-r*.3, r*.42, r*.34)), hi)
+    if r > 3: c.arc(x, y-r*.14, r*.34, r*.28, -40, 250, lo, .9); c.arc(x, y+r*.08, r*.72, r*.52, 20, 160, lo, .9)
+def vine(c, pts, r, seed, cols=('e8566c', 'f59ab0', 'fbe3e2'), gap=9):
+    """잎 덩굴을 깔고 장미를 흩뿌린다"""
+    rng = np.random.default_rng(seed); seat = []
+    for i in range(len(pts)-1):
+        (x0, y0), (x1, y1) = pts[i], pts[i+1]; n = max(1, int(math.dist(pts[i], pts[i+1])/gap)); seat += [(x0+(x1-x0)*k/n, y0+(y1-y0)*k/n) for k in range(n)]
+    seat.append(pts[-1]); c.shape('8fbf82', *[E(x+rng.uniform(-2, 2), y+rng.uniform(-2, 2), r*1.5, r*1.25) for x, y in seat])
+    for x, y in seat: c.fill(c.mask(E(x+rng.uniform(-r, r), y-r*.4, r*.6, r*.4)), 'aad79a')
+    for i, (x, y) in enumerate(seat): rose(c, x+rng.uniform(-r*.7, r*.7), y+rng.uniform(-r*.6, r*.6), r*rng.uniform(.55, .82), cols[int(rng.integers(len(cols)))], False)
+def pear(c, x, y, r): c.shape('e6c56a', E(x, y, r, r*.95)); c.fill(c.mask(E(x-r*.3, y-r*.35, r*.36, r*.26)), 'f7e3a4'); [c.fill(c.mask(E(x+a*r, y+b*r, .7, .7)), 'b8923f') for a, b in ((.3, .1), (-.2, .4), (.5, .45), (.05, -.1))]; c.pen([(x, y-r*.8), (x+r*.2, y-r*1.35)], '7d5a3f', 1.4)
+def d_pear(c, x, y, w, h):
+    [c.pen([(x, y+17+r*16), (x+w, y+17+r*16)], 'c9b98f', 2) for r in range(2)]; [pear(c, x+9+i*15, y+10+r*16, 5.6) for r in range(2) for i in range(int((w-6)//15))]
+    for i in range(3): u = x+2+i*(w/3); [pear(c, u+6+j*8, y+h-20-(j % 2)*3, 5) for j in range(3)]; c.shape('c39a68', R(u, y+h-16, w/3-3, 15)); c.pen([(u+2, y+h-8), (u+w/3-6, y+h-8)], '9f7a4d')
+def d_mandu(c, x, y, w, h):
+    for i, q in enumerate((x+w*.27, x+w*.74)):
+        for k in range(3): c.shape('d9b27c', R(q-23, y+h-16-k*13, 46, 12, 2)); c.pen([(q-20, y+h-10-k*13), (q+20, y+h-10-k*13)], 'b08850'); 
+        [(c.shape('fffaf0', E(q+a, y+h-44, 7, 5.4)), c.arc(q+a, y+h-45, 3, 2.4, 190, 350, 'd8c9b0')) for a in (-13, 0, 13)]; [c.pen([(q+a, y+h-54), (q+a+4, y+h-61), (q+a, y+h-68)], 'ffffff', 2) for a in (-8, 7)]
+def d_ink(c, x, y, w, h):
+    for i, t in enumerate(('먹', '봄', '웃음')): q = x+13+i*(w-22)/2.2; c.shape('fffdf4', R(q-10, y+3, 21, 44, 1)); c.shape('8a6a4a', R(q-12, y+1, 25, 3, 1), R(q-12, y+46, 25, 3, 1)); text(c, q, y+(12 if len(t) == 1 else 6), t, '3f383c', 19 if len(t) == 1 else 17, 17)
+    c.shape('a9774f', R(x+4, y+h-14, w-8, 6)); c.shape('4a4448', R(x+16, y+h-20, 20, 7, 2)); [c.shape('8a5f48', L(2, (x+48+i*7, y+h-14), (x+50+i*7, y+h-29))) for i in range(4)]; [c.shape('3f383c', E(x+50+i*7, y+h-30, 1.8, 3)) for i in range(4)]
+def d_rose(c, x, y, w, h):
+    for r in range(2):
+        for i in range(int((w-6)//17)): u = x+10+i*17+r*4; v = y+30+r*28; c.shape(('9fc6d6', 'f1e6d0')[(i+r) % 2], P((u-6, v), (u+6, v), (u+4, v+11), (u-4, v+11))); [rose(c, u+a, v-4-b, 4.6, ('e8566c', 'f59ab0', 'ffd36e', 'fbe9ea')[(i+r+k) % 4], False) for k, (a, b) in enumerate(((-4, 0), (4, 1), (0, 6)))]
+def d_bike(c, x, y, w, h):
+    for i, (q, col) in enumerate(((x+w*.3, 'e8566c'), (x+w*.72, '4f9fc0'))):
+        b = y+h-12-i*3; [c.arc(q+d*14, b, 9, 9, 0, 360, w=1.8) for d in (-1, 1)]; [c.pen([(q+d*14, b-7), (q+d*14, b+7)], '9a9a98') for d in (-1, 1)]; c.pen([(q-14, b), (q-5, b-15), (q+9, b-15), (q+14, b)], col, 2.6); c.pen([(q-14, b), (q+1, b), (q+9, b-15)], col, 2.6); c.shape('5a5054', R(q-10, b-19, 9, 3, 1)); c.pen([(q+9, b-15), (q+7, b-21), (q+13, b-21)], w=2)
+    [c.arc(x+14+i*22, y+12, 8, 8, 0, 360, '6d6468', 2.4) for i in range(int((w-10)//22))]
+def d_stew(c, x, y, w, h):
+    for i, t in enumerate(('김치', '된장', '부대')): text(c, x+16+i*(w-28)/2, y+2, t, 'b8392f', 17, 15)
+    for q in (x+w*.28, x+w*.74): c.shape('5a4a48', R(q-17, y+h-22, 34, 14, 5)); c.shape('d9573f', E(q, y+h-22, 16, 5)); [c.fill(c.mask(R(q+a, y+h-25, 6, 4, 1)), 'fffaf0') for a in (-9, 3)]; [c.pen([(q+a, y+h-32), (q+a+4, y+h-38), (q+a, y+h-44)], 'ffffff', 2) for a in (-6, 6)]
+SHOPS.update({
+ 21: ('eee6bd','stucco','flat',('배나무집 과일','f2cf5c','5a4a2a'),('b9c86a','f7f1e2'),d_pear,'9a8a4f',('먹골배','fff3d2','8a7a2a')),
+ 22: ('e3c3a3','brick','giwa',('뽀얀 손만두','b8392f','fff2cf'),('d9584e','f7f1e2'),d_mandu,'8a5f48',('만두','ffe08a','b8392f')),
+ 23: ('dccfb4','wood','giwa',('먹향 붓글씨','4a4448','f7eed9'),None,d_ink,'7d5a4a',('서예','f7eed9','4a4448')),
+ 24: ('f8e0e2','stucco','red',('빨간 장미꽃집','fff3ea','c0485a'),('ee8296','fbf3e4'),d_rose,'c0808a',('꽃','fff3d2','c0485a')),
+ 25: ('cfe0e6','tile','flat',('따르릉 자전거','4f8fb0','fbf6ea'),('6f9fbf','f7f1e2'),d_bike,'5f7890',None),
+ 27: ('d8b49a','brick','flat',('보글 찌개집','f0b04c','6f3527'),('c9574c','f7f1e2'),d_stew,'8a4f3c',('찌개','ffe08a','b8392f'))})
+MOK = {21: (262, 272), 22: (258, 286), 23: (252, 280), 24: (256, 278), 25: (252, 262), 27: (258, 284), 26: (264, 452), 28: (262, 356), 29: (250, 338), 30: (256, 296)}
+def glass(w, h):
+    """동일로 네거리의 유리 고층 건물. 저층은 넓게, 위로 네모난 탑이 선다"""
+    c = Cel(w+2, h); base = h-1; m = c.shape('cfd6d8', R(40, 14, w-80, base-14)); c.wash(m, 26, 40, 5); c.shape(CREAM, R(36, 9, w-72, 8, 1)); c.shape('a9b4b8', R(w/2-20, 1, 40, 9, 1))
+    for f in range(8):
+        y = 24+f*32; m = c.shape('8fbccf', R(50, y, w-100, 22, 1)); c.fill(m & c.mask(P((50+f*9, y), (76+f*9, y), (62+f*9, y+22), (36+f*9, y+22))), 'c5e2ea')
+        for i in range(6): (c.lit('ffe7ae', R(51+i*(w-102)/6, y+1, (w-102)/6-1, 20), ) if (i*5+f*3) % 7 < 2 else None)
+        [c.pen([(50+i*(w-100)/6, y), (50+i*(w-100)/6, y+22)]) for i in range(1, 6)]
+    lo = base-168; m = c.shape('e6e2d6', R(6, lo, w-12, 168)); c.wash(m, 27, 34, 6); c.shape(CREAM, R(1, lo-6, w-2, 9, 1)); [art_tree(c, q, lo-6) for q in (22, w-24, w-40)]
+    for f in range(2):
+        y = lo+14+f*46; m = c.shape('7fb0c6', R(16, y, w-32, 34, 2)); [c.fill(m & c.mask(P((30+k*70, y), (52+k*70, y), (34+k*70, y+34), (12+k*70, y+34))), 'b9dae6') for k in range(4)]; [c.pen([(q, y), (q, y+34)], w=1.4) for q in np.arange(16, w-16, (w-32)/7)[1:]]
+        [c.lit('ffe7ae', R(17+(w-32)/7*k, y+1, (w-32)/7-2, 32)) for k in ((1, 5) if f else (3,))]
+    c.lit('4f7f9f', R(w/2-62, base-62, 124, 18, 3)); text(c, w/2, base-60, '묵동 유리빌딩', 'fbf6ea', 16, glow=True); c.lit(LIT, R(16, base-42, w-32, 41)); [c.pen([(q, base-42), (q, base)], w=2) for q in np.arange(16, w, (w-32)/6)[1:6]]; c.shape('8d959a', R(w/2-24, base-40, 48, 39, 1)); c.lit('fff3d2', R(w/2-20, base-37, 18, 36), R(w/2+3, base-37, 18, 36))
+    [pot(c, q, base, bloom='f2cd72') for q in (14, w-14)]; c.wobble(26, .9, 44); return c.image()
+def art_tree(c, x, y): c.shape('8fbf82', E(x, y-6, 7, 7), E(x+5, y-4, 5, 5))
+def plaza(w, h):
+    """층마다 간판이 다닥다닥 붙은 네거리 상가"""
+    c = Cel(w+2, h); base = h-1; m = c.shape('ddd0bd', R(6, 14, w-12, base-14)); c.wash(m, 28, 34, 7); bricks(c, m, 'c2b29c', 28, 26); c.shape(CREAM, R(2, 9, w-4, 8, 1)); c.shape('7fa3bf', R(24, 1, 30, 10, 3))
+    rows = [('솔잎 독서실', '8a6a4a', 'fff2cf'), ('도레미 피아노', 'f2d46a', '5a4436'), ('무지개 미술학원', '6fae90', 'fbf6ea')]; fh = (base-92-24)/3
+    for f, (t, bg, fg) in enumerate(rows):
+        y = 24+f*fh; m = c.shape('a9c7cf', R(16, y, w-46, fh*.5, 1)); [c.lit('ffe7ae', R(17+k*(w-46)/5, y+1, (w-46)/5-2, fh*.5-2)) for k in range(5) if (k*3+f*2) % 5 < 2]; [c.pen([(16+k*(w-46)/5, y), (16+k*(w-46)/5, y+fh*.5)], w=1.4) for k in range(1, 5)]
+        if f == 1: [(c.shape('5a5054', E(40+k*46, y+fh*.4, 3, 2.4)), c.pen([(43+k*46, y+fh*.4), (43+k*46, y+fh*.16)], w=1.4)) for k in range(4)]
+        if f == 2: [c.fill(c.mask(E(30+k*24, y+fh*.26, 5, 5)), q) for k, q in enumerate(('e8566c', 'f0a04c', 'ffd36e', '8fc08a', '7fb4d6', 'b89ad6'))]
+        c.lit(bg, R(12, y+fh*.55, w-40, fh*.36, 2)); text(c, 12+(w-40)/2, y+fh*.55-(0 if fh > 60 else 1), t, fg, 20, glow=True)
+    for i, (t, bg) in enumerate((('치과', '5fb0b8'), ('한의원', '8a9a5f'), ('태권도', 'd9584e'))): vsign(c, w-24, 24+i*fh, t, bg, 'fbf6ea', 19)
+    y = base-90; c.lit('d9584e', R(8, y, w/2-12, 26, 2)); text(c, 8+(w/2-12)/2, y, '바삭 치킨', 'fff2cf', 20, glow=True); c.lit('5f8fb0', R(w/2+4, y, w/2-12, 26, 2)); text(c, w/2+4+(w/2-12)/2, y, '반짝 안경', 'fbf6ea', 20, glow=True)
+    c.lit(LIT, R(14, y+32, w/2-24, 56)); c.lit(LIT2, R(w/2+10, y+32, w/2-24, 56)); [c.shape('e0994a', E(30+k*22, base-24, 8, 6)) for k in range(4)]; [c.pen([(26+k*22, base-30), (28+k*22, base-38)], 'ffffff', 2) for k in range(4)]; [(c.arc(w/2+28+k*30, y+48, 6, 5, 0, 360, w=1.6), c.arc(w/2+42+k*30, y+48, 6, 5, 0, 360, w=1.6)) for k in range(3)]; [c.pen([(w/2+12, y+58), (w-16, y+58)], 'b9b4a6', 2)]
+    door(c, w/2-32, y+30, 24, 59, 'a86a4a'); door(c, w-44, y+30, 26, 59, '5f8096'); c.shape('cfc6b6', R(7, base-5, w-14, 5)); pot(c, 10, base, bloom='e8877a'); c.wobble(28); return c.image()
+def station7(w, h):
+    """7호선 출구: 올리브색 띠와 유리 지붕"""
+    c = Cel(w, h); base = h-1; c.shape('8d959a', P((6, 30), (w-10, 30), (w-4, 40), (2, 40))); c.lit('d9ecec', P((12, 32), (w-15, 32), (w-12, 37), (9, 37))); m = c.shape('c3dde0', R(12, 40, w-26, base-54)); [c.pen([(q, 42), (q, base-14)], '8d959a', 2.4) for q in (12, 40, w-42, w-15)]; c.pen([(17, 100), (35, 62)], 'eaf5f4', 2)
+    c.lit(LIT, P((34, base-12), (44, 64), (w-46, 64), (w-36, base-12))); [c.pen([(44-i*1.6, 72+i*8), (w-46+i*1.6, 72+i*8)], 'c0a478', 2) for i in range(7)]; [c.pen([(q1, 68), (q2, base-14)], '6f6a66', 2.6) for q1, q2 in ((48, 38), (w-50, w-40))]
+    c.lit('6f7a2e', R(20, 42, w-42, 21, 2)); text(c, w/2+6, 42, '먹골역', 'fff8dc', 18, glow=True); c.shape('fff8dc', E(34, 52.5, 8, 8)); text(c, 34, 43, '7', '6f7a2e', 16)
+    for q in (6, w-24): m = c.shape('cfc8ba', R(q, base-34, 18, 34, 1)); c.wash(m, int(q), 12)
+    [rose(c, q, base-36, 5) for q in (10, 18, w-20, w-11)]; c.wobble(34, 1); return c.image()
+def pillar7():
+    c = Cel(30, 122); c.shape('4a4448', R(4, 4, 21, 117, 3)); c.lit('8a9638', R(4, 4, 21, 24, 3)); c.fill(c.mask(R(9, 9, 11, 11, 3)), '4a4448'); [c.fill(c.mask(E(q, 21, 1.6, 1.6)), '4a4448') for q in (11, 18)]; c.fill(c.mask(R(11, 11, 7, 4)), 'ffe7ae'); c.shape('8a9638', R(4, 104, 21, 5), line=False); text(c, 14.5, 52, '먹골', 'fff2cf', 15, 17, glow=True); return c.image()
+def mokgol():
+    o = {'prop7_150': station7(158*Q, 150*Q), 'pillar7': pillar7()}
+    def new(n, w, h): c = Cel(w, h); o[n] = c; return c
+    # 길을 가로지르는 장미 아치. 밤에는 전구가 켜진다
+    for n, t in (('rosearch', '장미꽃빛거리'), ('rosearch2', None)):
+        c = new(n, 266, 206); top = [(16+234*i/14, 78-54*math.sin(math.pi*i/14)) for i in range(15)]
+        for x in (16, 250): c.shape('f7f1e2', R(x-4, 74, 8, 130, 2)); c.shape('d8cdb9', R(x-9, 194, 18, 11, 2))
+        c.pen(top, 'f7f1e2', 7); vine(c, [(16, 184), (16, 84)]+top+[(250, 84), (250, 184)], 7, 5 if t else 8)
+        [c.lit('fff0a8', E(x, y+13+3*(i % 2), 3.2, 3.6)) for i, (x, y) in enumerate(top) if i % 14]
+        if t: c.lit('fff7ea', R(62, 40, 142, 27, 8)); text(c, 133, 42, t, 'd0445c', 21); [rose(c, x, 53, 7.6) for x in (62, 204)]
+        else: c.lit('ff8fa4', E(121, 48, 14, 14), E(145, 48, 14, 14), P((108.5, 54), (157.5, 54), (133, 78)))
+    # 장미터널: 뒤쪽 덩굴 벽과 앞쪽 기둥
+    c = new('tunnel_b', 152, 150); [c.shape('b9c4b0', R(x-2.4, 20, 5, 129)) for x in (30, 106)]; c.pen([(0, 92), (152, 92)], 'b9c4b0', 3); vine(c, [(-8, 26), (160, 26)], 9, 11, gap=11); vine(c, [(-8, 58), (160, 58)], 7, 12, gap=13); [vine(c, [(x, 70), (x, 138)], 5, 20+x) for x in (30, 106)]
+    c = new('tunnel_f', 152, 176); [c.shape('dfe6d4', R(x-3, 34, 6, 141, 1)) for x in (76,)]; vine(c, [(-10, 38), (28, 34), (76, 28), (124, 34), (162, 38)], 10, 31, gap=11); vine(c, [(-10, 19), (48, 14), (104, 14), (162, 19)], 9, 32, gap=12); [vine(c, [(x, 52), (x, 88)], 5.4, 33+x) for x in (76,)]; [vine(c, [(x, 158), (x, 167)], 6, 40+x, ('ffd36e', 'fbe3e2')) for x in (76,)]; [c.lit('fff0a8', E(x, y, 3, 3.4)) for x, y in ((14, 53), (34, 50), (54, 47), (98, 47), (118, 50), (138, 53))]
+    c = new('rosebed', 104, 44); c.shape('b9a58c', R(3, 30, 98, 13, 3)); vine(c, [(10, 27), (94, 27)], 9, 51, gap=10); vine(c, [(18, 14), (86, 14)], 7, 52, gap=12)
+    c = new('canola', 104, 40); rng = np.random.default_rng(6); [c.pen([(x, 38), (x+rng.uniform(-3, 3), 16)], '8fb867', 2) for x in range(6, 102, 6)]; c.shape('a8c97a', *[E(x, 33, 7, 6) for x in range(8, 102, 9)]); [c.fill(c.mask(E(x+a, y+b, 2.6, 2.4)), q) for x in range(6, 102, 5) for y in (int(rng.integers(8, 24)),) for a, b, q in ((-2, 0, 'ffd94f'), (2, 1, 'ffe680'), (0, -3, 'ffd94f'))]
+    for n in range(2):
+        c = new(f'duck{n}', 40, 30); c.shape('fffaf0', P((3, 14), (12, 14), (12, 22)), E(17, 20, 12, 7)); c.shape('fffaf0', E(27, 10+n, 6.4, 6)); c.shape('f2a03e', P((32, 9+n), (38, 11+n), (32, 14+n))); c.fill(c.mask(E(28.6, 9+n, 1.2, 1.5)), INK); c.arc(16, 19, 6, 4, 10, 170, 'c9bfae')
+    c = new('heron', 48, 86); [c.pen([(q, 52), (q+1, 84)], '8a7a5f', 2) for q in (20, 27)]; c.shape('f4f6f6', P((2, 48), (14, 36), (14, 52)), E(23, 44, 13, 10)); c.shape('f4f6f6', L(5, (32, 40), (28, 26), (34, 14))); c.shape('f4f6f6', E(35, 11, 6, 5)); c.shape('f0b04c', P((40, 9), (47, 12), (40, 13))); c.fill(c.mask(E(37, 10, 1.2, 1.3)), INK); c.pen([(31, 8), (22, 5)], w=1.4); c.arc(21, 43, 9, 6, 20, 150, 'b9c4c8')
+    c = new('parasol', 116, 128); c.shape('8d959a', R(56, 30, 4, 90)); m = c.shape('fbf3e4', P((58, 4), (112, 40), (4, 40))); [c.fill(m & c.mask(P((58, 4), (4+k*18, 41), (22+k*18, 41))), 'e8566c') for k in (0, 2, 4)]; c.shape('c39a68', R(14, 88, 88, 7, 1)); [c.shape('b0875a', R(q, 94, 4, 32)) for q in (18, 94)]; [pear(c, 24+i*14, 80, 7) for i in range(6)]; [pear(c, 31+i*14, 69, 7) for i in range(5)]; c.shape('fffaf0', R(38, 98, 40, 19, 2)); text(c, 58, 98, '꿀배!', 'c0485a', 15)
+    c = new('wallpaint', 118, 60); m = c.shape('d9e8d2', R(2, 6, 114, 53, 1)); c.wash(m, 3, 20, 6); c.shape('b9ad98', R(0, 1, 118, 7, 1)); [rose(c, x, y, 8, q) for x, y, q in ((18, 30, 'e8566c'), (40, 22, 'f59ab0'), (98, 28, 'e8566c'))]; [c.pen([(x, y+7), (x, 57)], '7fae78', 2) for x, y in ((18, 30), (40, 22), (98, 28))]; text(c, 69, 32, '먹골', '4a4448', 24)
+    return {k: v if isinstance(v, Image.Image) else (v.wobble(len(k)+7, .8) or v.image()) for k, v in o.items()}
+def pears(): return [(f'shop{j}', (lambda w, h: {26: lambda: glass(w, h), 28: lambda: plaza(w, h), 29: lambda: flats(w, h, 'c07a64', 33, 4), 30: lambda: flats(w, h, 'e0cba9', 35, 3)}.get(j, lambda: shop(j, w, h))())(round(MOK[j][0]*Q), round(MOK[j][1]*Q))) for j in MOK]
 
 def tower(w, h, k):
     c = Cel(w, h); wall, band = [('eadfca', 'dcaa8e'), ('dfddd4', 'a9b9b9'), ('ecE3d3'.lower(), 'cdb894')][k]; m = c.shape(wall, R(2, 12, w-4, h), R(w*.3, 3, w*.4, 12)); c.wash(m, k, 30, 6); c.fill(c.mask(R(w*.4, 13, w*.2, h)), band)
@@ -445,8 +549,29 @@ def title(parts):
     for d in (0, 6, 13): k.pen([(0+i*21, 58+d+26*math.sin(math.pi*((i*21) % 253)/253)) for i in range(13)], '6a5a62', 1); k.pen([(252+i*10, 58+d+17*math.sin(math.pi*i/12)) for i in range(13)], '6a5a62', 1); k.pen([(374+i*21, 58+d+24*math.sin(math.pi*i/13)) for i in range(14)], '6a5a62', 1)
     sheet.alpha_composite(k.image(False)); sheet.convert('RGB').save(os.path.join(ROOT, 'toon', 'title.png'))
 
+def extra_font():
+    """주아체에 없는 기호(… — · ♪ ♥ → ← ×)를 직접 그려 보탠다. 없으면 화면에 네모로 나온다"""
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    def ring(p, x, y, rx, ry): q = [(round(x+rx*math.cos(-i*math.pi/8)/(1 if i % 2 == 0 else math.cos(math.pi/8))), round(y+ry*math.sin(-i*math.pi/8)/(1 if i % 2 == 0 else math.cos(math.pi/8)))) for i in range(16)]; p.moveTo(q[0]); [p.qCurveTo(q[i], q[(i+1) % 16]) for i in range(1, 16, 2)]; p.closePath()
+    def shape(p, pts): p.moveTo(pts[0]); [p.lineTo(v) for v in pts[1:]]; p.closePath()
+    def arrow(p, d): m = lambda x: x if d > 0 else 800-x; q = [(m(x), y) for x, y in ((90, 330), (90, 430), (430, 430), (430, 590), (720, 380), (430, 170), (430, 330))]; shape(p, q if d > 0 else q[::-1])
+    def make(n):
+        p = TTGlyphPen(None)
+        if n == 'ellipsis': [ring(p, x, 90, 62, 62) for x in (130, 350, 570)]
+        if n == 'emdash': shape(p, [(60, 300), (60, 390), (700, 390), (700, 300)])
+        if n == 'middot': ring(p, 150, 350, 64, 64)
+        if n == 'note': ring(p, 210, 120, 130, 100); shape(p, [(270, 120), (270, 740), (340, 740), (340, 120)]); shape(p, [(300, 740), (560, 600), (560, 480), (300, 610)])
+        if n == 'heart': ring(p, 250, 480, 170, 170); ring(p, 510, 480, 170, 170); shape(p, [(95, 420), (665, 420), (380, 60)])
+        if n == 'right': arrow(p, 1)
+        if n == 'left': arrow(p, -1)
+        if n == 'times': shape(p, [(110, 170), (320, 380), (110, 590), (180, 660), (390, 450), (600, 660), (670, 590), (460, 380), (670, 170), (600, 100), (390, 310), (180, 100)])
+        return p.glyph()
+    use = {'ellipsis': (0x2026, 700), 'emdash': (0x2014, 760), 'middot': (0xB7, 300), 'note': (0x266A, 620), 'heart': (0x2665, 760), 'right': (0x2192, 800), 'left': (0x2190, 800), 'times': (0xD7, 780)}; order = ['.notdef', 'space']+list(use)
+    b = FontBuilder(1000, isTTF=True); b.setupGlyphOrder(order); b.setupCharacterMap({32: 'space', **{v[0]: k for k, v in use.items()}}); b.setupGlyf({n: make(n) for n in order}); b.setupHorizontalMetrics({n: (use[n][1] if n in use else 300, 0) for n in order}); b.setupHorizontalHeader(ascent=800, descent=-200); b.setupNameTable({'familyName': 'TinyExtra', 'styleName': 'Regular'}); b.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200); b.setupPost(); b.save(os.path.join(ROOT, 'fonts', 'Extra.ttf'))
+
 def main():
-    os.makedirs(os.path.join(ROOT, 'toon'), exist_ok=True)
+    extra_font(); os.makedirs(os.path.join(ROOT, 'toon'), exist_ok=True)
     W = lambda v: round(v*Q); parts = []
     for j, (_, _, w, h) in enumerate(FACADES):
         w, h = W(w), W(h)
@@ -460,9 +585,9 @@ def main():
     for h in (150, 190, 236): parts.append((f'pine_{h}', pine(W(h))))
     for i, (w, h) in enumerate(((44, 92), (96, 30), (60, 60))): parts.append((f'ivy{i}', ivy(w, h, i+3)))
     for k in range(3): parts.append((f'tower{k}', tower(W(118), W(236-k*34), k)))
-    for k in range(6): parts.append((f'car{k}', car(k)))
-    parts += list(dets().items())+list(pieces().items()); pave(); title(parts); parts.sort(key=lambda p: -p[1].height)
-    SW = 3072; x = y = row = 0; at = {}
+    for k in range(7): parts.append((f'car{k}', car(k)))
+    parts += list(dets().items())+list(pieces().items()) ; pave(); title(parts); parts += list(mokgol().items())+pears(); parts.sort(key=lambda p: -p[1].height)
+    SW = 4096; x = y = row = 0; at = {}
     for n, im in parts:
         if x+im.width+2 > SW: x, y, row = 0, y+row+2, 0
         at[n] = (x, y, im.width, im.height, im); x += im.width+2; row = max(row, im.height)
@@ -470,7 +595,7 @@ def main():
     for x, y, w, h, im in at.values(): sheet.paste(im, (x, y))
     sheet.save(os.path.join(ROOT, 'toon', 'atlas.png')); sizes = {}
     for n in at:
-        if '_' in n and not n.startswith('b_'): a, b = n.rsplit('_', 1); sizes.setdefault(a, []).append(int(b))
+        if '_' in n and n.rsplit('_', 1)[1].isdigit(): a, b = n.rsplit('_', 1); sizes.setdefault(a, []).append(int(b))
     with open(os.path.join(ROOT, 'cells.gd'), 'w', encoding='utf8', newline='\n') as f:
         f.write('# tools/art.py가 만든다. 직접 고치지 않는다.\nconst AT={\n'+''.join(f'"{n}":[{at[n][0]},{at[n][1]},{at[n][2]},{at[n][3]}],\n' for n in sorted(at))+'}\nconst HEIGHTS={\n'+''.join(f'"{k}":{sorted(v)},\n' for k, v in sorted(sizes.items()))+'}\n')
     print('atlas', sheet.size, len(at), 'cells')

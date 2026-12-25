@@ -78,7 +78,7 @@ func hit(n,db=0.0,pitch=1.0):
 func pick():
 	if game.mode=="select": return "title"
 	if party>0: return "finish"
-	if game.mode=="talk" and game.near>=1 and game.near<=4: return "shop"
+	if game.mode=="talk" and game.near>=game.here.shops[0] and game.near<=game.here.shops[1]: return "shop"
 	if game.weather.moisture>.55: return "rain"
 	return "night" if game.night>.6 else "day"
 

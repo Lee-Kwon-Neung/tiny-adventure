@@ -54,17 +54,21 @@ func setup(host):
 		src=mix(src,vec3(.86,.90,1.),snow*lane*stone*(.27+.13*sin(p.y*.16)));
 		COLOR=vec4(src,1.);
 	}""")
+	floor_pass.set_shader_parameter("vehicles",ATLAS)
+	game.view.material=floor_pass
+
+# 마을마다 다니는 차가 다르다.
+func dress():
 	var dims=PackedVector2Array()
 	var regions=PackedVector4Array()
 	var sheet=ATLAS.get_size()
 	for i in 6:
-		var r=Cells.AT["car%d"%i]
+		var r=Cells.AT["car%d"%game.here.cars[i]]
 		dims.append(Vector2(r[2]*(1 if i%2==0 else -1),r[3])/FINE)
 		regions.append(Vector4(r[0]/sheet.x,r[1]/sheet.y,r[2]/sheet.x,r[3]/sheet.y))
-	floor_pass.set_shader_parameter("vehicles",ATLAS)
 	floor_pass.set_shader_parameter("regions",regions)
 	floor_pass.set_shader_parameter("dims",dims)
-	game.view.material=floor_pass
+
 func update_scene(dt):
 	t=game.t
 	var cycle=fposmod(game.elapsed,80.)
@@ -106,12 +110,12 @@ func _draw():
 	var spots=game.spots
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
 	for i in 4:
-		var q=base+(spots[1]+Vector2((-61 if i<2 else 34)+16*(i%2)+sin(t*2+i)*6,-80-fposmod(t*19+i*13,47)))*world_scale
+		var q=base+(spots[game.here.steam]+Vector2((-61 if i<2 else 34)+16*(i%2)+sin(t*2+i)*6,-80-fposmod(t*19+i*13,47)))*world_scale
 		oval(q.x,q.y,5+2*i,4+2*i,"fffaf07a")
 	for i in 11:
 		var sparkle=fposmod(t*.9+i*.61,4.0)
 		if sparkle<.65:
-			var pos=base+Vector2(715+i*17,-330+sin(i*56)*34)*world_scale
+			var pos=base+(spots[1]+Vector2(-85+i*17,-134+sin(i*56)*34))*world_scale
 			star(pos.x,pos.y-sparkle*16,1.0+sin(sparkle*4),"ffde77")
 	if moisture>.01:
 		draw_rect(Rect2(0,0,u,v),Color(.3,.38,.62,.12*moisture))
@@ -153,12 +157,15 @@ func draw_lamps(on):
 	var obstacles=game.obstacles
 	on.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
 	if night>.05:
-		for o in obstacles:
-			if o.kind not in ["pole","cart","shop","station","post","stairs","lamp"]: continue
+		for o in obstacles+game.life.things:
+			if o.kind not in ["pole","cart","shop","station","post","stairs","lamp","thing"]: continue
 			var p=base+o.position*world_scale
 			if p.x< -170 or p.x>u+170 or p.y<0 or p.y>v+310: continue
 			var lamps=[]
 			match o.kind:
+				"thing":
+					if str(o.data[0]).begins_with("rosearch"): lamps=[[-100,-120,70],[-50,-156,80],[0,-160,110],[50,-156,80],[100,-120,70]]
+					elif o.data[0]=="tunnel_f": lamps=[[-50,-128,60],[0,-132,60],[50,-128,60]]
 				"stairs": lamps=[[78,-250,60],[-52,-290,40],[60,-296,40]]
 				"lamp": lamps=[[0,-106,58],[0,-20,190]]
 				"post": lamps=[[0,-205,64]]
@@ -168,7 +175,7 @@ func draw_lamps(on):
 				"shop":
 					var j=o.data[1]
 					var h=game.Town.FACADES[j][3]
-					if j in [15,17,19,7,16,20]: lamps=[[0,-h*.55,120]]
+					if j in [15,17,19,7,16,20,26,28,29,30]: lamps=[[0,-h*.55,120]]
 					else: lamps=[[-14,-h*.16,150],[0,-h*.42,120]]
 					if j==18: lamps=[[-61,-140,52],[4,-140,52],[84,-140,52],[0,-50,150]]
 			for lamp in lamps:
