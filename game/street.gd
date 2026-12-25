@@ -12,6 +12,7 @@ var came_from=Vector2.ZERO
 var metro_t=0.0
 var metro_open=false
 var metro
+var metro_doors
 var offer=""
 # 화면이 동그랗게 닫혔다 열리는 사이에 장소를 바꾼다
 var iris_at=-9.0
@@ -39,10 +40,11 @@ var furnishing=false
 var strollers=[]
 var arches=[]
 var walkers=[]
-# 마을을 오가는 전철 장면
-var trip_at=-9.0
-var trip_to=0
-var trip_dir=1
+# 계단과 버스·지하철
+var climb=preload("res://climb.gd").new()
+var trip=preload("res://trip.gd").new()
+var climbers=[]
+var screens=[]
 var told_edge=-99.0
 var state={"hero":0,"pos":HOME,"stamps":book[0]}
 var layer=Node2D.new()
@@ -270,6 +272,8 @@ func _ready():
 	for i in 5: birds.append(add_item("bird",0,0))
 	hero=add_item("hero",HOME.x,HOME.y,[0,0,1,false,false])
 	furnish()
+	climb.game=self
+	trip.game=self
 	life.setup(self)
 	audio.game=self
 	add_child(audio)
@@ -319,26 +323,6 @@ func furnish():
 	for o in [ground,base_floor,base_copy,border]+greens: o.queue_redraw()
 	floor_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
-func travel(dir):
-	if mode!="walk": return
-	mode="trip"
-	trip_at=t
-	trip_to=1-town
-	trip_dir=dir
-	reset_stick()
-	audio.hit("train",-3)
-
-func arrive():
-	town=trip_to
-	if by_rail:
-		# 전철로 오면 새 동네 승강장에 문이 열린 채로 내린다.
-		metro_t=3.4
-		came_from=Vector2.ZERO
-		state.pos=Vector2(-36,350)
-	else: state.pos=Vector2(-1500*trip_dir,-157 if state.pos.y<0 else 170)
-	settle(trip_dir)
-	audio.hit("arrive")
-
 # 계단으로 역에 들어가고 나온다.
 func iris(what):
 	if t-iris_at<1.: return
@@ -347,46 +331,54 @@ func iris(what):
 	reset_stick()
 	audio.hit("whoosh",-6)
 
+# 출구 계단을 내려가면 대합실로 이어지는 긴 계단 위에서 다시 나타난다.
 func go_down():
-	if indoor or mode!="walk": return
-	came_from=state.pos
+	if indoor or t-iris_at<1.: return
+	var gate=climb.foot
+	came_from=gate
 	iris(func():
 		indoor=true
 		metro_t=7.
-		state.pos=Vector2(-640,10)
 		settle(1)
+		climb.appear("out",.38,1.)
+		camera=state.pos
 		notice("%s역 안이에요. 오른쪽 계단 아래가 승강장!"%here.name))
 
 func go_up():
+	if not indoor or t-iris_at<1.: return
 	iris(func():
 		indoor=false
-		state.pos=came_from if came_from!=Vector2.ZERO else spots[0]+Vector2(0,30)
+		var gate=came_from if came_from!=Vector2.ZERO else obstacles_at()
+		state.pos=gate+Vector2(0,30)
 		settle(1)
+		climb.appear("exit",.95,-1.,gate)
+		camera=state.pos
 		notice("다시 바깥! 공기 좋다~"))
+
+# 전철로 온 뒤 처음 나가는 출구
+func obstacles_at(): return spots[0]
 
 func settle(way):
 	face=way
 	back=false
 	hero.side=false
 	camera=state.pos
+	climb.kind=""
+	trip.drop()
 	furnish()
 	life.follow_here()
 
 func board():
 	if not metro_open: return
-	mode="trip"
-	trip_at=t
-	trip_to=1-town
-	trip_dir=1
-	by_rail=true
-	reset_stick()
-	audio.hit("door",-3)
+	var best=DOORS[0]
+	for d in DOORS:
+		if absf(d-state.pos.x)<absf(best-state.pos.x): best=d
+	trip.board_train(best)
 
-var by_rail=false
 const DOORS=[-615.,-470.3,-325.7,-181.,-36.3,108.3,253.,397.7]
 # 승강장 열차: 들어와서 문을 열고, 닫고, 떠난다. 모두 15초.
 func run_metro(dt):
-	if not indoor or metro==null: return
+	if not indoor or metro==null or trip.stage=="ride": return
 	var was=metro_t
 	metro_t=fposmod(metro_t+dt,15.)
 	var x=0.
@@ -396,7 +388,15 @@ func run_metro(dt):
 	metro.visible=absf(x)<2100
 	metro_open=metro_t>2.7 and metro_t<9.8
 	metro.powder=smoothstep(2.7,3.3,metro_t)*(1.-smoothstep(9.8,10.3,metro_t))
+	metro_doors.position.x=x
+	metro_doors.visible=metro.visible
+	if metro_doors.powder!=metro.powder or absf(x)>1.: metro_doors.powder=metro.powder
+	for o in screens:
+		if (o.powder>.5)!=(metro.powder>.5):
+			o.powder=metro.powder
+			o.queue_redraw()
 	metro.queue_redraw()
+	metro_doors.queue_redraw()
 	var below=state.pos.y>250
 	if was>metro_t: audio.hit("brake",-4 if below else -14)
 	if was<2.7 and metro_t>=2.7 or was<9.6 and metro_t>=9.6: audio.hit("door",-5 if below else -16)
@@ -405,48 +405,62 @@ func run_metro(dt):
 # 지금 자리에서 할 수 있는 이동
 func find_offer():
 	if indoor:
-		if state.pos.x<-560 and state.pos.y<80: return "밖으로 나가기"
+		if climb.kind!="": return ""
+		if state.pos.x<-520 and state.pos.y<80: return "밖으로 나가기"
 		if state.pos.y>300 and metro_open: return "전철 타기"
 		return ""
+	if climb.kind!="": return ""
+	if trip.nearest()!=null: return "버스 타기"
 	for o in obstacles:
 		if o.kind=="station" and absf(o.position.x-state.pos.x)<76 and state.pos.y>o.position.y-4 and state.pos.y<o.position.y+62: return "역 안으로"
 	return ""
 
 func take_offer():
 	match offer:
-		"역 안으로": go_down()
-		"밖으로 나가기": go_up()
+		"역 안으로":
+			for o in obstacles:
+				if o.kind=="station" and absf(o.position.x-state.pos.x)<76 and absf(o.position.y-state.pos.y)<70: climb.enter("exit",0.,1.,o.position)
+		"밖으로 나가기": climb.enter("out",1.,-1.)
 		"전철 타기": board()
+		"버스 타기": trip.call_bus()
 
-func ride():
+func ride(dt):
 	if t-iris_at>.42 and iris_do.is_valid():
 		var what=iris_do
 		iris_do=Callable()
 		what.call()
-	if mode!="trip": return
-	if town!=trip_to and t-trip_at>.6: arrive()
-	if t-trip_at>3.1:
-		mode="walk"
-		by_rail=false
-		notice("어서 와요, 여기는 %s!"%here.name)
-		feel(6,1.6)
+	trip.run(dt)
 
 # 역 안. 대흥은 섬 모양 승강장, 먹골은 대합실에 운동방이 있다.
 func lay_station():
-	for r in [Rect2(-900,78,1402,252),Rect2(622,78,400,252)]: blocks.append(r)
-	add_item("thing",-700,-58,["outstair"])
-	add_item("thing",562,352,["escal"])
+	for r in [Rect2(-900,78,1800,252),Rect2(394,2,168,90),Rect2(596,330,96,68)]: blocks.append(r)
+	for k in ["hall","out"]:
+		add_item("flight",0,-1500,[k]).z_index=-1
+		add_item("flightrail",0,381 if k=="hall" else 31,[k])
+	climbers.clear()
+	for i in 2:
+		var w=add_item("walker",0,0,[[1,7],[8,9]][town][i])
+		w.data=[[1,7],[8,9]][town].slice(i,i+1)
+		w.set_meta("s",.2+i*.45)
+		w.set_meta("way",1-i*2)
+		climbers.append(w)
 	for i in 3: add_item("thing",-360,-34+i*40,["pass"])
 	var things=[["booth",-510,-60],["metromap",-210,-60],["vend",-70,-60],["vend",0,-60]]
 	if town==0: things+=[["mbench",130,-56],["locker",280,-60],["mbench",680,-56],["bench",-600,372]]
 	else: things+=[["gymsign",300,-60],["cycle",190,-58],["cycle",290,-58],["weights",400,-58],["locker",690,-60],["stools",120,-30]]
-	things+=[["mbench",-560,346],["vend",-250,344],["mbench",30,346],["metromap",180,344],["mbench",330,346]]
+	# 문 앞을 막지 않게 의자는 승강장 앞쪽에 둔다.
+	things+=[["mbench",-560,440],["vend",-253,344],["mbench",-60,440],["mbench",330,440]]
 	for a in things: add_item("thing",a[1],a[2],[a[0]])
 	metro=add_item("metro",0,318)
 	metro.z_index=-3
-	for i in 8: add_item("psd",DOORS[i],330).z_index=-2
-	for a in [[-350,-170],[690,-170],[-400,196],[40,196],[380,196]]: add_item("hang",a[0],a[1]).z_index=-1
-	add_item("cat",470,60)
+	metro_doors=add_item("metrodoor",0,318)
+	metro_doors.z_index=-2
+	screens.clear()
+	for i in 8:
+		screens.append(add_item("psd",DOORS[i],330))
+		screens[-1].z_index=-2
+	for a in [[-350,-170],[620,-170],[-400,196],[40,196],[380,196]]: add_item("hang",a[0],a[1]).z_index=-1
+	add_item("cat",250,56)
 	add_item("keeper",460,-40)
 
 func lay_daeheung():
@@ -480,7 +494,8 @@ func lay_daeheung():
 	add_item("worker",-1080,470,[3])
 	add_item("worker",-420,508,[2])
 	# 북동쪽 언덕 골목으로 오르는 계단
-	add_item("stairs",1040,-602)
+	var stairs_at=add_item("stairs",1040,-602)
+	stairs_at.z_index=-1
 	blocks.append(Rect2(953,-700,174,100))
 	blocks.append(Rect2(-2400,1000,4800,60))
 	# 산울타리, 난간, 신호등, 볼라드 같은 대흥역 소품. 길을 막지 않는 그림이다.
@@ -698,7 +713,7 @@ func _input(e):
 				if near<0 and offer!="": take_offer()
 				else: visit()
 		elif e.keycode==KEY_Q and mode=="walk" and offer!="": take_offer()
-		elif e.keycode==KEY_ESCAPE and mode!="select":
+		elif e.keycode==KEY_ESCAPE and mode not in ["select","trip"]:
 			mode="walk"
 			reset_stick()
 		elif e.keycode==KEY_F and mode=="walk": life.poke(state.pos+Vector2(face*52,-14))
@@ -714,13 +729,12 @@ func _input(e):
 	elif e is InputEventMouseMotion and joy==-1: stick=((e.position/factor-origin)/47).limit_length()
 
 func attempt(v):
+	if climb.kind!="" or trip.busy(): return
 	var p=state.pos+v
+	if climb.catch(p,v): return
 	if indoor:
-		if p.x<-742:
-			if p.y<80: go_up()
-			return
-		if p.x>742 or p.y<-48 or p.y>428: return
-		if p.y<334 and p.y>200 and v.y<0 and (p.x<500 or p.x>624):
+		if p.x<-606 or p.x>820 or p.y<-48 or p.y>428: return
+		if p.y<334 and p.y>200 and v.y<0:
 			for d in DOORS:
 				if metro_open and absf(p.x-d)<34: board()
 			return
@@ -733,13 +747,16 @@ func attempt(v):
 		return
 	if p.y<-922 or p.y>here.south: return
 	if abs(p.x)>1550:
-		# 동네 끝까지 걸어가면 전철을 타고 옆 마을로 간다.
-		if absf(p.y)<700: travel(signf(p.x))
+		# 옆 동네는 걸어서 못 간다.
+		if t>told_edge:
+			told_edge=t+9
+			notice("%s까지 걷기엔 너무 멀어! 버스나 지하철로~"%Towns.LIST[1-town].name)
+			feel(4,1.3)
 		return
 	for b in blocks:
 		if b.has_point(p):
-			# 출구 계단 쪽으로 걸어 올라가면 역 안으로 들어간다.
-			if v.y<0 and b.size==Vector2(234,53) and absf(p.x-b.position.x-117)<46: go_down()
+			# 출구 계단 쪽으로 걸어가면 역 안으로 내려간다.
+			if v.y<0 and b.size==Vector2(234,53) and absf(p.x-b.position.x-117)<46: climb.enter("exit",0.,1.,b.position+Vector2(117,47))
 			return
 	state.pos=p
 
@@ -758,7 +775,6 @@ func _process(dt):
 	watch_speed(dt)
 	dt=min(dt,.08)
 	t+=dt
-	ride()
 	run_metro(dt)
 	kick=maxf(0.,kick-dt*2.4)
 	var res=get_viewport_rect().size
@@ -768,6 +784,7 @@ func _process(dt):
 	var pixel=maxi(1,roundi(min(res.x/405.0,res.y/720.0) if res.y>res.x else min(res.x/840.0,res.y/495.0)+.2))
 	world_scale=pixel*GRID/factor
 	moving=0
+	ride(dt)
 	if mode=="walk":
 		elapsed+=dt
 		if elapsed>chime_at and sound and abs(state.pos.y)<280:
@@ -776,7 +793,11 @@ func _process(dt):
 		var v=stick
 		if v.length()<.12:
 			v=Vector2(int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))).normalized()
-		if v.length()>.08:
+		if climb.kind!="":
+			climb.step(v,dt)
+			pace=1.
+			held=0.
+		elif v.length()>.08:
 			moving=1
 			intro=0.
 			reels=false
@@ -821,9 +842,6 @@ func _process(dt):
 			if absf(d.x)<210 and absf(d.y)<90 and absf(d.x)>22: hero.gaze=0 if d.x<0 else 1
 		if hero.gaze<0 and fposmod(t,9.)>7.6: hero.gaze=2
 		if fposmod(t+.3,5.)>1.2: life.buddy.gaze=hero.gaze
-	if mode=="walk" and not indoor and absf(state.pos.x)>1290 and t>told_edge:
-		told_edge=t+25
-		notice("조금만 더 가면 %s!"%Towns.LIST[1-town].name)
 	quiet=quiet+dt if mode=="walk" and not moving and joy==-2 else 0.
 	if quiet<=0.: reels=false
 	self_modulate.a=1.-smoothstep(3.8,5.0,quiet) if mode=="walk" and t-iris_at>1. else 1.
@@ -831,17 +849,17 @@ func _process(dt):
 	near=-1
 	for i in (0 if indoor else spots.size()):
 		if state.pos.distance_to(spots[i])<162 and state.pos.y>=spots[i].y-8: near=i
-	var cam_goal=state.pos if mode!="select" else Vector2(611,-149)
+	var cam_goal=state.pos-Vector2(0,hero.lift*.8) if mode!="select" else Vector2(611,-149)
 	# 달릴 때는 앞을 조금 더 비춘다.
 	lead=lerpf(lead,face*88. if hero.dash else 0.,1.-exp(-dt*2.2))
 	if mode!="select": cam_goal+=Vector2(lead,0)
-	if indoor: cam_goal=Vector2(clampf(cam_goal.x,-560,560),clampf(cam_goal.y,-20,330))
+	if indoor: cam_goal=Vector2(clampf(cam_goal.x,-860 if climb.kind=="out" else -560,560),clampf(cam_goal.y,-300 if climb.kind=="out" else -20,330))
 	camera=camera.lerp(cam_goal,1-exp(-dt*9))
 	# Keep movement in world units. Present a pixel grid independently of the HUD.
 	# 원화가 바닥 도트보다 두 배 촘촘하므로 거리 화면도 두 배 크기로 그려 줄인다.
 	var extent=Vector2i((res/pixel).ceil())*fine
 	if scene_pixels.size!=extent: scene_pixels.size=extent
-	view.visible=mode!="select"
+	view.visible=mode!="select" and not trip.covered()
 	# 시작 3초 줌인. 거리 그림과 날씨, 불빛을 주인공 중심으로 함께 키운다.
 	intro=maxf(0.,intro-dt) if mode=="walk" else 0.
 	var zoom=1.0+.42*smoothstep(0.,1.,(3.0-intro)/2.4)*smoothstep(0.,.35,intro) if intro>0 else 1.0
@@ -860,6 +878,7 @@ func _process(dt):
 	base_px=layer.position*pixel/fine/factor
 	hero.visible=mode!="select"
 	hero.position=state.pos
+	climb.dress_hero()
 	for o in obstacles:
 		var d=o.position-state.pos
 		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10,"worker":32}[o.kind]
@@ -904,7 +923,10 @@ func _process(dt):
 		car.rain=weather.moisture
 		car.dark=night
 		if beat: car.queue_redraw()
-		car.modulate.a=.44 if (car.position-state.pos).length()<88 else 1.0
+		car.modulate.a=.44 if (car.position-state.pos).length()<88 and not trip.busy() else 1.0
+		if is_instance_valid(trip.bus) and signf(car.position.y)==signf(trip.bus.position.y):
+			# 정류장에 선 버스와 겹치는 차는 잠시 비켜 준다.
+			car.modulate.a*=smoothstep(250.,360.,absf(car.position.x-trip.bus.position.x))
 	stroll(dt)
 	for i in birds.size():
 		var bird=birds[i]
@@ -955,6 +977,19 @@ func stroll(dt):
 		if step!=f.step or f.rain>.1:
 			f.step=step
 			f.queue_redraw()
+	if indoor:
+		for w in climbers:
+			var q=w.get_meta("s")+w.get_meta("way")*dt*.13
+			if q>1. or q<0.:
+				w.set_meta("way",-w.get_meta("way"))
+				q=clampf(q,0.,1.)
+			w.set_meta("s",q)
+			w.position=climb.at("hall",q)[0]+Vector2(0,-13)
+			w.scale.x=w.get_meta("way")
+			var foot=int(q*80.)%8 if w.get_meta("way")>0 else 7-int(q*80.)%8
+			if foot!=w.step:
+				w.step=foot
+				w.queue_redraw()
 	for o in strollers:
 		if life.springs.has(o): continue
 		var home=o.get_meta("home")
@@ -1053,7 +1088,6 @@ func mood_back(e,guest,y,h,u):
 				oval(q.x+d.x,q.y+d.y,6+i%3*2,6+i%3*2,["ff9db4","ffffff","ffe28a"][i%3])
 			oval(q.x,q.y,5,5,"ffc04a" if i%3!=2 else "ff9db4")
 
-# 옆 마을로 가는 장면. 종이 막이 닫히고 전철이 지나가면 새 동네다.
 func rush(r):
 	if page!=1: return r
 	var a=t-talk_at
@@ -1081,34 +1115,6 @@ func draw_iris(u,v):
 	draw_arc(at,r+full,0,TAU,72,c(K),full*2.,true)
 	if r>4: draw_arc(at,r+3,0,TAU,72,Color("ffd257"),6,true)
 
-func draw_trip(u,v):
-	var a=t-trip_at
-	var cover=smoothstep(0.,.5,a)*(1.-smoothstep(2.55,3.05,a))
-	var next=Towns.LIST[trip_to]
-	for side in 2:
-		var h=v*.5*cover+1
-		var y=0. if side==0 else v-h
-		draw_rect(Rect2(0,y,u,h),Color("ffe3a8" if trip_to else "ffd3c2"))
-		for i in int(u/34)+2:
-			for j in int(h/30)+1: oval(i*34+17*(j%2),(h-12-j*30) if side==0 else y+12+j*30,5,5,"fff4d6")
-		box(0,(h-3 if side==0 else y-3),u,6,K)
-	if cover<.98: return
-	var s=clampf(minf(u/520.,v/430.),.7,1.7)
-	var mid=v*.5
-	bold(u/2,mid-150*s,"다음 역은",int(26*s),"fffaf0",9)
-	bold(u/2,mid-96*s,next.name+"역!",int((62+4*sin(t*9))*s),"ffe08a",18)
-	var top=mid-62*s
-	box(0,top-6,u,152*s+12,K)
-	var span=480*1.24*s*1.0
-	var slide=pow(1.-clampf((a-.55)/1.5,0.,1.),2.)*(u+span)*trip_dir
-	for i in range(-1,int(u/span)+2): draw_texture_rect_region(ROOM[trip_to],Rect2(i*span,top,span,152*s),Rect2(0,7*124*HD,480*HD,122.5*HD))
-	for i in range(-2,int(u/span)+3): draw_texture_rect_region(ROOM[trip_to],Rect2(i*span+slide,top+54*s,span,61*s),Rect2(0,44*HD,480*HD,49*HD))
-	for k in 2:
-		mood=[16,6][k]
-		animal(0,0,k,1.35*s,0,1,false,false,Vector2(u/2+(k*2-1)*62*s,top+(146-absf(sin(t*9+k*1.4))*16)*s)*factor,factor)
-	mood=-1
-	txt(u/2,mid+128*s,"%s  →  %s"%[Towns.LIST[1-trip_to].name,next.name],int(20*s),"8a5a44")
-
 func _draw():
 	paint()
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*factor)
@@ -1124,7 +1130,7 @@ func paint():
 	var cy=v/2
 	var base=base_px
 	if mode=="trip":
-		draw_trip(u,v)
+		trip.draw(self,u,v)
 		return
 	if mode=="walk" and (quiet>=5. or intro>0.35): return
 	if mode=="select":
@@ -1158,7 +1164,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.1",13,"ffda8c")
+		txt(0,264,"v2.2",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""2.1 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
+"""2.2 배경 그리기: python tools/art.py  (Pillow, numpy, opencv-python 필요)
 가게, 건물, 소품, 차, 나무를 인물과 같은 만화 그림체로 모두 코드로 그려 game/toon/atlas.png에 모은다.
 화풍: 삐뚤한 손맛의 선, 몇 장만 툭툭 그린 벽돌, 두 단계 수채 얼룩, 바랜 색. 상호는 모두 지어낸 것이다.
 밤에 빛나는 유리와 간판은 알파 250으로 표시하고 street.gd의 셰이더가 읽는다. 인물은 tools/cast.py가 맡는다."""
@@ -599,6 +599,49 @@ def places21():
     return {k: v if isinstance(v, Image.Image) else (v.wobble(len(k)+9, .7) or v.image()) for k, v in o.items()}
 SKIN_ = 'f4cfa8'
 
+# ------------------------------------------------ 차 안과 큰 버스
+def cabin(bus):
+    """전철과 버스 안 480×240. 창문은 뚫어 두고 게임에서 뒤로 풍경을 흘려보낸다"""
+    W, H = 480, 240; c = Cel(W, H); wall, seat, trim = ('dfe9ea', '5f9ad0', '8fc3dc') if bus else ('efeae0', 'd98a4a', 'c98d3f')
+    m = c.mask(R(0, 0, W, H)); c.fill(m, wall); c.wash(m, 3, 60, 5); m = c.shape('f7f3ea', R(-6, -6, W+12, 32)); [c.lit('fffbe0', R(q, 6, 96, 9, 4)) for q in range(12, W, 120)]
+    for i, q in enumerate(range(18, W, 80)):                    # 천장 광고
+        if not bus and i % 3 == 2: continue
+        c.shape(('fff2c7', 'ffd9d0', 'd5ecd8', 'dbe6f7', 'fbe3b8', 'eadcf2')[i % 6], R(q, 30, 60, 18, 1)); text(c, q+30, 31.5, ('붕어빵 데이', '장미축제', '만두 최고', '책 읽자', '가을 산책', '단짝 할인')[i % 6], '8a5a48', 12)
+    f = c.mask(R(0, 186, W, 60)); c.fill(f, 'b9b2ac' if bus else 'c9c0b4'); c.wash(f, 5, 30, 6); c.pen([(0, 186), (W, 186)], w=2); [c.fill(c.mask(E(q+(y % 3)*7, y, 1.6, 1)), 'a39b95') for y in range(194, H, 9) for q in range(4, W, 23)]
+    c.fill(c.mask(R(0, 122, W, 5)), trim); hole = []
+    if bus:
+        for q in range(8, W, 120):
+            c.shape('8d99a0', R(q-3, 54, 110, 64, 9)); hole.append(R(q+3, 60, 98, 52, 6)); c.shape('8d99a0', R(q+49, 60, 4, 52))
+        for q in range(14, W, 60):                              # 앞을 보고 앉는 두 줄 의자
+            c.shape(seat, R(q, 118, 34, 44, 8)); c.shape('7fb4e0', R(q+4, 122, 26, 14, 5)); c.shape(seat, R(q-2, 152, 46, 13, 5)); c.shape('8d959a', R(q+6, 165, 5, 24), R(q+30, 165, 5, 24)); c.arc(q+17, 118, 9, 6, 180, 360, 'f0c04f', 3)
+    else:
+        for q in (20, 260):
+            c.shape('b9c0c2', R(q-4, 52, 132, 68, 8)); hole.append(R(q+2, 58, 58, 54, 6)); hole.append(R(q+64, 58, 58, 54, 6))
+            c.shape(seat, R(q-8, 124, 140, 34, 6)); [c.pen([(q-8+k*23.3, 127), (q-8+k*23.3, 156)], 'b56d35', 1.4) for k in range(1, 6)]; c.shape('e8a05e', R(q-10, 152, 144, 13, 5)); c.shape('a9a29a', R(q-4, 165, 132, 21))
+        for q in (162, 402):                                    # 출입문
+            c.shape('d9dcda', R(q, 46, 80 if q < 400 else 90, 140, 3)); 
+            for k in (0, 1): c.shape('f0ede4', R(q+3+k*38, 50, 35, 135, 2)); hole.append(R(q+9+k*38, 60, 23, 56, 5))
+            c.fill(c.mask(R(q+2, 182, 76, 4)), 'f0b04c'); c.lit('4a4448', R(q+14, 34, 50, 11, 2)); text(c, q+39, 33.6, '나가는 문', 'ffe08a', 10)
+    c.wobble(81+bus, .8); 
+    for f_ in c.late: f_()
+    c.late = []; m = c.mask(*hole); c.a[c.grow(m, c.lw*1.4) & ~m] = (*INK, 255); c.a[m] = 0
+    return Image.fromarray(cast.settle(c.a, c.em))
+def big_bus():
+    """타고 내리는 큰 버스 300×140. 문 자리는 열려 있고 문짝은 따로 그린다"""
+    c = Cel(300, 140); y = 124; m = c.shape('6faed0', R(6, 10, 286, 106, 12)); c.wash(m, 4, 40, 6); c.fill(m & c.mask(R(6, 74, 286, 15)), 'f7f1e2'); c.fill(m & c.mask(R(6, 104, 286, 12)), '5a93b8'); c.shape('5a93b8', R(40, 3, 70, 9, 3)); c.shape('5a93b8', R(150, 3, 44, 9, 3))
+    for i, q in enumerate((16, 60, 104, 148)):
+        c.lit('d4ecee', R(q, 24, 38, 40, 5)); c.pen([(q+5, 50), (q+17, 28)], 'f4fbfa', 2.4)
+        if i != 2: z = ('e8877a', '8fc08a', '', 'f0c04f')[i]; c.shape(('5a4038', 'cfc8c4', '', '3f3840')[i], E(q+20, 44, 9.5, 9.5)); c.fill(c.mask(E(q+20, 46.5, 7, 6.4)), 'f4cfa8'); [c.fill(c.mask(E(q+20+d, 46, 1, 1.3)), '4a3a40') for d in (-3, 3)]; c.shape(z, R(q+9, 54, 22, 9, 3))
+    c.shape('4f4650', R(196, 22, 40, 92, 3)); c.fill(c.mask(R(200, 26, 32, 78)), 'ffe9b8'); c.fill(c.mask(R(200, 82, 32, 22)), 'd9b88a'); c.shape('c9a074', R(198, 100, 36, 12, 1)); c.pen([(228, 40), (228, 96)], 'f0c04f', 3)
+    c.lit('d4ecee', P((246, 24), (284, 24), (289, 66), (246, 66))); c.shape('4a5a80', E(266, 40, 9, 8)); c.fill(c.mask(E(266, 44, 7, 6)), 'f4cfa8'); [c.fill(c.mask(E(q, 44, 1, 1.3)), '4a3a40') for q in (265, 270)]; c.shape('5f7fb0', R(256, 52, 20, 13, 4)); c.lit('fff3d2', E(288, 94, 4, 6)); c.shape('d9584e', R(6, 88, 5, 12)); c.shape('3f3c44', R(284, 28, 9, 22, 3))
+    [c.fill(c.mask(E(q, 81.5, 3.6, 3.6)), 'd9584e') for q in range(24, 190, 18)]
+    for q in (52, 262): c.shape('5a5054', E(q, y-2, 16, 15)); c.shape('d8d4c8', E(q, y-2, 7.6, 7.2)); c.shape('8d959a', E(q, y-2, 2.6, 2.6))
+    c.wobble(47, .8); return c.image()
+def bus_door():
+    c = Cel(22, 90); c.shape('6faed0', R(1, 1, 18, 86, 1)); c.lit('d4ecee', R(4, 6, 12, 50, 2)); c.fill(c.mask(R(1, 60, 18, 12)), 'f7f1e2'); return c.image()
+def ride():
+    S = Image.new('RGBA', (960, 1240)); S.paste(cabin(False), (0, 0)); S.paste(cabin(True), (0, 480)); S.paste(big_bus(), (0, 960)); S.paste(bus_door(), (620, 960)); S.save(os.path.join(ROOT, 'toon', 'ride.png')); print('ride', S.size)
+
 def pears(): return [(f'shop{j}', (lambda w, h: {26: lambda: glass(w, h), 28: lambda: plaza(w, h), 29: lambda: flats(w, h, 'c07a64', 33, 4), 30: lambda: flats(w, h, 'e0cba9', 35, 3), 31: lambda: stone_office(w, h), 32: lambda: corner_clinic(w, h)}.get(j, lambda: shop(j, w, h))())(round(MOK[j][0]*Q), round(MOK[j][1]*Q))) for j in MOK]
 
 def tower(w, h, k):
@@ -666,7 +709,7 @@ def main():
     for i, (w, h) in enumerate(((44, 92), (96, 30), (60, 60))): parts.append((f'ivy{i}', ivy(w, h, i+3)))
     for k in range(3): parts.append((f'tower{k}', tower(W(118), W(236-k*34), k)))
     for k in range(7): parts.append((f'car{k}', car(k)))
-    parts += list(dets().items())+list(pieces().items()) ; pave(); title(parts); parts += list(mokgol().items())+list(places21().items())+pears(); parts.sort(key=lambda p: -p[1].height)
+    parts += list(dets().items())+list(pieces().items()) ; pave(); ride(); title(parts); parts += list(mokgol().items())+list(places21().items())+pears(); parts.sort(key=lambda p: -p[1].height)
     SW = 4096; x = y = row = 0; at = {}
     for n, im in parts:
         if x+im.width+2 > SW: x, y, row = 0, y+row+2, 0

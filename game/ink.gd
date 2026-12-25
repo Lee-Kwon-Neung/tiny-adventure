@@ -98,6 +98,7 @@ const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
 const BUST=preload("res://toon/bust.png")
 const MOVE=preload("res://toon/move.png")
+const RIDE=preload("res://toon/ride.png")
 const CAST2=preload("res://toon/cast2.png")
 const BUST2=preload("res://toon/bust2.png")
 const ROOM=[ROOMS,preload("res://toon/rooms2.png")]
@@ -124,6 +125,11 @@ var last_mood=-1
 # 몸 개그용 늘이기와 좌우 뒤집기
 var sq=Vector2.ONE
 var mirror=false
+# 계단: lift만큼 위에 그리고, tiny만큼 작아지고, crop보다 높은 곳은 출구 턱에 가린다. dim은 안쪽 그늘.
+var lift=0.0
+var tiny=1.0
+var crop=999.0
+var dim=0.0
 
 func make_cels():
 	if ACTORS.size()>0: return
@@ -151,6 +157,12 @@ func halo(x,y,r,color):
 	draw_texture_rect(HALO,Rect2(x-r,y-r,r*2,r*2),false,color)
 
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
+	if crop<900. and h>crop:
+		# 위쪽을 잘라 낸다.
+		var cut=clampf((h-crop)/h,0.,.98)
+		area=[area[0],area[1]+area[3]*cut,area[2],area[3]*(1.-cut)]
+		h*=1.-cut
+	if dim>0.: shade=shade.darkened(dim)
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0]*HD,area[1]*HD,area[2]*HD,area[3]*HD),shade)
 
 # 걷기 0~7, 서기 8, 눈 감기 9가 앞·옆·뒤 세 줄, 그 아래 두 줄이 표정과 동작이다.

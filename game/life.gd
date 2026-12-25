@@ -78,7 +78,7 @@ const REACT={
  "vend":[["덜컹! 음료수","coin","milk",3,"shake",6],["두 개 나왔다!","coin","milk",7,"jump",-16]],"metromap":[["여기가… 어디지?","page","star",4,"jelly",DIZZY],["다음 역은 먼 나라!","sparkle","star",7,"jelly",6]],
  "mbench":[["엉덩이가 따뜻해","slip","steam",4,"jelly",5]],"locker":[["누구 짐이지?","thud","sock",4,"shake",2],["양말이 나왔다!","pop","sock",8,"jump",-14]],
  "cycle":[["영차영차!","bell","drop",7,"shake",4],["다리가 안 보여!","whoosh","dust",9,"shake",-MELT]],"weights":[["끄으응…","belly","drop",7,"jelly",4],["번쩍! 들었다!","applause","star",10,"jump",ROAR]],
- "gymsign":[["지하철 타기 전에 하나, 둘!","applause","star",7,"shake",6]],"escal":[["한 칸, 두 칸…","tap","star",3,"",4]],"outstair":[["바람이 들어온다","whoosh","leaf",7,"",6]],
+ "gymsign":[["지하철 타기 전에 하나, 둘!","applause","star",7,"shake",6]],
  "gate":[["저쪽이 옆 동네!","tap","star",5,"jelly",6],["걸어서 여행 가자!","sparkle","heart",6,"shake",1]],
  "rosearch":[["반짝반짝 장미길","sparkle","petal",16,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
  "rosearch2":[["하트 앞에서 찰칵!","shutter","heart",10,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
@@ -110,7 +110,7 @@ const REACT={
  "stall":[["뜨끈~한 어묵","slurp","steam",9,"jelly",LOVE],["국물 더 줘요!","slurp","steam",12,"jump",6]],
  "trash":[["윽, 냄새…","gasp","fly",6,"jelly",15],["생쥐다!","boing","dust",7,"jump",-14]],
  "bed":[["활짝!","sparkle","petal",14,"jelly",LOVE],["벌써 봄인가?","sparkle","petal",20,"jelly",6]],
- "shelter":[["버스는 40분 뒤","tap","drop",3,"shake",15],["…안 와요","tap","drop",5,"shake",-MELT]],
+ "shelter":[["곧 버스 와요!","bus","star",5,"jelly",6],["버스다, 버스!","giggle","note",6,"jump",1]],
  "bench":[["삐그덕","slip","dust",4,"jelly",5],["잠깐 쉴까…","voice_owner","zed",4,"jelly",11]],
  "stone":[["…","tap","dust",2,"",BLANK],["…안녕?","tap","dust",2,"",BLANK],["안녕!!","giggle","star",12,"jump",-14]],
  "pampas":[["간질간질","page","fluff",12,"shake",1],["에취이!","boing","fluff",22,"shake",-17]],
@@ -380,6 +380,26 @@ func walk_together(dt):
 	var p=game.state.pos
 	if trail.is_empty() or trail[-1].distance_to(p)>5: trail.append(p)
 	if trail.size()>60: trail.pop_front()
+	if game.climb.kind!="" or game.trip.busy():
+		# 계단과 차에서는 정해진 자리를 따른다.
+		if game.climb.kind!="" and not game.trip.busy(): game.climb.follow(buddy,dt)
+		buddy.data[0]=1-game.state.hero
+		buddy.data[4]=false
+		buddy.idle=0.
+		buddy.t=t
+		buddy.dash=false
+		buddy.umbrella=game.hero.umbrella
+		buddy.cold=game.hero.cold
+		buddy.modulate=game.hero.modulate
+		buddy.mood=-1
+		buddy.mirror=false
+		buddy.gaze=-1
+		buddy.queue_redraw()
+		return
+	buddy.lift=move_toward(buddy.lift,0.,dt*190.)
+	buddy.tiny=move_toward(buddy.tiny,1.,dt)
+	buddy.crop=999.
+	buddy.dim=move_toward(buddy.dim,0.,dt*3.)
 	var goal=trail[maxi(0,trail.size()-13)]
 	var idle=game.quiet>1.6
 	# 서 있을 때는 겹치지 않게 옆에 나란히 선다.

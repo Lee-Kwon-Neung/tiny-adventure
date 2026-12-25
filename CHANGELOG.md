@@ -138,3 +138,13 @@
 - game/town.gd: station_hall()(역 단면), metro(), psd(), turnstile(). 숲길 두 색, 버스 차로, 모자이크 보도.
 - 바람은 leaf_mats 셰이더 여섯 장(자리마다 박자가 다름), 물결은 tide 셰이더. 사각형 하나라 가볍다.
 - tools/art.py: places21()(출구, 분식, 역 소품), homelife()(창문 속 살림), 가게 31~34. atlas.png 4096×3606.
+
+## 2.2 · 탈것과 계단 (2026-12-25)
+
+- 이유: 소유자가 옆 동네는 걸어서 못 가고 버스나 지하철로만(차 안 5초 이상) 가게, 계단 오르내리기를 자연스럽게 해 달라고 했다.
+- game/climb.gd 추가: 계단 네 곳(exit 출구, out 길~대합실, hall 대합실~승강장, hill 언덕). at()이 칸마다 높이를 정하고 follow()가 짝꿍을 몇 칸 뒤에 세운다. 자리에 lift(띄운 높이), tiny(크기), crop(턱에 가림), dim(그늘)을 ink.gd에 더했다.
+- game/trip.gd 추가: 버스와 전철의 타기, 차 안, 내리기를 단계(stage)로 진행하고 차 안을 그린다. RIDE가 차 안 시간. street.gd의 travel(), arrive(), draw_trip()은 없앴다.
+- game/town.gd: flight()와 rail()(옆에서 본 계단), stairwells()(굴과 바닥 구멍), big_bus(), bus_leaf(), metro_doors()(문짝을 열차와 나눠 탄 사람 앞에서 닫힘).
+- 옛 계단은 사람보다 앞에 그려져 주인공을 가렸다. 이제 계단은 뒤, 앞 난간만 앞이다.
+- tools/art.py ride(): 차 안 두 장과 큰 버스, 문짝을 game/toon/ride.png로 굽는다. 이것만 구우려면 tools에서 python -c "import art; art.ride()".
+- 승강장 의자는 문을 막지 않게 앞쪽으로 옮기고 노선도는 뺐다.

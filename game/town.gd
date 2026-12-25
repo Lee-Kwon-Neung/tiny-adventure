@@ -1,4 +1,5 @@
 extends "res://ink.gd"
+const Climb=preload("res://climb.gd")
 
 const ROAD=preload("res://toon/road.png")
 const PAVING=preload("res://toon/paving.png")
@@ -64,6 +65,13 @@ func _draw():
 		"gate": gate()
 		"water": draw_rect(Rect2(-2400,872,4800,136),Color(1,1,1,.8))
 		"metro": metro()
+		"metrodoor": metro_doors()
+		"flight": flight(data[0])
+		"flightrail":
+			var line_=Climb.HALL if data[0]=="hall" else Climb.OUT
+			rail(line_[0]-position+Vector2(0,20),line_[1]-position+Vector2(0,20),Climb.STEPS[data[0]],"6f9fc0")
+		"bigbus": big_bus()
+		"busleaf": bus_leaf()
 		"psd": psd()
 		"hang":
 			cell("hang7" if place else "hang6",0,0)
@@ -161,7 +169,7 @@ func _draw():
 		"walker":
 			walker(data[0])
 		"bird": bird()
-		"hero": animal(0,0,data[0],1.0/GRID,data[1],data[2],data[3],data[4])
+		"hero": animal(0,-lift,data[0],tiny/GRID,data[1],data[2],data[3],data[4])
 
 # 옆 마을 가는 길을 알려 주는 큰 안내판
 func gate():
@@ -172,9 +180,8 @@ func gate():
 	var d=data[1]
 	var push=sin(t*4)*4*d
 	txt(-d*16,-119,data[0]+"역",31,W)
-	txt(-d*16,-101,"걸어가면 옆 동네",14,"ffe9a8")
-	var x=d*64+push
-	poly([x-d*13,-131,x+d*2,-131,x+d*2,-140,x+d*18,-125,x+d*2,-110,x+d*2,-119,x-d*13,-119],"ffd257",2)
+	txt(-d*16,-101,"버스 · 지하철로",14,"ffe9a8")
+	draw_texture_rect_region(RIDE,Rect2(d*62-27,-142+absf(push)*.4,54,25),Rect2(0,960,600,280))
 
 func tiles(tex,r):
 	# 무늬는 두 배로 촘촘하게 그려 두었다.
@@ -284,12 +291,13 @@ func station_hall():
 		for i in 9: box(-780+i*190,floor_y+3,110,7,"fff8dc")
 	# 대합실 바닥
 	box(-900,-60,1800,140,"ded6c8")
-	for i in 31:
+	for i in 30:
 		for j in 3:
 			if (i+j)%2==0: box(-900+i*60,-60+j*46,60,46,"d3cabb")
 	box(-900,-60,1800,4,"b9ae9e")
-	for i in 60: box(-690+i*22,0,18,16,"edb94d")
+	for i in 47: box(-600+i*22,-8,18,14,"edb94d")
 	box(-900,78,1800,18,"8d8378")
+	stairwells(wall)
 	# 선로
 	box(-900,196,1800,136,"57525d")
 	for i in 31: box(-900+i*60,196,8,120,"4c4853")
@@ -297,7 +305,7 @@ func station_hall():
 	box(-900,318,1800,4,"b9b4b0")
 	# 승강장 바닥
 	box(-900,330,1800,150,"d9d2c6")
-	for i in 31:
+	for i in 30:
 		for j in 3:
 			if (i+j)%2: box(-900+i*60,330+j*46,60,46,"cdc5b6")
 	box(-900,330,1800,5,"8d8378")
@@ -305,11 +313,76 @@ func station_hall():
 	box(-900,440,1800,14,"8d8378")
 	txt(-60,-190,["대흥역 대합실","먹골역 대합실"][place],26,"8a6a50")
 	txt(-180,178,["대흥","먹골"][place],34,"6a5a50")
-	for q in [-790,130,560]:
+	for q in [-340,130,560]:
 		box(q-34,-196,68,84,"fffaf0",2)
 		box(q-28,-190,56,50,["f0b04c","f59ab0"][place])
 		oval(q,-160,15,15,"fffaf0")
 		txt(q,-120,["가을 산책","장미 축제"][place],13)
+
+# 대합실에서 길 위로 올라가는 굴과, 승강장으로 내려가는 바닥 구멍
+func stairwells(wall):
+	var a=Climb.OUT[0]
+	var b=Climb.OUT[1]
+	var n=(b-a).normalized()
+	var top=a-n*46
+	draw_colored_polygon(PackedVector2Array([top+Vector2(-6,20),top+Vector2(-6,-6),Vector2(a.x+150,-424),Vector2(b.x+20,-150),Vector2(b.x+20,-20),b+Vector2(-10,20)]),c(wall[0]))
+	draw_line(Vector2(a.x+150,-424),Vector2(-765,-262),c("cfc8bc"),9)
+	draw_line(Vector2(a.x+150,-430),Vector2(-765,-268),c("8d8378"),4)
+	for i in 4: draw_line(a.lerp(b,i*.13)+Vector2(56+i*2,-104),a.lerp(b,i*.13+.06)+Vector2(56+i*2,-104),c("fff8dc"),5)
+	# 길 위 출구: 난간과 이름판
+	box(a.x+146,-492,5,72,"5a5866")
+	for i in 5: line(a.x+152+i*22,-424,a.x+152+i*22,-462,"5a5866",3)
+	line(a.x+150,-462,a.x+246,-462,"5a5866",4)
+	box(a.x+118,-516,96,28,["b5722c","6f7a2e"][place],2,5)
+	txt(a.x+166,-495,["대흥역","먹골역"][place],19,"fffbe8")
+	# 승강장으로 내려가는 구멍
+	var h=Climb.HALL[0]
+	box(h.x+2,4,168,92,"7a7068")
+	box(h.x+2,4,168,14,"655c56")
+	box(h.x+164,4,6,92,"8d8378")
+
+# 옆에서 본 계단. 칸마다 디딤판과 옆면을 그린다. 앞 난간은 따로 앞쪽에 그려 사람이 난간 뒤로 지나간다.
+func flight(kind):
+	var way=Climb.HALL if kind=="hall" else Climb.OUT
+	var n=Climb.STEPS[kind]
+	var a=way[0]-position
+	var b=way[1]-position
+	var w=(b.x-a.x)/n
+	var h=(b.y-a.y)/n
+	var cols=["ece4d4","e0d7c6"]
+	# 옆판
+	poly([a.x,a.y+20,a.x+w,a.y+20,b.x,b.y+20,b.x-w*1.4,b.y+20,a.x,a.y+20+h*2.4],"a59a8c")
+	for i in n:
+		var x=a.x+i*w
+		var y=a.y+(i+1)*h
+		box(x,y-24,w+1,44,cols[i%2])
+		box(x,y+13,w+1,5,"f0c04f" if i%4==0 else "c9bfae")
+		box(x,y+18,w+1,h+10,"b8ad9d")
+		box(x-1,y-24-h,2,h,"8d8378")
+		line(x,y+20,x+w,y+20,"6e6058",1.6)
+		line(x,y+20-h,x,y+20,"6e6058",1.6)
+	rail(a+Vector2(0,-24),b+Vector2(0,-24),n,"86afcb")
+
+func rail(a,b,n,col):
+	for i in range(0,n+1,4):
+		var q=a.lerp(b,float(i)/n)
+		line(q.x,q.y,q.x,q.y-36,col,3)
+	line(a.x-16,a.y-36,a.x,a.y-36,K,7)
+	line(a.x,a.y-36,b.x,b.y-36,K,7)
+	line(b.x,b.y-36,b.x+16,b.y-36,K,7)
+	line(a.x-15,a.y-36,a.x,a.y-36,col,4)
+	line(a.x,a.y-36,b.x,b.y-36,col,4)
+	line(b.x,b.y-36,b.x+15,b.y-36,col,4)
+
+func big_bus():
+	oval(0,-2,172,12,"4d385738")
+	draw_texture_rect_region(RIDE,Rect2(-175,-157,350,163.3),Rect2(0,960,600,280))
+
+# powder: 문이 열린 정도. 닫힌 문짝 두 장이 양쪽으로 접힌다.
+func bus_leaf():
+	for s in [0,1]:
+		var w=18.7*(1.-.84*powder)
+		draw_texture_rect_region(RIDE,Rect2(-18.7 if s==0 else 18.7-w,-129,w,105),Rect2(620,960,42,178))
 
 func turnstile():
 	var r=Cells.AT["gates"]
@@ -321,12 +394,18 @@ const PITCH=124./GRID
 func metro():
 	var r=Cells.AT["train"]
 	for i in range(-2,3): draw_texture_rect_region(ATLAS,Rect2(i*3*PITCH-1.5*PITCH-36.3+PITCH*.0,-r[3]/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
-	var d=Cells.AT["tdoor"]
 	for i in range(-7,8):
 		var x=-36.3+(i)*PITCH-1.5*PITCH+62./GRID
 		if absf(x+position.x)>900: continue
 		box(x-24,-96,48,88,"fff0c8")
 		for q in [-14,12]: box(x+q-1,-96,2,22,"c9bfa8")
+
+# 문짝은 탄 사람 앞에서 닫혀야 하므로 열차와 따로 그린다.
+func metro_doors():
+	var d=Cells.AT["tdoor"]
+	for i in range(-7,8):
+		var x=-36.3+(i)*PITCH-1.5*PITCH+62./GRID
+		if absf(x+position.x)>900: continue
 		for s in [-1,1]: draw_texture_rect_region(ATLAS,Rect2(x+(-24 if s<0 else 0)+s*powder*21,-98,24,92),Rect2(d[0],d[1],d[2],d[3]))
 
 func psd():

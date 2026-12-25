@@ -25,21 +25,47 @@ func go(a,v):
 		error=true
 	a._process(.01)
 
+# 차를 타고 옆 동네에 닿을 때까지. 차 안이 5초 넘게 보이는지도 잰다.
 func ride(a,to):
-	if a.mode!="trip": error=true
-	for n in 90: a._process(.05)
-	if a.town!=to or a.mode!="walk":
-		print("Trip failed ",a.town," ",a.mode)
+	var seen=0.
+	var n=0
+	while a.mode=="trip" and n<500:
+		a._process(.05)
+		if a.trip.covered(): seen+=.05
+		n+=1
+	if a.town!=to or a.mode!="walk" or seen<5. or a.hero.self_modulate.a<1. or a.life.buddy.self_modulate.a<1. or a.hero.z_index!=0:
+		print("Trip failed ",a.town," ",a.mode," ",seen)
 		error=true
 
-# 동쪽 끝까지 걸어 먹골로 가고, 일곱 곳을 모두 들른 뒤 서쪽 끝으로 돌아온다.
+# 막대를 기울인 채 계단이 끝날 때까지
+func climb(a,dir,secs):
+	a.stick=dir
+	wait(a,secs)
+	a.stick=Vector2.ZERO
+
+# 끝까지 걸어도 옆 동네로 가지 않는다. 버스로 먹골에 가서 일곱 곳을 모두 들르고, 지하철로 두 번 오간 뒤 버스로 돌아온다.
 func neighbour(a):
 	a.life.play_at=1e9
 	a.mode="walk"
 	a.quiet=0.
-	a.state.pos=Vector2(1540,-135)
-	for n in 5: a.attempt(Vector2(4,0))
+	for x in [1540,-1540]:
+		a.state.pos=Vector2(x,-135)
+		for n in 12: a.attempt(Vector2(4*signf(x),0))
+		wait(a,.5)
+		if a.mode!="walk" or a.town!=0 or absf(a.state.pos.x)>1552: error=true
+	a.state.pos=Vector2(1040,-570)
+	climb(a,Vector2(0,-1),4.5)
+	if a.climb.kind!="hill" or a.climb.s<1.: error=true
+	climb(a,Vector2(0,1),4.5)
+	if a.climb.kind!="" or a.state.pos.y< -592 or a.hero.lift!=0.:
+		print("Hill stairs ",a.climb.kind," ",a.state.pos)
+		error=true
+	a.state.pos=Vector2(1216,130)
+	wait(a,.1)
+	if a.offer!="버스 타기": error=true
+	a.take_offer()
 	ride(a,1)
+	a.state.pos=Vector2(-1500,-135)
 	for v in [Vector2(-1500,-135),Vector2(306,-135),Vector2(306,-160),Vector2(306,-135),Vector2(819,-135),Vector2(819,-150),Vector2(819,-135),Vector2(0,-135),Vector2(0,250),Vector2(-395,250),Vector2(0,250),Vector2(0,430),Vector2(0,520),Vector2(-826,520),Vector2(0,520),Vector2(0,745),Vector2(-760,745),Vector2(0,745),Vector2(0,800),Vector2(430,800),Vector2(430,880),Vector2(430,950)]:
 		go(a,v)
 		if a.near>=0 and not a.near in a.state.stamps:
@@ -69,8 +95,9 @@ func neighbour(a):
 				error=true
 			last[i]=a.folks[i].position.x
 	under(a)
-	a.state.pos=Vector2(-1540,-135)
-	for n in 5: a.attempt(Vector2(-4,0))
+	a.state.pos=Vector2(-1080,-135)
+	wait(a,.1)
+	a.take_offer()
 	ride(a,0)
 	if a.state.stamps.size()!=a.spots.size(): error=true
 	print("Neighbour town ","FAIL" if error else "OK")
@@ -84,8 +111,8 @@ func under(a):
 		var exit=a.obstacles.filter(func(o): return o.kind=="station")[1]
 		a.state.pos=exit.position+Vector2(0,30)
 		for n in 12: a.attempt(Vector2(0,-4))
-		wait(a,1.5)
-		if not a.indoor or a.obstacles.size()>12:
+		wait(a,6.)
+		if a.climb.kind!="" or not a.indoor or a.obstacles.size()>12:
 			print("Did not enter station ",a.town)
 			error=true
 		a.audio.party=0.
@@ -95,8 +122,12 @@ func under(a):
 			if not a.life.REACT.has(a.life.key_of(o)):
 				print("No reaction ",a.life.key_of(o))
 				error=true
-		wait(a,2.)
-		for v in [Vector2(-420,20),Vector2(-300,20),Vector2(562,20),Vector2(562,380),Vector2(108,380),Vector2(108,340)]: go(a,v)
+		for v in [Vector2(-420,20),Vector2(-300,20),Vector2(384,20)]: go(a,v)
+		climb(a,Vector2(1,0),4.)
+		if a.climb.kind!="" or a.state.pos.y<370:
+			print("Stairs down ",a.climb.kind," ",a.state.pos)
+			error=true
+		for v in [Vector2(730,410),Vector2(108,410),Vector2(108,340)]: go(a,v)
 		var from=a.town
 		var n=0
 		while a.mode=="walk" and n<400:
@@ -106,12 +137,17 @@ func under(a):
 		if a.mode!="trip":
 			print("Could not board ",a.state.pos)
 			error=true
-		wait(a,4.)
-		if a.town==from or not a.indoor or a.mode!="walk": error=true
-		for v in [Vector2(-36,380),Vector2(562,380),Vector2(562,20),Vector2(-300,20),Vector2(-700,20)]: go(a,v)
-		for q in 14: a.attempt(Vector2(-4,0))
-		wait(a,1.5)
-		if a.indoor or a.mode!="walk":
+		ride(a,1-from)
+		if not a.indoor: error=true
+		for v in [Vector2(108,410),Vector2(740,410),Vector2(740,380)]: go(a,v)
+		climb(a,Vector2(-1,0),4.)
+		if a.climb.kind!="" or a.state.pos.y>60:
+			print("Stairs up ",a.climb.kind," ",a.state.pos)
+			error=true
+		for v in [Vector2(-300,20),Vector2(-600,20)]: go(a,v)
+		climb(a,Vector2(-1,0),3.)
+		wait(a,2.5)
+		if a.indoor or a.mode!="walk" or a.climb.kind!="":
 			print("Did not leave station")
 			error=true
 	print("Subway ","FAIL" if error else "OK")
