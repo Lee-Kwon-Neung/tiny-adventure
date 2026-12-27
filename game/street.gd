@@ -115,6 +115,9 @@ var lag_for=0.0
 var stage=Node2D.new()
 var comic=preload("res://comic.gd").new()
 var life=preload("res://life.gd").new()
+# 둘이 사는 집
+var nest=preload("res://nest.gd").new()
+const PORCH=Vector2(505,-222)
 var pencil=ShaderMaterial.new()
 var tap_at=-9.0
 var tap_from=Vector2.ZERO
@@ -127,7 +130,7 @@ var until=0.0
 const LEAFY=["hedge","pampas","rosebed","canola","bed","rosearch","rosearch2","tunnel_b","tunnel_f"]
 func add_item(kind,x,y,data=[]):
 	var o=Town.new()
-	if kind in ["shop","station","cart","boundary","car","thing","stairs","lamp","gate"]: o.material=lights
+	if kind in ["shop","station","cart","boundary","car","thing","stairs","lamp","gate","myhome"]: o.material=lights
 	if kind=="tree" or (kind=="thing" and data[0] in LEAFY): o.material=leaf_mats[posmod(int(x/260.),leaf_mats.size())]
 	if kind=="water": o.material=tide
 	if kind in ["hero","walker","ladies","keeper","cat","npc","actor","worker"]: o.material=pencil
@@ -137,7 +140,7 @@ func add_item(kind,x,y,data=[]):
 	o.position=Vector2(x,y)
 	o.data=data
 	layer.add_child(o)
-	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post","npc","stairs","lamp","worker"]: obstacles.append(o)
+	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post","npc","stairs","lamp","worker","myhome"]: obstacles.append(o)
 	return o
 
 func _ready():
@@ -220,6 +223,7 @@ func _ready():
 	life.show_behind_parent=true
 	life.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(life)
+	add_child(nest)
 	stage.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	stage.set_script(preload("res://stage.gd"))
 	stage.game=self
@@ -275,6 +279,7 @@ func _ready():
 	climb.game=self
 	trip.game=self
 	life.setup(self)
+	nest.setup(self)
 	audio.game=self
 	add_child(audio)
 	get_window().focus_exited.connect(reset_stick)
@@ -411,6 +416,7 @@ func find_offer():
 		return ""
 	if climb.kind!="": return ""
 	if trip.nearest()!=null: return "버스 타기"
+	if town==0 and absf(state.pos.x-PORCH.x)<52 and state.pos.y>-240 and state.pos.y<-184: return "우리 집 들어가기"
 	for o in obstacles:
 		if o.kind=="station" and absf(o.position.x-state.pos.x)<76 and state.pos.y>o.position.y-4 and state.pos.y<o.position.y+62: return "역 안으로"
 	return ""
@@ -423,6 +429,7 @@ func take_offer():
 		"밖으로 나가기": climb.enter("out",1.,-1.)
 		"전철 타기": board()
 		"버스 타기": trip.call_bus()
+		"우리 집 들어가기": nest.enter()
 
 func ride(dt):
 	if t-iris_at>.42 and iris_do.is_valid():
@@ -478,7 +485,9 @@ func lay_daeheung():
 			elif row==2: idx=[17,15,17,15,18,20,9,10,11,13,14,3,19,7][i]
 			elif row==0: idx=[17,15,17,17,15,17,15,16,12,13,7,8,7,19][i]
 			else: idx=[19,7,15,7,0,14,7,8,15,12,13,17,1,7][i]
-			add_item("shop",x,y,["",idx])
+			# 산책을 시작하는 자리 바로 뒤가 우리 집이다. 있던 사진관은 두 집 옆으로 옮겼다.
+			if row==1 and i==8: add_item("myhome",x,y)
+			else: add_item("shop",x,y,["",5 if row==1 and i==10 else idx])
 			blocks.append(Rect2(x-133,y-89,284,103))
 	for i in 4:
 		var p=[Vector2(-385,-180),spots[0],Vector2(385,231),Vector2(-395,231)][i]
@@ -505,7 +514,7 @@ func lay_daeheung():
 		["bike",1222,-226],["bike",-700,-214],["stall",700,500],["stall",-1290,506],["trash",930,-222],["trash",-950,476],["bed",-440,-226],["bed",430,474],["bed",-690,476],
 		["shelter",-1080,-146],["shelter",1216,172],["bench",-430,796],["bench",470,796],["bench",-1010,800],["bench",1010,800],["stone",-222,772],["pampas",-590,770],["pampas",-880,766],["pampas",390,768],["pampas",590,766],["pampas",1090,768],["pampas",-1180,768],["bike",620,786]]:
 		add_item("thing",a[1],a[2],[a[0]])
-	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",606,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512],["cat",560,872]]: add_item(a[0],a[1],a[2])
+	for a in [["ladies",282,-148],["ladies",-470,505],["keeper",568,-237],["cat",512,-132],["post",1150,-196],["cat",1184,-176],["cat",-214,512],["cat",560,872]]: add_item(a[0],a[1],a[2])
 	blocks.append(Rect2(695,-243,211,53))
 	add_item("npc",-520,792,[5])
 	add_item("npc",1086,-584,[4])
@@ -570,6 +579,11 @@ func lay_mokgol():
 	for y in [-566,346]:
 		for i in 6: add_item("pole",i*576-1460,y,[i*576-1460])
 
+# 대흥 어디서든 집으로. 먹골에서는 차를 타고 돌아와야 한다.
+func go_home():
+	if town!=0: notice("집은 대흥에 있어요. 버스나 지하철로 가요~")
+	elif not trip.busy() and climb.kind=="": nest.enter()
+
 func reset_stick():
 	joy=-2
 	stick=Vector2.ZERO
@@ -620,6 +634,7 @@ func visit():
 	if town==0 and near==1 and state.hero==1: lines[1]="그럼 붕어가 토끼가 되잖니!"
 	audio.said=0
 	audio.hit("arrive" if near==0 else "whoosh",-2)
+	nest.gift(town,near)
 	if not near in state.stamps:
 		state.stamps.append(near)
 		burst("두둥!",1.1)
@@ -648,6 +663,11 @@ func advance():
 		completion=false
 
 func press(p,id):
+	if mode=="home":
+		if joy==-2 and t-iris_at>.9:
+			joy=id
+			nest.down(p)
+		return
 	var hidden=quiet>3.8 and mode=="walk"
 	quiet=0.
 	intro=0.
@@ -665,6 +685,7 @@ func press(p,id):
 				"bun": choose(1)
 				"act": visit()
 				"go": take_offer()
+				"nest": go_home()
 				"book": mode="album"
 				"close": mode="walk"
 				"switch": mode="select"
@@ -690,6 +711,10 @@ func press(p,id):
 
 # 짧게 톡 누르면 그 자리에 있는 것을 건드린다. 끌면 걷기.
 func release(p):
+	if mode=="home":
+		nest.up(p)
+		reset_stick()
+		return
 	if mode=="walk" and t-tap_at<.35 and p.distance_to(tap_from)<12 and p.distance_to(Vector2(87,screen.y-89))>78:
 		life.poke((p-base_px)/world_scale)
 	tap_at=-9.
@@ -706,6 +731,9 @@ func _input(e):
 		quiet=0.
 		intro=0.
 		reels=false
+		if mode=="home":
+			if e.keycode==KEY_ESCAPE and t-iris_at>1.: nest.leave()
+			return
 		if mode=="select" and e.keycode in [KEY_1,KEY_2]: choose(int(e.keycode==KEY_2))
 		elif e.keycode in [KEY_SPACE,KEY_E,KEY_ENTER]:
 			if mode=="talk": advance()
@@ -722,11 +750,16 @@ func _input(e):
 		if e.pressed: press(e.position/factor,e.index)
 		elif e.index==joy: release(e.position/factor)
 	elif e is InputEventScreenDrag and joy==e.index:
+		if mode=="home":
+			nest.move(e.position/factor)
+			return
 		stick=((e.position/factor-origin)/47).limit_length()
 	elif e is InputEventMouseButton and e.button_index==1 and e.device!=-1:
 		if e.pressed: press(e.position/factor,-1)
 		elif joy==-1: release(e.position/factor)
-	elif e is InputEventMouseMotion and joy==-1: stick=((e.position/factor-origin)/47).limit_length()
+	elif e is InputEventMouseMotion and joy==-1:
+		if mode=="home": nest.move(e.position/factor)
+		else: stick=((e.position/factor-origin)/47).limit_length()
 
 func attempt(v):
 	if climb.kind!="" or trip.busy(): return
@@ -859,7 +892,7 @@ func _process(dt):
 	# 원화가 바닥 도트보다 두 배 촘촘하므로 거리 화면도 두 배 크기로 그려 줄인다.
 	var extent=Vector2i((res/pixel).ceil())*fine
 	if scene_pixels.size!=extent: scene_pixels.size=extent
-	view.visible=mode!="select" and not trip.covered()
+	view.visible=mode not in ["select","home"] and not trip.covered()
 	# 시작 3초 줌인. 거리 그림과 날씨, 불빛을 주인공 중심으로 함께 키운다.
 	intro=maxf(0.,intro-dt) if mode=="walk" else 0.
 	var zoom=1.0+.42*smoothstep(0.,1.,(3.0-intro)/2.4)*smoothstep(0.,.35,intro) if intro>0 else 1.0
@@ -881,8 +914,8 @@ func _process(dt):
 	climb.dress_hero()
 	for o in obstacles:
 		var d=o.position-state.pos
-		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10,"worker":32}[o.kind]
-		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104,"worker":98}[o.kind]
+		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10,"worker":32,"myhome":162}[o.kind]
+		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104,"worker":98,"myhome":330}[o.kind]
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
 		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
 	# 장미 아치와 터널 지붕이 주인공 얼굴을 덮을 때만 비쳐 보인다.
@@ -953,6 +986,7 @@ func _process(dt):
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
 	life.update(dt)
+	nest.update(dt)
 	audio.update(dt)
 	weather.mask_actors()
 	queue_redraw()
@@ -1111,7 +1145,7 @@ func draw_iris(u,v):
 	if a<0. or a>.95: return
 	var full=Vector2(u,v).length()*.62
 	var r=full*(1.-smoothstep(0.,.36,a)) if a<.45 else full*smoothstep(.5,.92,a)
-	var at=base_px+(state.pos+Vector2(0,-42))*world_scale
+	var at=base_px+(state.pos+Vector2(0,-42))*world_scale if mode!="home" else Vector2(u,v)*.5
 	draw_arc(at,r+full,0,TAU,72,c(K),full*2.,true)
 	if r>4: draw_arc(at,r+3,0,TAU,72,Color("ffd257"),6,true)
 
@@ -1133,6 +1167,7 @@ func paint():
 		trip.draw(self,u,v)
 		return
 	if mode=="walk" and (quiet>=5. or intro>0.35): return
+	if mode=="home": return
 	if mode=="select":
 		var span=max(u,v*1.5)
 		draw_texture_rect(Town.SKY,Rect2((u-span)*.5,(v-span/1.5)*.5,span,span/1.5),false)
@@ -1164,7 +1199,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.2",13,"ffda8c")
+		txt(0,264,"v2.3",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -1217,6 +1252,10 @@ func paint():
 		hearts(30,80,2)
 		box(45,83,116,9,"d9c39a")
 		box(45,83,116*life.glow,9,"ee5f78" if life.dance<=0 else ["ee5f78","ffd257","6fb08c"][int(t*6)%3])
+	if mode=="walk" and not indoor and climb.kind=="":
+		buttons["nest"]=Rect2(u-124,69,112,38)
+		paper(u-120,72,105,30,"f3a27ef0")
+		txt(u-67,93,"우리 집",17)
 	if mode=="talk" and page>=lines.size(): return
 	if mode=="talk":
 		var width=min(554,u-26)

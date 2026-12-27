@@ -1,4 +1,6 @@
 extends "res://ink.gd"
+const NEST=preload("res://nestcells.gd")
+const HOUSE=preload("res://toon/home.png")
 const Climb=preload("res://climb.gd")
 
 const ROAD=preload("res://toon/road.png")
@@ -106,6 +108,10 @@ func _draw():
 			cell("lamp",0,0)
 		"stairs":
 			cell("stairs",0,0)
+		"myhome":
+			oval(0,-2,128,9,"493b533d")
+			var r=NEST.AT.myhouse
+			draw_texture_rect_region(HOUSE,Rect2(-r[2]/FINE*.5,-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
 		"npc":
 			oval(0,0,20,5,"493b533d")
 			image_cell(CAST,[CW*step,CH*(12+data[0]),CW,CH],0,3/GRID,CW/GRID,CH/GRID)

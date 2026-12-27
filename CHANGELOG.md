@@ -148,3 +148,10 @@
 - 옛 계단은 사람보다 앞에 그려져 주인공을 가렸다. 이제 계단은 뒤, 앞 난간만 앞이다.
 - tools/art.py ride(): 차 안 두 장과 큰 버스, 문짝을 game/toon/ride.png로 굽는다. 이것만 구우려면 tools에서 python -c "import art; art.ride()".
 - 승강장 의자는 문을 막지 않게 앞쪽으로 옮기고 노선도는 뺐다.
+
+## 2.3 둘이 사는 집 (2026-12-27)
+
+- 이유: 한 바퀴 돌고 나면 다시 켤 이유가 약하다는 점을 두고 낸 일곱 가지 제안 중 소유자가 6번(둘이 사는 집)만 골랐다.
+- 새 파일 game/nest.gd(집, 물건, 꾸미기, 저절로 노는 둘, 저장), game/nestcells.gd, game/toon/home.png, game/toon/lounge.png. 그림은 tools/scene.py nest().
+- street.gd: 우리 집 건물과 문, "우리 집" 단추, mode "home", 손가락 넘기기. life.gd: 물건 찾기(found), 온 동네 춤 때 반짝이 공, 집 누르기 반응. town.gd: 집 그리기. sound.gd: 집 음악.
+- tests/route.gd: 물건 스물일곱 가지로 모든 놀이를 끝까지 돌리는 home() 추가. 시험 화면을 780×1688로 고정.

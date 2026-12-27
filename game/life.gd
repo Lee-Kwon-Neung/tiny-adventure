@@ -79,6 +79,7 @@ const REACT={
  "mbench":[["엉덩이가 따뜻해","slip","steam",4,"jelly",5]],"locker":[["누구 짐이지?","thud","sock",4,"shake",2],["양말이 나왔다!","pop","sock",8,"jump",-14]],
  "cycle":[["영차영차!","bell","drop",7,"shake",4],["다리가 안 보여!","whoosh","dust",9,"shake",-MELT]],"weights":[["끄으응…","belly","drop",7,"jelly",4],["번쩍! 들었다!","applause","star",10,"jump",ROAR]],
  "gymsign":[["지하철 타기 전에 하나, 둘!","applause","star",7,"shake",6]],
+ "myhome":[["우리 집!","sparkle","heart",9,"jelly",LOVE],["벨 누르고 도망!","bell","star",6,"jump",SMIRK],["…누구세요?","tap","star",3,"shake",BLANK]],
  "gate":[["저쪽이 옆 동네!","tap","star",5,"jelly",6],["걸어서 여행 가자!","sparkle","heart",6,"shake",1]],
  "rosearch":[["반짝반짝 장미길","sparkle","petal",16,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
  "rosearch2":[["하트 앞에서 찰칵!","shutter","heart",10,"jelly",LOVE],["꽃비다!","sparkle","petal",26,"shake",6]],
@@ -218,6 +219,7 @@ func cheer(n):
 	if joy>=100.: party()
 
 func party():
+	game.nest.gain("disco")
 	dance=17.
 	beat_at=t
 	skit=-1
@@ -250,7 +252,7 @@ func box_of(o):
 			return Vector2(maxf(16,r[2]*.5/FINE),maxf(34,r[3]/FINE))
 		"detail": return Vector2(maxf(22,o.data[1]*.4),o.data[1])
 		"actor": return Vector2(28,86)
-	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
+	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"myhome":Vector2(126,300),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
 
 # 화면에서 누른 곳(동네 좌표)에 가장 앞에 있는 것을 건드린다.
 func poke(p):
@@ -282,6 +284,7 @@ func respond(key,o,p,soft=false):
 		var list=REACT.get(key,REACT.road)
 		r=list[n%list.size()]
 	game.audio.hit(r[1],-11 if soft else -2,rng.randf_range(.9,1.12),p)
+	if not soft: game.nest.found(key,o)
 	var at=p
 	if o!=null: at=Vector2(clampf(p.x,o.position.x-50,o.position.x+50),minf(p.y,o.position.y-24))
 	throw(r[2],at,r[3])

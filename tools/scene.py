@@ -2,7 +2,7 @@
 """1.2 만화 장면 그리기: python tools/scene.py  (Pillow, numpy 필요)
 대화 컷인 뒤에 깔리는 가게 안 다섯 곳(rooms.png, 한 장 480×124)과 음식 클로즈업(food.png, 한 칸 168×124)을 그린다."""
 from PIL import Image
-import numpy as np, os, math
+import numpy as np, os, math, sys
 import art, cast
 from art import Cel, E, R, P, L, text, pot, fish, window, LIT, LIT2, GLASS, CREAM, WOOD
 W, H = 480, 124
@@ -154,6 +154,135 @@ def food2(k):
         c.shape('ead8b4', P((74, 84), (94, 84), (132, 124), (36, 124)))
     cast.INK = art.INK; return c
 
+# ------------------------------------------------ 2.3 둘이 사는 집: 방 두 칸, 집에 놓는 물건, 집에서만 하는 자세
+NW, WALL, FLOOR = 420, 176, 134                               # 방 한 칸의 폭, 벽 높이, 바닥 깊이. nest.gd와 같아야 한다
+def wallpaper(k):
+    c = Cel(NW, WALL); m = c.mask(R(0, 0, NW, WALL)); c.fill(m, ('fbe6c4', 'd8e8dc', 'f8d9d6', '8fa4c8')[k]); c.wash(m, 130+k, 46, 6); b = ('f3d3a4', 'c3dac9', 'f0c3c2', '7d92b8')[k]
+    if k == 0: [c.fill(c.mask(R(q, 0, 12, WALL)), b) for q in range(8, NW, 34)]
+    if k == 1: [[c.fill(c.mask(E(q+(r % 2)*19+a*3.4, 16+r*27+d*3.4, 2.7, 2.7)), 'fffaf0') for a, d in ((-1, 0), (1, 0), (0, -1), (0, 1))]+[c.fill(c.mask(E(q+(r % 2)*19, 16+r*27, 2, 2)), 'f2cd72')] for r in range(7) for q in range(12, NW, 38)]
+    if k == 2: [[c.fill(c.mask(E(q+a, 6+r*30, 2.4, 2.4)), b) for a in (0, 15)]+[cast.heart(c, q+7+(r % 2)*15, 20+r*30, 4, 'e9a3a6')] for r in range(6) for q in range(4, NW, 34)]
+    if k == 3: [cast.star(c, (q*61+17) % NW, (q*37+9) % (WALL-20), 3+q % 3*1.6, ('ffe7ae', 'fbf6ea', 'c9d6ee')[q % 3]) for q in range(44)]
+    c.fill(c.mask(R(0, WALL-20, NW, 20)), ('c99a72', '9fb9a6', 'd9a3a0', '62769c')[k]); [c.pen([(q, WALL-18), (q, WALL-2)], ('b3835c', '8aa592', 'c58c8a', '53668a')[k]) for q in range(10, NW, 26)]; c.pen([(0, WALL-20), (NW, WALL-20)], w=1.6); c.pen([(0, WALL-1), (NW, WALL-1)], w=1.8); return c
+def flooring(k):
+    c = Cel(NW, FLOOR); m = c.mask(R(0, 0, NW, FLOOR)); c.fill(m, ('e6b987', 'f1dfb4', 'c9d8dc', 'b98a68')[k]); c.wash(m, 140+k, 40, 8); d = ('cf9d6b', 'dcc48f', 'b2c5ca', 'a07454')[k]; ys = [0, 16, 37, 63, 95, FLOOR]
+    if k in (0, 3):
+        for i in range(5): c.pen([(0, ys[i]), (NW, ys[i])], d, 1.4); [c.pen([(q+(q-NW/2)*ys[i]*.0022, ys[i]), (q+(q-NW/2)*ys[i+1]*.0022, ys[i+1])], d, 1.4) for q in range((i % 2)*48-60, NW+60, 96)]
+    elif k == 1: [c.pen([(q+(q-NW/2)*0, 0), (NW/2+(q-NW/2)*1.36, FLOOR)], d, 1.4) for q in range(-120, NW+130, 70)]; [c.pen([(0, y), (NW, y)], 'e6d09c', 1) for y in range(5, FLOOR, 7)]; [c.fill(c.mask(P((q-3, 0), (q+3, 0), (NW/2+(q-NW/2)*1.36+4, FLOOR), (NW/2+(q-NW/2)*1.36-4, FLOOR))), 'a9b57c') for q in (0, 140, 280, 420)]
+    else: [[c.fill(c.mask(P(*[(NW/2+(NW/2-(q+a)*44)*-(1+ys[i+e]*.0022), ys[i+e]) for a, e in ((0, 0), (1, 0), (1, 1), (0, 1))])), 'fbf6ea') for q in range(-2, 13) if (q+i) % 2] for i in range(5)]
+    c.fill(c.mask(R(0, 0, NW, 5)), d); return c
+
+def leaves(c, x, y, r, col, n=9, seed=0): rng = np.random.default_rng(seed); [c.shape(col if i % 3 else 'b9d38f', E(x+r*math.cos(i*math.tau/n)*(.55+.45*rng.random()), y+r*.8*math.sin(i*math.tau/n)*(.55+.45*rng.random()), r*.42, r*.36)) for i in range(n)]
+def things():
+    """집에 놓는 물건. 발이 닿는 아래쪽 가운데가 자리다. _로 끝나는 짝은 앞이나 다른 순간의 그림"""
+    o = {}
+    def new(n, w, h): c = Cel(w, h); o[n] = c; return c
+    # 처음부터 있는 것
+    c = new('futon', 138, 62); c.shape('f7eed9', R(4, 14, 128, 44, 10)); [(c.shape('a9c4e0', R(q, 5, 56, 27, 9)), c.shape('ffffff', R(q+4, 8, 48, 20, 8))) for q in (9, 71)]
+    c = new('blanket', 134, 46); m = c.shape('ef9a86', P((8, 6), (124, 6), (130, 38), (2, 38)), *[E(10+q*16.4, 37, 9, 5) for q in range(8)]); [c.fill(m & c.mask(E((q*31) % 126+4, (q*17) % 36+5, 4.4, 4.2)), 'fbd9c6') for q in range(20)]; c.fill(m & c.mask(R(0, 0, 134, 13)), 'fffaf0'); c.pen([(6, 14), (126, 14)], w=1.4)
+    c = new('table', 92, 44); [c.shape('a97148', P((q, 18), (q+8, 18), (q+7+d, 42), (q+1+d, 42))) for q, d in ((12, -3), (68, 3))]; c.shape('c98d5a', E(45, 17, 43, 14)); c.shape('dca670', E(45, 14, 43, 13)); c.arc(45, 14, 30, 8, 200, 330, 'c98d5a'); c.arc(45, 14, 16, 4, 20, 160, 'c98d5a')
+    c = new('cushion', 58, 30); m = c.shape('7fae90', E(28, 18, 26, 10), E(28, 13, 25, 10)); c.fill(m & c.mask(E(28, 12, 14, 5)), 'a9cfb4'); c.shape('f2cd72', E(28, 12, 3, 2)); [c.shape('f2cd72', L(2.4, (q, 20), (q+d, 26))) for q, d in ((4, -2), (52, 2))]
+    # 대흥에서 받는 것
+    c = new('train', 128, 58); c.arc(63, 33, 56, 20, 0, 360, '8d959a', 6); c.arc(63, 33, 56, 20, 0, 360, 'd5d9da', 3); [c.pen([(63+50*math.cos(a), 33+17*math.sin(a)), (63+61*math.cos(a), 33+23*math.sin(a))], 'a97148', 2.4) for a in np.arange(0, 6.28, .33)]
+    c = new('train_', 52, 34); m = c.shape('fbf6ea', R(3, 5, 45, 21, 7)); c.fill(m & c.mask(R(0, 16, 52, 5)), 'c98d3f'); [c.lit('d4ecee', R(q, 9, 8, 6, 2)) for q in (8, 19, 30)]; c.lit('ffe7ae', E(46, 20, 2, 2)); [c.shape('5a5054', E(q, 27, 3.6, 3.6)) for q in (12, 24, 38)]
+    c = new('fishpillow', 80, 48); c.shape('d99242', E(35, 26, 30, 19), P((58, 26), (77, 9), (75, 26), (77, 43))); c.fill(c.mask(E(30, 19, 18, 8)), 'efb862'); [c.arc(q, 27, 6, 9, -70, 70, 'b5702f', 1.6) for q in (32, 41, 50)]; c.shape('ffffff', E(16, 21, 4.6, 4.6)); c.fill(c.mask(E(15, 21, 2, 2.4)), cast.INK); c.arc(10, 30, 5, 4, 20, 130); [c.pen([(q, 41), (q+4, 45)], 'fbe3a0', 1.6) for q in (24, 34, 44)]
+    c = new('burner', 82, 52); c.shape('6f9fc0', R(9, 34, 62, 14, 3)); c.shape('5a5054', E(62, 41, 4, 4)); c.shape('5a5054', R(18, 30, 44, 5, 2)); c.shape('d5d9da', P((12, 14), (68, 14), (63, 32), (17, 32))); [c.shape('5a5054', R(q, 16, 9, 5, 2)) for q in (2, 69)]; c.shape('d9573f', E(40, 14, 28, 8)); [c.shape('fbe0cc', L(5, (x, y), (x+8, y+d))) for x, y, d in ((20, 13, 2), (34, 17, -2), (47, 13, 2), (36, 10, 1))]; c.shape('fbf6ea', E(57, 13, 5, 3.4)); c.fill(c.mask(E(57, 13, 2.4, 1.8)), 'f0b63f')
+    for n, op in (('fridge', 0), ('fridge_', 1)):
+        c = new(n, 92 if op else 60, 104); c.shape('8fc6c4', R(4, 4, 50, 94, 8)); [c.shape('5a5054', R(q, 97, 7, 5, 1)) for q in (10, 41)]
+        if not op: c.pen([(4, 38), (54, 38)], w=1.6); c.fill(c.mask(R(10, 9, 5, 24, 2)), 'c3e6e2'); [c.shape('fbf6ea', R(44, y, 4, h, 2)) for y, h in ((18, 13), (46, 22))]; c.shape('fbf6ea', R(17, 50, 16, 18)); cast.heart(c, 25, 58, 5); c.shape('f2cd72', E(18, 26, 3, 3)); c.shape('ee6b84', E(30, 23, 3, 3))
+        else:
+            c.lit('fff6dc', R(9, 10, 40, 82, 3)); [c.pen([(9, y), (48, y)], 'b9c9c6', 2) for y in (34, 58, 80)]; c.shape('f7e08f', R(13, 19, 9, 14, 3)); c.shape('7fae78', R(14, 16, 7, 4, 1)); c.shape('d9584e', E(34, 28, 6, 5)); [c.shape('f7a24a', E(q, 53, 5, 5)) for q in (16, 26, 36)]; c.shape('c98d5a', R(14, 66, 28, 13, 3)); c.shape('8ec07c', E(28, 89, 14, 3)); c.shape('8fc6c4', P((54, 6), (84, 12), (84, 102), (54, 97))); [c.shape('fbf6ea', P((58, y), (80, y+3), (80, y+14), (58, y+11))) for y in (24, 50, 76)]
+    c = new('drawing', 82, 66); c.shape('c98d5a', R(3, 8, 74, 54, 3)); m = c.shape('fdf8e8', R(9, 14, 62, 42)); c.pen([(28, 8), (40, 1), (52, 8)], w=1.4); c.fill(m & c.mask(R(8, 44, 66, 20)), 'b9d39a'); c.fill(m & c.mask(E(63, 20, 6, 6)), 'f3b04a')
+    c.shape('dd7f3e', E(28, 33, 11, 10)); c.fill(c.mask(E(28, 34, 7, 7)), 'f7cd6b'); c.fill(c.mask(R(22, 30, 5, 4, 1), R(29, 30, 5, 4, 1)), cast.INK); c.arc(28, 36, 3, 2.4, 10, 170, w=1.2); c.shape('fdf6ea', R(44, 27, 17, 15, 3), L(4, (48, 28), (47, 18)), L(4, (57, 28), (58, 18))); [c.fill(c.mask(E(q, 33, 1.1, 1.5)), cast.INK) for q in (49, 56)]; c.arc(52.5, 36, 2.4, 2, 10, 170, w=1.2); cast.heart(c, 39, 22, 4); [c.pen([(q, 43), (q+d, 52)], w=1.6) for q, d in ((24, -2), (32, 2), (49, -1), (56, 1))]
+    c = new('plant', 72, 98); c.pen([(35, 70), (35, 44)], '9a6a4a', 5); c.pen([(35, 54), (22, 40)], '9a6a4a', 3); c.pen([(35, 52), (49, 38)], '9a6a4a', 3); art.clump(c, [(35, 26, 24, 17), (18, 38, 15, 11), (53, 38, 15, 11)], 'f2a552', 'ffd45e', 4); c.shape('fbf6ea', P((17, 68), (54, 68), (49, 94), (22, 94))); c.shape('fbf6ea', R(14, 63, 43, 8, 2)); c.pen([(21, 80), (28, 76), (35, 81), (42, 76), (50, 80)], '7fae90', 2)
+    c = new('telescope', 70, 82); [c.shape('a97148', L(4, (34, 40), (q, 78))) for q in (14, 34, 56)]; c.shape('4f7f94', L(15, (16, 46), (46, 22))); c.shape('f2cd72', L(17, (45, 23), (49, 20))); c.shape('6fa2b6', L(18, (52, 17), (57, 13))); c.shape('5a5054', L(9, (9, 51), (13, 48))); c.shape('f2cd72', E(34, 40, 4, 4))
+    # 먹골에서 받는 것
+    c = new('clock', 62, 66); c.shape('7d8a34', E(30, 34, 27, 27)); c.shape('fdf8e8', E(30, 34, 21, 21)); [c.fill(c.mask(E(30+17*math.sin(i*math.tau/12), 34-17*math.cos(i*math.tau/12), 1.4, 1.4)), cast.INK) for i in range(12)]; c.shape('7d8a34', R(24, 2, 12, 7, 2)); text(c, 30, 38, '7', '7d8a34', 11)
+    for n, r in (('pear', 1), ('pear_', 2)):
+        c = new(n, 78, 76); m = c.shape('e6c56a', E(38, 42, 33, 30)); c.fill(c.mask(E(26, 28, 11, 7)), 'f7e3a4'); [c.fill(c.mask(E(12+(q*31) % 54, 24+(q*23) % 42, 1, 1)), 'b8923f') for q in range(20)]; c.pen([(38, 13), (41, 3)], '7d5a3f', 3.4); c.shape('8fbf6a', P((41, 8), (54, 2), (63, 8), (52, 13)))
+        if r == 2: c.fill(c.grow(c.mask(E(66, 28, 15, 14), E(70, 48, 13, 12)), c.lw*2) & m, cast.INK); c.fill(c.mask(E(66, 28, 15, 14), E(70, 48, 13, 12)) & c.grow(m, c.lw*2), 'fffbe6'); c.shape('5a4038', E(58, 40, 2, 3.4))
+    c = new('steamer', 78, 74); [(c.shape('d9b27c', R(8, 52-i*18, 60, 18, 4)), c.pen([(12, 61-i*18), (64, 61-i*18)], 'b08850'), c.pen([(9, 55-i*18), (67, 55-i*18)], 'c79a5c', 2)) for i in range(2)]; c.shape('ecd3a4', E(38, 33, 29, 8)); [(c.shape('fffaf0', E(x, y, 9, 7)), c.arc(x, y-3, 3, 4, 40, 140, 'd8c9b0')) for x, y in ((24, 30), (52, 30), (38, 33))]
+    c = new('steamer_', 72, 34); c.shape('d9b27c', E(35, 22, 31, 9)); c.shape('ecd3a4', E(35, 17, 30, 10)); [c.arc(35, 17, q, q*.32, 0, 360, 'c79a5c') for q in (10, 20)]; c.shape('a97148', R(28, 4, 14, 8, 3))
+    c = new('scroll', 54, 104); c.pen([(12, 10), (27, 2), (42, 10)], w=1.4); c.shape('b9d3c4', R(8, 10, 38, 84)); c.shape('fdf8e8', R(13, 20, 28, 62)); text(c, 27, 22, '먹고', '3a3238', 20, 19); [c.shape('a97148', R(4, y, 46, 6, 3)) for y in (7, 92)]; c.shape('d9483f', R(31, 70, 7, 7, 1)); text(c, 27, 56, '자', '3a3238', 20, 19)
+    c = new('rose', 56, 82); [c.pen([(28, 56), (q, 28)], '6fa060', 2.6) for q in (13, 28, 43)]; [c.shape('8fc07e', E(q, y, 5, 3)) for q, y in ((18, 44), (38, 43), (28, 40))]; [art.rose(c, x, y, r, q) for x, y, r, q in ((13, 25, 9, 'f59ab0'), (43, 26, 9, 'e8566c'), (28, 15, 11, 'e8566c'))]; m = c.shape('9fcbe0', P((18, 48), (38, 48), (42, 62), (38, 78), (18, 78), (14, 62))); c.fill(m & c.mask(R(0, 60, 60, 4)), 'fbf6ea'); c.fill(c.mask(E(21, 68, 2, 5)), 'd4ecf4')
+    c = new('tub', 124, 60); c.shape('c9584e', E(60, 18, 55, 14)); c.shape('8fd0e4', E(60, 19, 49, 10)); [c.arc(q, 19, 8, 3, 190, 340, 'e6f6f8', 1.6) for q in (28, 60, 90)]
+    c = new('tub_', 124, 60); c.shape('d9584e', P(*[(60+55*math.cos(a), 18+14*math.sin(a)) for a in np.linspace(math.pi, 0, 20)], *[(60+46*math.cos(a), 42+13*math.sin(a)) for a in np.linspace(0, math.pi, 20)])); c.arc(60, 18, 55, 14, 2, 178, 'f09a90', 2.6); c.shape('ffd257', E(97, 16, 8, 6)); c.shape('ffd257', E(102, 8, 5.4, 5.2)); c.shape('f2914e', P((106, 7), (112, 9), (106, 11))); c.fill(c.mask(E(103, 7, 1, 1.2)), cast.INK)
+    c = new('garland', 168, 62); p = [(4+i*8, 8+34*(1-((i-10)/10)**2)*.9) for i in range(21)]; c.pen(p, '6fa060', 2.6); [c.shape('8fc07e', E(x, y+3, 4, 2.6)) for x, y in p[1::2]]; [art.rose(c, x, y, 6.4, ('e8566c', 'f59ab0', 'fbe3e2')[i % 3]) for i, (x, y) in enumerate(p[2::4])]; [(c.pen([(x, y), (x, y+9)], w=1), c.lit(('ffe7ae', 'ffd9a0')[i % 2], E(x, y+12, 3.6, 4.4))) for i, (x, y) in enumerate(p[::2])]
+    # 동네를 만지다 찾는 것
+    c = new('tv', 86, 86); c.shape('a97148', R(8, 56, 68, 14, 2)); [c.shape('a97148', L(5, (q, 70), (q+d, 82))) for q, d in ((16, -3), (68, 3))]; c.pen([(42, 14), (30, 2)], '8d959a', 2.4); c.pen([(42, 14), (56, 3)], '8d959a', 2.4); c.shape('d9704e', R(12, 13, 60, 44, 6)); c.shape('5a6a74', R(17, 18, 39, 33, 6)); [c.shape('fbf6ea', E(64, y, 3.2, 3.2)) for y in (24, 34)]; [c.pen([(60, y), (68, y)], 'a94f34') for y in (43, 47, 51)]
+    c = new('sofa', 164, 82); c.shape('e08a5a', R(14, 6, 134, 52, 14)); [c.pen([(q, 12), (q, 42)], 'c06f42', 1.6) for q in (58, 104)]; c.shape('eda071', R(18, 38, 126, 26, 7)); c.pen([(81, 41), (81, 62)], 'c06f42', 1.6); [c.shape('e08a5a', R(q, 28, 24, 42, 10)) for q in (4, 134)]; [c.shape('7d5a44', R(q, 69, 8, 9, 2)) for q in (16, 138)]; c.shape('e08a5a', R(22, 60, 118, 10, 3)); c.pen([(30, 14), (44, 13)], 'f6bd96', 2.4); c.shape('f2cd72', R(112, 46, 9, 9, 1)); c.pen([(114, 50), (119, 51)], w=1)
+    c = new('catbed', 74, 40); c.shape('9a86c4', E(36, 22, 33, 15)); c.shape('fbeef0', E(36, 18, 25, 9)); c.shape('b6a4da', P(*[(36+33*math.cos(a), 22+15*math.sin(a)) for a in np.linspace(math.pi, 0, 16)], *[(36+25*math.cos(a), 20+9*math.sin(a)) for a in np.linspace(0, math.pi, 16)])); [c.fill(c.mask(E(36+d*4, 31+y, 1.6, 1.6)), 'fbf6ea') for d, y in ((-1.4, -1.6), (0, -2.8), (1.4, -1.6))]; c.fill(c.mask(E(36, 31.6, 3, 2.4)), 'fbf6ea')
+    c = new('box', 86, 66); c.shape('b98350', P((8, 24), (74, 24), (70, 10), (14, 10))); c.shape('8a6040', P((14, 24), (68, 24), (65, 14), (18, 14)))
+    c = new('box_', 100, 66); m = c.shape('d3a86c', R(14, 24, 68, 38, 1)); c.shape('e4c08a', P((14, 24), (2, 36), (4, 40), (16, 30))); c.shape('e4c08a', P((82, 24), (95, 35), (92, 40), (80, 30))); c.fill(m & c.mask(R(42, 24, 12, 38)), 'ecd3a4'); text(c, 32, 36, '집', '8a5a3a', 19); c.arc(68, 47, 6, 6, 0, 360, '8a5a3a', 1.4)
+    for n, a in (('fan', 0), ('fan_', .6)):
+        c = new(n, 58, 84); c.shape('6fa2b6', E(28, 76, 19, 5)); c.shape('6fa2b6', R(25, 48, 6, 27, 2)); c.shape('d4ecf0', E(28, 28, 25, 25)); [c.shape('8fd0c4', E(28+12*math.cos(a+q*math.tau/3), 28+12*math.sin(a+q*math.tau/3), 9, 7)) for q in range(3)]; c.arc(28, 28, 17, 17, 0, 360, 'fbf6ea', 1.4); [c.pen([(28, 28), (28+24*math.cos(q*math.tau/8), 28+24*math.sin(q*math.tau/8))], 'fbf6ea', 1) for q in range(8)]; c.shape('6fa2b6', E(28, 28, 4.6, 4.6))
+    c = new('rocker', 88, 88); c.arc(42, 40, 44, 42, 48, 132, 'a97148', 5); [c.shape('c98d5a', L(5, *q)) for q in (((18, 10), (24, 52)), ((24, 52), (62, 52)), ((28, 52), (22, 76)), ((58, 52), (62, 76)), ((27, 36), (60, 36)), ((58, 36), (59, 52)))]; [c.pen([(18+i*1.6, 16+i*10), (30+i*1.2, 14+i*10)], 'c98d5a', 3) for i in range(4)]; c.shape('ef9a86', R(25, 44, 38, 8, 3)); c.shape('ef9a86', R(17, 8, 13, 30, 5))
+    c = new('piano', 104, 66); c.shape('d9584e', R(6, 6, 90, 24, 4)); c.shape('c9483f', R(4, 28, 94, 10, 2)); c.shape('fffdf6', R(9, 24, 84, 12, 1)); [c.pen([(9+q*8.4, 25), (9+q*8.4, 35)], w=1) for q in range(1, 10)]; [c.fill(c.mask(R(15+q*8.4, 24, 4.6, 7)), cast.INK) for q in (0, 1, 3, 4, 5, 7, 8)]; [c.shape('d9584e', R(q, 38, 7, 24, 2)) for q in (10, 86)]; [cast.star(c, q, 15, 5, 'ffd257') for q in (24, 51, 78)]
+    c = new('stand', 52, 104); c.shape('8d7060', E(25, 97, 14, 4)); c.shape('8d7060', R(23, 34, 4, 62, 1)); c.lit('fff0c0', P((14, 6), (36, 6), (46, 36), (4, 36))); c.pen([(6, 33), (44, 33)], 'e8b04a', 2); c.pen([(34, 37), (34, 48)], w=1.2); c.shape('e8b04a', E(34, 49, 2, 2))
+    c = new('books', 66, 78); c.shape('b98350', R(4, 4, 56, 70, 2)); [c.shape('8a6040', R(9, y, 46, 18, 1), line=False) for y in (9, 31, 53)]; [[c.shape(('e8877a', '8cc0a9', 'f2cd72', '9dbbdc', 'c9a9d3')[(i*2+r) % 5], R(10+i*8.6, 11+r*22+(i*3+r) % 4, 7, 16-(i*3+r) % 4, 1)) for i in range(5 if r != 1 else 3)] for r in range(3)]; c.shape('f0a04c', E(44, 44, 6, 4.6), E(48, 39, 4, 3.6))
+    c = new('disco', 46, 74); c.pen([(22, 0), (22, 28)], '8d959a', 1.8); m = c.shape('b9d3e6', E(22, 46, 18, 18)); [c.fill(m & c.mask(R(4+i*7.4, 28+j*7.4, 6, 6)), ('f4fbff', 'ffd9ec', 'fff0a8', 'c9e6ff', '9fb8d6')[(i*3+j*2) % 5]) for i in range(5) for j in range(5)]; c.arc(22, 46, 18, 18, 0, 360)
+    # 방에 붙박이로 있는 것
+    c = new('frame', 92, 82); c.shape('fbf6ea', R(3, 5, 84, 70, 3)); c.a[c.mask(R(10, 12, 70, 56, 1))] = 0; c.arc(45, 40, 1, 1, 0, 360) if 0 else None; c.pen([(45, 12), (45, 68)], 'fbf6ea', 5); c.pen([(10, 40), (80, 40)], 'fbf6ea', 4); c.pen([(10, 12), (80, 12), (80, 68), (10, 68), (10, 12)], w=1.4); c.shape('e8dcc0', R(0, 73, 90, 7, 2))
+    c = new('curtain', 34, 90); m = c.shape('f2a99a', P((4, 4), (30, 4), (22, 44), (26, 84), (4, 84))); [c.pen([(q, 6), (q-(q-6)*.3, 44), (q, 82)], 'd9877a', 1.4) for q in (11, 19)]; c.shape('f2cd72', L(4, (5, 46), (21, 46)))
+    c = new('door', 68, 126); c.shape('8d6a50', R(3, 3, 60, 122, 3)); c.shape('c98d5a', R(8, 8, 50, 117, 1)); c.shape('d9a470', R(14, 16, 38, 42, 2)); c.shape('d9a470', R(14, 68, 38, 46, 2)); c.shape('f2cd72', E(51, 66, 3, 3)); c.shape('fdf8e8', R(21, 25, 24, 15, 2)); cast.heart(c, 33, 31.6, 4.4)
+    c = new('door_', 68, 126); c.shape('8d6a50', R(3, 3, 60, 122, 3)); c.shape('4a3a44', R(8, 8, 50, 117, 1)); c.shape('b57c4c', P((8, 8), (19, 14), (19, 125), (8, 125)))
+    return {k: v.image() for k, v in o.items() if (v.wobble(len(k)*11+v.w, .7) or True)}
+
+def myhouse(w, h):
+    """동네에서 보이는 우리 집: 노란 벽, 주황 지붕, 다락 창문"""
+    c = Cel(w+2, h); base = h-1; m = c.shape('fbe3ae', R(12, 96, w-24, base-96)); c.wash(m, 71, 34, 8); art.bricks(c, m, 'ead09a', 71, 14)
+    r = c.shape('e8824e', P((w/2, 10), (w-2, 104), (2, 104))); [c.pen([(w/2-(k*w/2-6)*.98, 14+k*92), (w/2+(k*w/2-6)*.98, 14+k*92)], 'c9653a', 1.6) for k in (.3, .48, .66, .84)]; c.shape('c9653a', R(w*.74, 26, 18, 40)); c.shape('fbf6ea', R(w*.74-3, 22, 24, 7, 1))
+    c.shape('fbf6ea', E(w/2, 74, 25, 25)); c.lit(LIT, E(w/2, 74, 19, 19)); c.pen([(w/2, 55), (w/2, 93)], 'fbf6ea', 3); c.pen([(w/2-19, 74), (w/2+19, 74)], 'fbf6ea', 3); c.shape('fbf6ea', R(2, 100, w-4, 8, 2))
+    c.shape('fbf6ea', R(w-95, 125, 66, 50, 1)); m = c.lit(LIT, R(w-92, 128, 60, 44)); [c.fill(m & c.mask(P((w-62+d*30, 128), (w-62+d*8, 128), (w-62+d*24, 160), (w-62+d*30, 172))), 'f1a99b') for d in (-1, 1)]; c.pen([(w-62, 128), (w-62, 171)]); c.pen([(w-92, 148), (w-33, 148)]); c.shape('b98d68', R(w-98, 182, 72, 12, 1)); [c.shape(q, E(w-90+i*11, 178, 6, 6)) for i, q in enumerate(('e8566c', '8fc07e', 'f2cd72', 'e8877a', '8fc07e', 'f59ab0'))]
+    x = 38; c.shape('8f9a90', R(x-12, base-9, 80, 9, 1)); art.awning(c, x-12, 126, 80, 15, 'e8566c', 'fbf6ea', 6); c.shape('7d5a44', R(x, base-88, 56, 80, 4)); c.shape('5f9a8a', R(x+4, base-84, 48, 76, 3)); c.lit(LIT, R(x+12, base-74, 32, 24, 4)); c.shape('f2cd72', E(x+44, base-38, 3, 3)); cast.heart(c, x+28, base-34, 7)
+    c.shape('fbf6ea', R(w-80, base-46, 48, 22, 3)); text(c, w-56, base-43, '우리집', 'b8443a', 15); c.shape('8d6a50', R(w-58, base-24, 5, 24)); pot(c, w-22, base, bloom='f2cd72'); pot(c, x+80, base, bloom='e8877a'); c.wobble(19); return c.image()
+
+def lounge(who, k):
+    """집에서만 하는 자세. 앉기 0 보통 1 폭소 2 냠냠 3 꾸벅 4 책 5 놀람 6 삐짐 7 하트, 8 뒤돌아 앉기, 9·10 피아노, 11 번쩍 들기, 12 대롱대롱, 13 엎드려 뒹굴, 14 후후 불기"""
+    c = cast.Cel(cast.CW*DR_, cast.CH*DR_, DR_); skin, sleeve, shoe = cast.LOOK[who]; head = cast.lion_head if who == 'lion' else cast.bunny_head; x = cast.MID; hy = (30 if who == 'lion' else 36); S = cast.SOLE
+    e = {1: cast.LAUGH, 2: cast.EAT, 3: cast.SLEEPY, 5: cast.SHOCK, 6: cast.POUT, 7: cast.LOVE, 9: cast.BASE, 10: cast.LAUGH, 11: cast.LAUGH, 12: cast.SWEAT, 14: cast.EAT}.get(k, cast.BASE)
+    def arm(d, a, b, h, v): c.shape(sleeve, L(6.6, (x+d*11, 64 if k != 12 and k != 11 else 53), (x+d*a, b))); c.shape(skin, L(4.6, (x+d*a, b), (x+d*h, v))); cast.hand(c, x+d*h, v, skin, -d)
+    if who == 'lion' and k not in (8, 13): c.shape(skin, L(2.6, (x+9, 72), (x+18, 74), (x+22, 66))); c.shape(cast.MANE, E(x+23, 63, 4, 4.4))
+    if k in (11, 12):
+        for d in (-1, 1): c.shape(skin, L(6.4, (x+d*6, 66), (x+d*(6 if k == 11 else 8), S-4))); c.shape(shoe, R(x+d*(6 if k == 11 else 8)-5, S-5, 10, 5, 2.3))
+        cast.outfit(c, who, x, 47, 25, 23, 0); head(c, x, hy, 0, e)
+        for d in (-1, 1): arm(d, 18, 45, 17 if k == 11 else 20, 30 if k == 11 else 36)
+        return c.finish()
+    if k == 13:                                                # 엎드려 발을 까딱까딱
+        for d in (0, 1): c.shape(skin, L(6, (x-20, 72), (x-26+d*5, 58))); c.shape(shoe, R(x-31+d*5, 52, 9, 7, 2.4))
+        c.shape(cast.LOOK[who][1] if who == 'bunny' else 'fbf3e2', R(x-24, 63, 38, 16, 7)); m = c.shape('dd6a66' if who == 'bunny' else '4c5f92', R(x-26, 63, 21, 16, 7))
+        if who == 'lion': [c.fill(c.mask(R(x-3+q*6, 64, 2.8, 14)), 'd9584e') for q in range(3)]
+        head(c, x+12, 52 if who == 'lion' else 57, 0, cast.LAUGH); [cast.hand(c, x+q, S-4, skin) for q in (2, 24)]; return c.finish()
+    if k == 8:
+        c.shape('fbf3e2' if who == 'lion' else sleeve, L(6.6, (x-11, 62), (x-15, 70))); c.shape('d9584e' if who == 'lion' else sleeve, L(6.6, (x+11, 62), (x+15, 70))); cast.outfit(c, who, x, 58, 27, 21, 2); head(c, x, hy+12, 2, cast.BASE)
+        if who == 'bunny': c.shape(cast.WHITE, E(x, 75, 5, 4.6))
+        else: c.shape(skin, L(2.6, (x+4, 75), (x+17, 78))); c.shape(cast.MANE, E(x+19, 77, 4, 3.6))
+        return c.finish()
+    cast.outfit(c, who, x, 58, 26, 18, 0)
+    for d in (-1, 1): c.shape(skin if who == 'bunny' else '4c5f92', L(7, (x+d*7, 74), (x+d*11, 76))); c.shape(shoe, E(x+d*13, 76.4, 5.6, 4.6)); c.pen([(x+d*13-2, 77.6), (x+d*13+2, 77.6)], 'c9a28a', 1)
+    if k in (0, 3, 5, 6, 7): [arm(d, 15, 67, 8 if k in (6,) else 13, 71 if k != 5 else 56) for d in (-1, 1)]
+    head(c, x+(2 if k == 3 else 0), hy+11+(2 if k == 3 else 0), 0, e)
+    if k == 1: [arm(d, 18, 60, 24, 53) for d in (-1, 1)]
+    if k in (2, 14): [arm(d, 14, 68, 7, 66) for d in (-1, 1)]; c.shape('fbf6ea' if k == 2 else '9fcbe0', P((x-8, 62), (x+8, 62), (x+5, 70), (x-5, 70))); c.fill(c.mask(E(x, 62, 7, 2.2)), 'f0b06a' if k == 2 else 'b98350'); c.arc(x, 62, 8, 2.4, 0, 360, w=1)
+    if k == 4: c.shape('6f9fc0', P((x-15, 60), (x, 63), (x+15, 60), (x+15, 74), (x, 77), (x-15, 74))); c.pen([(x, 63), (x, 77)]); [cast.hand(c, x+d*14, 69, skin, -d) for d in (-1, 1)]; cast.star(c, x+7, 68, 3, 'ffe28a')
+    if k in (9, 10): [arm(d, 14, 66, 9, 72-(3 if (d > 0) == (k == 9) else 0)) for d in (-1, 1)]
+    return c.finish()
+DR_ = cast.DR
+
+def nest():
+    """home.png(방과 물건)와 lounge.png(집 자세, 15칸×2줄), 자리표 game/nestcells.gd"""
+    D = cast.HD; out = os.path.join(art.ROOT, 'toon'); keep = cast.INK; cast.INK = (80, 58, 62); parts = list(things().items()); parts.append(('myhouse', myhouse(round(262*art.Q), round(300*art.Q))))
+    for k in range(4): c = wallpaper(k); c.wobble(k+150, .8); parts.append((f'wall{k}', c.image(False))); c = flooring(k); c.wobble(k+160, .8); parts.append((f'floor{k}', c.image(False)))
+    parts.sort(key=lambda p: -p[1].height); SW = 2048; x = y = row = 0; at = {}
+    for n, im in parts:
+        if x+im.width+2 > SW: x, y, row = 0, y+row+2, 0
+        at[n] = (x, y, im.width, im.height, im); x += im.width+2; row = max(row, im.height)
+    sheet = Image.new('RGBA', (SW, y+row)); [sheet.paste(im, (x, y)) for x, y, w, h, im in at.values()]; sheet.save(os.path.join(out, 'home.png'))
+    with open(os.path.join(art.ROOT, 'nestcells.gd'), 'w', encoding='utf8', newline='\n') as f: f.write('# tools/scene.py가 만든다. 직접 고치지 않는다.\nconst AT={\n'+''.join(f'"{n}":[{v[0]},{v[1]},{v[2]},{v[3]}],\n' for n, v in sorted(at.items()))+'}\n')
+    cast.INK = (52, 34, 42); s = Image.new('RGBA', (cast.CW*D*15, cast.CH*D*2))
+    for i, who in enumerate(('lion', 'bunny')):
+        for k in range(15): s.paste(Image.fromarray(cast.settle(lounge(who, k))), (k*cast.CW*D, i*cast.CH*D))
+    s.save(os.path.join(out, 'lounge.png')); cast.INK = keep; print('home', sheet.size, len(at))
+
 def main():
     out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((subway, bungeo, snack, store, paper, park, hill, tracks)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
@@ -162,5 +291,5 @@ def main():
     foods.save(os.path.join(out, 'food.png')); r2 = Image.new('RGB', (W*D, H*8*D)); f2 = Image.new('RGB', (FW*6*D, H*D))
     for i, f in enumerate((line7, pearshop, mandushop, inkroom, rosestreet, stream, tunnel, lambda: line7(False))): c = f(); c.wobble(i+90, 1); r2.paste(c.image(False).convert('RGB'), (0, i*H*D))
     for k in range(6): c = food2(k); c.wobble(k+110, .8); f2.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
-    r2.save(os.path.join(out, 'rooms2.png')); f2.save(os.path.join(out, 'food2.png')); print('rooms', rooms.size, 'food', foods.size)
-if __name__ == '__main__': main()
+    r2.save(os.path.join(out, 'rooms2.png')); f2.save(os.path.join(out, 'food2.png')); print('rooms', rooms.size, 'food', foods.size); nest()
+if __name__ == '__main__': (nest if sys.argv[1:] == ['nest'] else main)()

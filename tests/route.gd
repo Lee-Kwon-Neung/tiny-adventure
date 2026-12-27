@@ -152,7 +152,110 @@ func under(a):
 			error=true
 	print("Subway ","FAIL" if error else "OK")
 
+# 우리 집: 물건을 모두 얻어 놓고, 모든 물건으로 모든 놀이를 끝까지 해 본다.
+func act(n,name,args):
+	n.token+=1
+	n.busy=true
+	n.using.clear()
+	n.flying=null
+	for g in n.two: n.calm(g)
+	var my=n.token
+	var over=[false]
+	var play=func():
+		await n.callv(name,args+[my])
+		over[0]=true
+	play.call()
+	var steps=0
+	while not over[0] and steps<1400:
+		n.game._process(.05)
+		steps+=1
+		for g in n.two:
+			if g.x<20. or g.x>400. or g.y<0. or g.y>132.:
+				print("Left the room ",name," ",args," ",g.x," ",g.y)
+				error=true
+				return
+	if not over[0]:
+		print("Play never ends ",name," ",args)
+		error=true
+
+func fail(what):
+	print("Home check: ",what)
+	error=true
+
+func home(a):
+	var n=a.nest
+	a.mode="walk"
+	a.state.pos=a.PORCH
+	wait(a,1.2)
+	if a.offer!="우리 집 들어가기":
+		print("No door ",a.offer)
+		error=true
+	a.take_offer()
+	wait(a,6.)
+	if a.mode!="home" or not n.on or a.view.visible: fail('a.mode!="home"')
+	for id in n.ITEMS:
+		if not n.USE.has(id): fail("not n.USE.has(id)")
+		if not n.owned.has(id): n.gain(id)
+		if n.owned[id]==null: n.auto_place(id)
+		if n.owned[id]==null or not a.audio.Index.AT.has(n.USE[id][5]): fail("n.owned[id]==null")
+	# 물건을 얻는 길이 모두 있는지
+	var ways=n.START.keys()+n.GIFT[0]+n.GIFT[1]+n.FIND.values()+["disco"]
+	for id in n.ITEMS:
+		if ways.count(id)!=1:
+			print("No single way to get ",id)
+			error=true
+	var A=n.two[0]
+	var B=n.two[1]
+	for id in n.ITEMS:
+		for style in ["style_together","style_grab","style_prank","style_boast","style_doze","style_late"]: act(n,style,[A,B,id] if style!="style_late" else [B,A,id])
+		if n.has_method("own_"+id):
+			for q in 2: act(n,"own_"+id,[A,B,id] if q else [B,A,id])
+	for name in ["free_janken","free_roll","free_tag","free_stare","free_dance"]: act(n,name,[A,B])
+	n.token+=1
+	n.busy=false
+	wait(a,60.)
+	# 불 끄고 자기, 몰래 먹기
+	n.tapped("dark")
+	wait(a,30.)
+	if not n.dark or a.audio.pick()!="night": fail("not n.dark")
+	act(n,"snack",[])
+	n.tapped("dark")
+	n.busy=false
+	wait(a,3.)
+	# 들었다 놓기
+	var g=n.two[0]
+	var p=n.spot(g.r,g.x,g.y-30.)*n.hs
+	n.down(p)
+	if n.grab!=null: g=n.grab      # 둘이 겹쳐 있으면 앞에 있는 쪽이 잡힌다
+	n.move(p+Vector2(0,-60)*n.hs)
+	wait(a,.3)
+	if not g.held or g.up<20.: fail("not g.held")
+	n.up(p)
+	wait(a,2.)
+	if g.held or g.up>25.: fail("g.held")
+	# 꾸미기: 끌어서 놓고, 상자로 되돌리고, 벽지 바꾸기
+	n.tapped("deco")
+	for id in ["sofa","clock"]:
+		var c=n.at_item(id)*n.hs+Vector2(0,-20 if id=="sofa" else 0)*n.hs
+		n.drag=id
+		n.press_at=-9.
+		n.up(n.org[1]+Vector2(200,250 if id=="sofa" else 90)*n.hs)
+		if n.owned[id]==null or n.owned[id][0]!=1 or c==Vector2.ZERO: fail("n.owned[id]==null")
+	n.drag="sofa"
+	n.press_at=-9.
+	n.up(Vector2(a.screen.x/2,a.screen.y-60))
+	if n.owned["sofa"]!=null: fail('n.owned["sofa"]!=null')
+	n.tapped("wall0")
+	if n.papers[0][0]!=1: fail("n.papers[0][0]!=1")
+	n.tapped("done")
+	wait(a,2.)
+	n.leave()
+	wait(a,2.)
+	if a.mode!="walk" or n.on or not a.view.visible or not a.weather.visible or a.state.pos!=a.PORCH: fail('a.mode!="walk"')
+	print("Home ",n.owned.size()," things ","FAIL" if error else "OK")
+
 func run():
+	root.size=Vector2i(780,1688)
 	glyphs()
 	for character in [0,1]:
 		var a=load("res://street.tscn").instantiate()
@@ -314,6 +417,7 @@ func run():
 		a.update_light(.25)
 		if a.hour!=19.: error=true
 		print("Seasons, rain clearing, idle HUD, 19h ", "FAIL" if error else "OK")
+		home(a)
 		neighbour(a)
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")
