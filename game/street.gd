@@ -117,7 +117,9 @@ var comic=preload("res://comic.gd").new()
 var life=preload("res://life.gd").new()
 # 둘이 사는 집
 var nest=preload("res://nest.gd").new()
-const PORCH=Vector2(542,-206)      # 왼쪽 출구 벽(x 517까지)에 닿지 않는 문 앞
+var recorder=preload("res://recorder.gd").new()
+const VILLA=Vector2(-1430,-683)     # 우리 집이 있는 빌라
+const PORCH=Vector2(-1430,-646)     # 빌라 문 앞. 건물 벽(y -669까지)에 닿지 않는다
 var pencil=ShaderMaterial.new()
 var tap_at=-9.0
 var tap_from=Vector2.ZERO
@@ -280,6 +282,7 @@ func _ready():
 	trip.game=self
 	life.setup(self)
 	nest.setup(self)
+	recorder.setup(self)
 	audio.game=self
 	add_child(audio)
 	get_window().focus_exited.connect(reset_stick)
@@ -416,7 +419,7 @@ func find_offer():
 		return ""
 	if climb.kind!="": return ""
 	if trip.nearest()!=null: return "버스 타기"
-	if town==0 and absf(state.pos.x-PORCH.x)<52 and state.pos.y>-240 and state.pos.y<-184: return "우리 집 들어가기"
+	if town==0 and absf(state.pos.x-PORCH.x)<52 and state.pos.y>-670 and state.pos.y<-606: return "우리 집 들어가기"
 	for o in obstacles:
 		if o.kind=="station" and absf(o.position.x-state.pos.x)<76 and state.pos.y>o.position.y-4 and state.pos.y<o.position.y+62: return "역 안으로"
 	return ""
@@ -485,9 +488,9 @@ func lay_daeheung():
 			elif row==2: idx=[17,15,17,15,18,20,9,10,11,13,14,3,19,7][i]
 			elif row==0: idx=[17,15,17,17,15,17,15,16,12,13,7,8,7,19][i]
 			else: idx=[19,7,15,7,0,14,7,8,15,12,13,17,1,7][i]
-			# 산책을 시작하는 자리 바로 뒤가 우리 집이다. 있던 사진관은 두 집 옆으로 옮겼다.
-			if row==1 and i==8: add_item("myhome",x,y)
-			else: add_item("shop",x,y,["",5 if row==1 and i==10 else idx])
+			# 왼쪽 위 골목 빌라에 우리 집이 있다.
+			if Vector2(x,y)==VILLA: add_item("myhome",x,y)
+			else: add_item("shop",x,y,["",idx])
 			blocks.append(Rect2(x-133,y-89,284,103))
 	for i in 4:
 		var p=[Vector2(-385,-180),spots[0],Vector2(385,231),Vector2(-395,231)][i]
@@ -614,9 +617,11 @@ func burst(word,secs):
 	fx=word
 	fx_until=t+secs
 
+# 릴스 찍기: 버튼이 사라지고 노을빛에서 다가가며 바로 녹화를 시작한다.
 func start_reels():
 	mode="walk"
-	reels=true
+	reels=recorder.js==null
+	recorder.toggle()
 	quiet=6.
 	intro=3.0
 	if period==-1: period=1
@@ -668,7 +673,7 @@ func press(p,id):
 			joy=id
 			nest.down(p)
 		return
-	var hidden=quiet>3.8 and mode=="walk"
+	var hidden=quiet>(1.4 if recorder.on else 3.8) and mode=="walk"
 	quiet=0.
 	intro=0.
 	reels=false
@@ -686,6 +691,7 @@ func press(p,id):
 				"act": visit()
 				"go": take_offer()
 				"nest": go_home()
+				"rec": recorder.toggle()
 				"book": mode="album"
 				"close": mode="walk"
 				"switch": mode="select"
@@ -726,7 +732,7 @@ func _input(e):
 			quiet=0. if quiet>3.8 else 6.
 			return
 		if e.keycode==KEY_R and mode=="walk":
-			start_reels()
+			recorder.toggle()
 			return
 		quiet=0.
 		intro=0.
@@ -916,7 +922,7 @@ func _process(dt):
 	for o in obstacles:
 		var d=o.position-state.pos
 		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10,"worker":32,"myhome":162}[o.kind]
-		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104,"worker":98,"myhome":330}[o.kind]
+		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104,"worker":98,"myhome":375}[o.kind]
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
 		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
 	# 장미 아치와 터널 지붕이 주인공 얼굴을 덮을 때만 비쳐 보인다.
@@ -988,6 +994,7 @@ func _process(dt):
 	update_light(dt)
 	life.update(dt)
 	nest.update(dt)
+	recorder.update()
 	audio.update(dt)
 	weather.mask_actors()
 	queue_redraw()
@@ -1123,6 +1130,12 @@ func mood_back(e,guest,y,h,u):
 				oval(q.x+d.x,q.y+d.y,6+i%3*2,6+i%3*2,["ff9db4","ffffff","ffe28a"][i%3])
 			oval(q.x,q.y,5,5,"ffc04a" if i%3!=2 else "ff9db4")
 
+# 녹화하는 동안에는 상태 표시를 숨긴다. 걷거나 화면을 누른 뒤 잠깐만 할 수 있는 일 단추가 보인다.
+func rec_hud(v,u):
+	if quiet>1.4: return
+	if offer!="": button("go",u-102,v-(212 if near>=0 else 147),175,52,offer,"6fa9c4")
+	if near>=0: button("act",u-102,v-147,175,57,here.places[near],"ffcd54",K)
+
 func rush(r):
 	if page!=1: return r
 	var a=t-talk_at
@@ -1200,11 +1213,11 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.3.1",13,"ffda8c")
+		txt(0,264,"v2.4",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
-		if mode!="walk" or indoor or i in state.stamps or q.x<14 or q.x>u-14 or q.y<18: continue
+		if mode!="walk" or indoor or recorder.on or i in state.stamps or q.x<14 or q.x>u-14 or q.y<18: continue
 		paper(q.x-13,q.y-15,26,30,"ffcf58")
 		txt(q.x,q.y+7,"!",19)
 	if mode=="album":
@@ -1243,6 +1256,7 @@ func paint():
 			var r=buttons[k]
 			buttons[k]=Rect2(Vector2(cx,cy)+r.position*s,r.size*s)
 		return
+	if recorder.on and mode=="walk": return rec_hud(v,u)
 	paper(15,16,156,54,"fff2c7ee")
 	paper(24,24,36,38,here.color)
 	txt(42,51,here.badge,21,W)
@@ -1257,6 +1271,11 @@ func paint():
 		buttons["nest"]=Rect2(u-124,69,112,38)
 		paper(u-120,72,105,30,"f3a27ef0")
 		txt(u-67,93,"우리 집",17)
+	if mode=="walk" and recorder.js!=null:
+		buttons["rec"]=Rect2(u-124,105,112,38)
+		paper(u-120,108,105,30,"b34f4aee")
+		oval(u-99,123,6,6,"ffe0dc")
+		txt(u-58,129,"녹화",17,W)
 	if mode=="talk" and page>=lines.size(): return
 	if mode=="talk":
 		var width=min(554,u-26)
@@ -1330,8 +1349,8 @@ func paint():
 	for i in 3: line(u-142,35+6*i,u-136,35+6*i,"c88069",2)
 	line(u-131,31,u-131,52,"c88069",1)
 	if until>t:
-		paper(cx-148,108,296,38,"fff6dbef")
-		txt(cx,135,bubble,17)
+		paper(cx-148,148,296,38,"fff6dbef")
+		txt(cx,175,bubble,17)
 	var p=origin if joy!=-2 else Vector2(87,v-89)
 	oval(p.x,p.y,56,56,"38283838")
 	oval(p.x,p.y,52,52,"fffaf0b8")

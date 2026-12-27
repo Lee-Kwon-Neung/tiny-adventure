@@ -1113,6 +1113,7 @@ func down(p):
 func tapped(k):
 	match k:
 		"out": leave()
+		"rec": game.recorder.toggle()
 		"deco":
 			deco=true
 			tray=0
@@ -1445,35 +1446,62 @@ func house():
 		var y=36+i*v*.13
 		for e in [[-26,6,22,14],[0,-3,28,20],[28,6,22,14]]: draw_texture_rect(DISC,Rect2(x+e[0]-e[2],y+e[1]-e[3],e[2]*2,e[3]*2),false,Color(1,1,1,.8-.6*night_))
 	var bottom=org[0].y+(WH+FD+9)*hs
-	draw_rect(Rect2(0,bottom-6,u,v-bottom+6),Color("a5cc86").lerp(Color("4a6a70"),night_))
-	draw_rect(Rect2(0,bottom-6,u,4),Color("86b06a").lerp(Color("3a5560"),night_))
-	for i in int(u/70)+1:
-		var x=i*70.+18
-		var y=bottom+22+(i*37)%int(maxf(30.,v-bottom-40))
-		for a in [[-4,-4],[4,-4],[0,-8],[0,0]]: oval(x+a[0],y+a[1],3.2,3,["ffffff","ffd9e2","ffe28a"][i%3])
-		oval(x,y-4,2.2,2,"f0b04a")
-	for i in int(u/92)+2: yard("hedge",i*92.-10,bottom+20,30)
+	# 빌라 앞 골목
+	draw_rect(Rect2(0,bottom-6,u,v-bottom+6),Color("e9dcc4").lerp(Color("55557e"),night_))
+	draw_rect(Rect2(0,bottom-6,u,5),Color("cdbb9d").lerp(Color("3f4068"),night_))
+	for i in int(u/62)+2:
+		for k in 5: draw_line(Vector2(i*62.-(31 if k%2 else 0),bottom+16+k*22),Vector2(i*62.-(31 if k%2 else 0),bottom+38+k*22),Color("d6c5a8").lerp(Color("494a72"),night_),1.5)
+	for k in 6: draw_line(Vector2(0,bottom+16+k*22),Vector2(u,bottom+16+k*22),Color("d6c5a8").lerp(Color("494a72"),night_),1.5)
 	yard("det1_74",u-34,bottom+66,60)
 	yard("bike",48,bottom+62,46)
-	# 지붕과 바깥벽
+	# 빌라 바깥벽. 옆집 창문은 저마다 켜졌다 꺼진다.
 	var w=(RW if tall else RW*2+10)*hs
 	var x0=minf(org[0].x,org[1].x)
 	var y0=minf(org[0].y,org[1].y)
 	var e=9*hs
-	var peak=(48 if tall else 56)*hs
-	for k in 3:
-		var a=fposmod(t*.35+k*.33,1.)
-		piece("b_puff",x0+w*.8+a*18+sin(t+k)*4,y0-peak-8-a*40,(10+a*16)*hs,Color(1,1,1,.8*(1.-a)))
-	box(x0+w*.8-11*hs,y0-peak-2,22*hs,peak,"c9653a",3,2)
-	box(x0+w*.8-14*hs,y0-peak-6,28*hs,9*hs,"fbf6ea",3,3)
-	poly([x0-e*2,y0-2,x0+w*.09,y0-peak,x0+w*.91,y0-peak,x0+w+e*2,y0-2],"f08a58",4)
-	for k in 3:
-		var q=(k+1)*.25
-		line(lerpf(x0+w*.09,x0-e*2,q)+10,y0-peak*(1.-q),lerpf(x0+w*.91,x0+w+e*2,q)-10,y0-peak*(1.-q),"d9713f",2)
-	box(x0-e,y0-e,w+e*2,bottom-y0+e,"fbf0d6",3,4)
+	var wall=Color("e6d3bd").lerp(Color("6d679a"),night_)
+	var edge=Color(c(K))
+	var far_l=0. if x0>90 else x0-e
+	var far_r=u if x0>90 else x0+w+e
+	draw_rect(Rect2(far_l,y0-e,far_r-far_l,bottom-y0+e),wall)
+	if x0>90:
+		for s in 2:
+			for i in int((x0-e)/104.):
+				for k in 3:
+					var p=Vector2(x0-e-62-i*104. if s==0 else x0+w+e+14+i*104.,y0+24+k*(bottom-y0)/3.)
+					var on_=fposmod(sin(i*7.3+k*3.1+s*5.7+floorf(t/23.+i*.37+k*.61))*43.7,1.)<.3+.35*night_
+					draw_rect(Rect2(p-Vector2(5,5),Vector2(58,66)),Color("fbf6ea").lerp(Color("8f8ab8"),night_))
+					draw_rect(Rect2(p,Vector2(48,54)),Color("ffe7ae") if on_ else Color("a9c4d9").lerp(Color("3d4a80"),night_))
+					draw_rect(Rect2(p,Vector2(48,54)),edge,false,2.5)
+					draw_line(p+Vector2(24,0),p+Vector2(24,54),edge,2.)
+					draw_line(p+Vector2(0,20),p+Vector2(48,20),edge,2.)
+					if on_ and (i+k)%2==0:
+						draw_circle(p+Vector2(13+4*sin(t*.8+i),46),8,Color("8d6a50"))
+						draw_circle(p+Vector2(35,48+sin(t*2.+k)),7,Color("c98d5a"))
+	# 옥상: 난간, 노란 물탱크, 빨랫줄
+	var roof=y0-e-8*hs
+	var tank=x0+w*.80
+	var rail=roof-24*hs
+	for i in 2: line(tank+(i*2-1)*13*hs,roof,tank+(i*2-1)*13*hs,roof-12*hs,K,3)
+	box(tank-22*hs,roof-40*hs,44*hs,30*hs,"ffc94f",3,int(9*hs))
+	box(tank-11*hs,roof-45*hs,22*hs,7*hs,"f0a93a",3,int(3*hs))
+	line(tank-20*hs,roof-25*hs,tank+20*hs,roof-25*hs,"d99a35",2)
+	var pole_=[x0+w*.10,x0+w*.52]
+	for q in pole_: line(q,roof,q,roof-42*hs,"8a7a70",3)
+	line(pole_[0],roof-39*hs,pole_[1],roof-39*hs,K,1.6)
+	for i in 5:
+		var q=lerpf(pole_[0],pole_[1],(i+.7)/5.6)
+		var sway=sin(t*2.2+i*.8)*3*hs
+		var tone=c(["fbf6ea","ef8f86","a9c4d9","ffd576","b9dcae"][i])
+		draw_colored_polygon(PackedVector2Array([Vector2(q-8*hs,roof-39*hs),Vector2(q+8*hs,roof-39*hs),Vector2(q+8*hs+sway,roof-17*hs),Vector2(q-8*hs+sway,roof-17*hs)]),tone)
+		draw_polyline(PackedVector2Array([Vector2(q-8*hs,roof-39*hs),Vector2(q-8*hs+sway,roof-17*hs),Vector2(q+8*hs+sway,roof-17*hs),Vector2(q+8*hs,roof-39*hs)]),edge,1.8,true)
+	for i in int((far_r-far_l)/16.)+1: line(far_l+i*16.,rail+12*hs,far_l+i*16.,roof,"7a7470",2)
+	line(far_l,rail+12*hs,far_r,rail+12*hs,"7a7470",3)
+	box(far_l-6,roof,far_r-far_l+12,9*hs,"fbf6ea",3,3)
+	for r in 2: box(org[r].x-e*.6,org[r].y-e*.6,RW*hs+e*1.2,(WH+FD)*hs+e*1.2,"fbf0d6",3,4)
 	for r in 2: room(r)
 	if deco: tools_()
-	elif idle_for<6.: menu()
+	elif idle_for<6. and not game.recorder.on: menu()
 	if game.until>t:
 		var half=FONT.get_string_size(game.bubble,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x/2+18
 		box(u/2-half,64,half*2,38,"fff6db",3,14)
@@ -1698,6 +1726,7 @@ func menu():
 	key("out",u/2-w-8,y,w,54,"나가기","6fa9c4")
 	key("deco",u/2,y,w,54,"꾸미기" if hopeful.is_empty() else "꾸미기 !","ffcd54",K)
 	key("dark",u/2+w+8,y,w,54,"불 켜기" if dark else "불 끄기","574365")
+	if game.recorder.js!=null: key("rec",u-62,34,96,42,"녹화","b34f4a")
 
 func per(): return maxi(4,int((game.screen.x-96)/74.))
 

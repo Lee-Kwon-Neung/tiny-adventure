@@ -252,7 +252,7 @@ func box_of(o):
 			return Vector2(maxf(16,r[2]*.5/FINE),maxf(34,r[3]/FINE))
 		"detail": return Vector2(maxf(22,o.data[1]*.4),o.data[1])
 		"actor": return Vector2(28,86)
-	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"myhome":Vector2(126,300),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
+	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"myhome":Vector2(118,357),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
 
 # 화면에서 누른 곳(동네 좌표)에 가장 앞에 있는 것을 건드린다.
 func poke(p):

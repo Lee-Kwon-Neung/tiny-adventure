@@ -252,6 +252,9 @@ func home(a):
 	n.leave()
 	wait(a,2.)
 	if a.mode!="walk" or n.on or not a.view.visible or not a.weather.visible or a.state.pos!=a.PORCH: fail('a.mode!="walk"')
+	# 처음 서는 자리에서 빌라까지 걸어서 갈 수 있는지
+	a.state.pos=a.HOME
+	for q in [Vector2(0,-140),Vector2(0,-590),Vector2(-1430,-590),a.PORCH]: go(a,q)
 	# 나온 자리에서 정말 걸을 수 있는지
 	for b in a.blocks:
 		if b.has_point(a.PORCH): fail("PORCH in a wall")

@@ -1,6 +1,4 @@
 extends "res://ink.gd"
-const NEST=preload("res://nestcells.gd")
-const HOUSE=preload("res://toon/home.png")
 const Climb=preload("res://climb.gd")
 
 const ROAD=preload("res://toon/road.png")
@@ -110,8 +108,20 @@ func _draw():
 			cell("stairs",0,0)
 		"myhome":
 			oval(0,-2,128,9,"493b533d")
-			var r=NEST.AT.myhouse
-			draw_texture_rect_region(HOUSE,Rect2(-r[2]/FINE*.5,-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
+			shop("",17)
+			# 다른 빌라와 헷갈리지 않게: 주황 문, 문패, 현관등
+			box(-20,-34,40,33,"f08a58",2,1)
+			box(-13,-29,26,14,"ffe7ae" if dark>.3 else "cfe6ec",1.6,1)
+			line(0,-29,0,-15,K,1.2)
+			oval(14,-10,1.8,1.8,"ffe08a",1)
+			box(-23,-1,46,4,"c0705c",1.2,1)
+			line(47,0,47,-30,"8a6f52",3)
+			box(27,-46,40,19,"fff6dc",1.8,3)
+			txt(47,-32,"우리집",11,"b34f4a")
+			box(-46,-27,15,12,"d9573f",1.6,2)
+			line(-44,-21,-33,-21,K,1.2)
+			line(-38,-15,-38,0,K,2)
+			oval(0,-39,4,3,"ffe7ae",1.4)
 		"npc":
 			oval(0,0,20,5,"493b533d")
 			image_cell(CAST,[CW*step,CH*(12+data[0]),CW,CH],0,3/GRID,CW/GRID,CH/GRID)

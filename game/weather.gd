@@ -179,6 +179,7 @@ func draw_lamps(on):
 				"lamp": lamps=[[0,-106,58],[0,-20,190]]
 				"post": lamps=[[0,-205,64]]
 				"pole": lamps=[[44,-169,86]]
+				"myhome": lamps=[[0,-39,46],[0,-14,90],[0,-196,120]]
 				"cart": lamps=[[-41,-92,46],[41,-92,46]]
 				"station": lamps=[[0,-66,43]]
 				"shop":

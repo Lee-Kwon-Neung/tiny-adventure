@@ -162,3 +162,11 @@
 - street.gd: PORCH를 (542,-206)으로 옮김. attempt()는 이미 벽 안에 있으면 걸어 나올 수 있게 둔다.
 - nest.gd leave(): 화면이 바뀌는 중에는 나가기를 받지 않는다(집 안에서 멈출 수 있었다).
 - tests/route.gd: 나온 자리에서 세 방향으로 걷기, 벽 안에서 빠져나오기 확인 추가.
+
+## 2.4 빌라로 이사, 영상 녹화 (2026-12-27)
+
+- 이유: 소유자가 집을 붕어빵에서 떨어진 빌라로 옮기고 동영상을 녹화할 수 있게 해 달라고 했다.
+- street.gd: VILLA(-1430,-683)와 PORCH. 옛 자리에는 동네사진관을 되돌렸다. "녹화" 단추, rec_hud(), R 키와 "릴스 찍기"가 녹화를 시작한다. town.gd: 빌라(17번)에 문과 문패. nest.gd house(): 주황 지붕 대신 빌라 단면. home.png의 myhouse 그림은 이제 쓰지 않는다.
+- 새 파일 game/recorder.gd: 다 그린 순간(frame_post_draw) 게임 화면을 다른 캔버스로 옮겨 MediaRecorder로 담는다. 막대와 저장 창은 HTML이라 찍히지 않는다. mp4(H.264)를 먼저 쓰고 안 되면 webm.
+- tools/lan.cjs: 스피커로 가는 소리를 녹화용으로 한 갈래 더 뽑는 tinyTap을 index.html에 넣는다.
+- tests/route.gd: 처음 자리에서 빌라까지 걸어가기 추가.

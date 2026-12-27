@@ -10,6 +10,10 @@ const local=`// Single-threaded LAN demo uses no login, worklets or sensitive AP
  }
  `
 fs.writeFileSync(path,raw.replace(marker,local+marker))
+// 녹화 기능이 게임 소리를 함께 담도록, 스피커로 가는 소리를 한 갈래 더 뽑아 둔다(game/recorder.gd).
+const tap='<script>\n(function(){const A=window.AudioNode;if(!A||!window.MediaStreamAudioDestinationNode)return;const old=A.prototype.connect;'+
+'A.prototype.connect=function(to,...rest){try{if(window.AudioDestinationNode&&to instanceof AudioDestinationNode&&to.context.createMediaStreamDestination){'+
+'if(!window.tinyTap||tinyTap.ctx!==to.context)window.tinyTap={ctx:to.context,dest:to.context.createMediaStreamDestination()};old.call(this,tinyTap.dest)}}catch(e){}return old.call(this,to,...rest)}})();\n</script>\n'
 const js='build/index.js',src=fs.readFileSync(js,'utf8')
 const worklet='GodotAudio.audioPositionWorkletPromise=ctx.audioWorklet.addModule(path)'
 if(!src.includes(worklet))throw Error('Unexpected audio driver')
@@ -34,4 +38,4 @@ const boot='<script>\n'+
  'const next=(await res.text()).match(/const tinyBuild="([a-f0-9]{16})"/);\n'+
  'if(next && next[1]!==tinyBuild){const url=new URL(location.href);if(url.searchParams.get("build")!==next[1]){url.searchParams.set("build",next[1]);location.replace(url)}}\n'+
  '}catch{ /* The current build can still run offline. */ }});\n</script>\n'
-fs.writeFileSync(path,html.replace('<script src="index.js"></script>',boot+'<script src="index.js?v='+rev+'"></script>'))
+fs.writeFileSync(path,html.replace('<script src="index.js"></script>',tap+boot+'<script src="index.js?v='+rev+'"></script>'))
