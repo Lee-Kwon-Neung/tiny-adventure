@@ -41,7 +41,6 @@ func enter(k,q,go=0.,where=Vector2.ZERO):
 	side=-way
 	off=game.state.pos-at(k,q)[0]
 	game.pace=1.
-	game.held=0.
 	game.slide=0.
 
 # 장면이 바뀌며 계단 위에서 시작할 때

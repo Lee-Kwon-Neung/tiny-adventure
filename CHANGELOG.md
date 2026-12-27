@@ -170,3 +170,8 @@
 - 새 파일 game/recorder.gd: 다 그린 순간(frame_post_draw) 게임 화면을 다른 캔버스로 옮겨 MediaRecorder로 담는다. 막대와 저장 창은 HTML이라 찍히지 않는다. mp4(H.264)를 먼저 쓰고 안 되면 webm.
 - tools/lan.cjs: 스피커로 가는 소리를 녹화용으로 한 갈래 더 뽑는 tinyTap을 index.html에 넣는다.
 - tests/route.gd: 처음 자리에서 빌라까지 걸어가기 추가.
+
+## 2.4.1 평소엔 걷고, Shift로 뛰기 (2026-12-27)
+
+- 이유: 소유자 요청. 1.1초 넘게 걸으면 저절로 뛰던 것을 없앴다.
+- street.gd: held를 없애고 running(), run_on, touched와 뛰기 단추를 넣었다. climb.gd: held 정리. tests/route.gd: 걷기와 뛰기 거리 확인.

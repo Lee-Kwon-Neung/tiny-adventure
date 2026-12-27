@@ -264,6 +264,30 @@ func home(a):
 		wait(a,.6)
 		a.stick=Vector2.ZERO
 		if a.state.pos.distance_to(a.PORCH)<(20. if d.x<0 else 60.): fail("stuck at the door")
+	# 평소에는 걷고, Shift나 뛰기 단추로만 뛴다
+	var went=[]
+	for how in 3:
+		a.state.pos=Vector2(-300,-110)
+		a.pace=1.
+		a.run_on=how==1
+		var e=InputEventKey.new()
+		e.keycode=KEY_SHIFT
+		e.pressed=how==2
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		a.stick=Vector2(1,0)
+		wait(a,2.)
+		went.append(a.state.pos.x+300.)
+		a.stick=Vector2.ZERO
+		wait(a,.5)
+	a.run_on=false
+	var off=InputEventKey.new()
+	off.keycode=KEY_SHIFT
+	Input.parse_input_event(off)
+	Input.flush_buffered_events()
+	if absf(went[0]-436.)>12. or went[1]<580. or went[2]<580.:
+		print(went)
+		fail("walk and run")
 	# 벽 안에 놓여도 빠져나온다
 	a.state.pos=Vector2(505,-222)
 	a.stick=Vector2(0,1)

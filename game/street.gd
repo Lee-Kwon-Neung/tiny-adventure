@@ -19,7 +19,8 @@ var iris_at=-9.0
 var iris_do=Callable()
 var page_at=-9.0
 # 달리기와 카메라
-var held=0.0
+var run_on=false      # 휴대폰 뛰기 단추
+var touched=false
 var pace=1.0
 var was_moving=false
 var slide=0.0
@@ -587,6 +588,9 @@ func go_home():
 	if town!=0: notice("집은 대흥에 있어요. 버스나 지하철로 가요~")
 	elif not trip.busy() and climb.kind=="": nest.enter()
 
+# 평소에는 걷고, Shift를 누르고 있거나 휴대폰 뛰기 단추를 켜면 뛴다.
+func running(): return run_on or Input.is_key_pressed(KEY_SHIFT)
+
 func reset_stick():
 	joy=-2
 	stick=Vector2.ZERO
@@ -681,6 +685,11 @@ func press(p,id):
 	if mode=="talk":
 		advance()
 		return
+	# 다른 손가락으로 걷는 중에도 켜고 끌 수 있다.
+	if buttons.has("run") and buttons.run.has_point(p):
+		run_on=not run_on
+		audio.hit("tap")
+		return
 	for k in buttons:
 		if buttons[k].has_point(p):
 			reset_stick()
@@ -753,6 +762,7 @@ func _input(e):
 		elif e.keycode==KEY_F and mode=="walk": life.poke(state.pos+Vector2(face*52,-14))
 		elif e.keycode==KEY_M and mode=="walk": mode="album"
 	if e is InputEventScreenTouch:
+		touched=true
 		if e.pressed: press(e.position/factor,e.index)
 		elif e.index==joy: release(e.position/factor)
 	elif e is InputEventScreenDrag and joy==e.index:
@@ -836,21 +846,18 @@ func _process(dt):
 		if climb.kind!="":
 			climb.step(v,dt)
 			pace=1.
-			held=0.
 		elif v.length()>.08:
 			moving=1
 			intro=0.
 			reels=false
 			hero.side=abs(v.x)>abs(v.y)
-			held=held+dt if v.length()>.8 else 0.
-			pace=move_toward(pace,1.55 if held>1.1 else 1.,dt*1.6)
+			pace=move_toward(pace,1.55 if running() and v.length()>.5 else 1.,dt*2.6)
 			hero.stride+=dt*12*v.length()*lerpf(1.,pace,.6)
 			audio.walk(hero.stride)
 			if not was_moving: hero.start_at=t
 			if abs(v.x)>.15:
 				if face!=int(sign(v.x)):
 					hero.turn_at=t
-					held=0.
 					pace=1.
 				face=int(sign(v.x))
 			back=v.y<-.6 and not hero.side
@@ -864,7 +871,6 @@ func _process(dt):
 				slide=1.
 				audio.hit("slip",-8,.8)
 				life.throw("dust",state.pos+Vector2(face*20,0),5,.4)
-			held=0.
 			pace=1.
 		if slide>0. and moving==0:
 			slide=maxf(0.,slide-dt*3.4)
@@ -1213,7 +1219,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.4",13,"ffda8c")
+		txt(0,264,"v2.4.1",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -1360,6 +1366,11 @@ func paint():
 	oval(p.x+stick.x*34,p.y+stick.y*34,24,24,K)
 	oval(p.x+stick.x*34,p.y+stick.y*34,21,21,"ffd257")
 	oval(p.x+stick.x*34-6,p.y+stick.y*34-7,6,5,"fff0b0")
+	if touched:
+		buttons["run"]=Rect2(144,v-80,60,66)
+		oval(173,v-46,27,27,K)
+		oval(173,v-46,24,24,"f08a58" if run_on else "fffaf0")
+		txt(173,v-40,"뛰기",15,W if run_on else K)
 	if offer!="": button("go",u-102,v-(142 if near>=0 else 77),175,52,offer,"6fa9c4")
 	if near>=0:
 		button("act",u-102,v-77,175,57,here.places[near],"ffcd54",K)
