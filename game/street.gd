@@ -117,7 +117,7 @@ var comic=preload("res://comic.gd").new()
 var life=preload("res://life.gd").new()
 # 둘이 사는 집
 var nest=preload("res://nest.gd").new()
-const PORCH=Vector2(505,-222)
+const PORCH=Vector2(542,-206)      # 왼쪽 출구 벽(x 517까지)에 닿지 않는 문 앞
 var pencil=ShaderMaterial.new()
 var tap_at=-9.0
 var tap_from=Vector2.ZERO
@@ -787,7 +787,8 @@ func attempt(v):
 			feel(4,1.3)
 		return
 	for b in blocks:
-		if b.has_point(p):
+		# 어쩌다 벽 안에 서게 되면 걸어서 빠져나올 수 있게 둔다.
+		if b.has_point(p) and not b.has_point(state.pos):
 			# 출구 계단 쪽으로 걸어가면 역 안으로 내려간다.
 			if v.y<0 and b.size==Vector2(234,53) and absf(p.x-b.position.x-117)<46: climb.enter("exit",0.,1.,b.position+Vector2(117,47))
 			return
@@ -1199,7 +1200,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.3",13,"ffda8c")
+		txt(0,264,"v2.3.1",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

@@ -155,3 +155,10 @@
 - 새 파일 game/nest.gd(집, 물건, 꾸미기, 저절로 노는 둘, 저장), game/nestcells.gd, game/toon/home.png, game/toon/lounge.png. 그림은 tools/scene.py nest().
 - street.gd: 우리 집 건물과 문, "우리 집" 단추, mode "home", 손가락 넘기기. life.gd: 물건 찾기(found), 온 동네 춤 때 반짝이 공, 집 누르기 반응. town.gd: 집 그리기. sound.gd: 집 음악.
 - tests/route.gd: 물건 스물일곱 가지로 모든 놀이를 끝까지 돌리는 home() 추가. 시험 화면을 780×1688로 고정.
+
+## 2.3.1 집에서 나오면 갇히던 문제 (2026-12-27)
+
+- 원인: 나오는 자리 PORCH(505,-222)가 2번 출구 벽(x 283~517) 안이었다. 시험은 나온 것만 보고 걸을 수 있는지는 보지 않았다.
+- street.gd: PORCH를 (542,-206)으로 옮김. attempt()는 이미 벽 안에 있으면 걸어 나올 수 있게 둔다.
+- nest.gd leave(): 화면이 바뀌는 중에는 나가기를 받지 않는다(집 안에서 멈출 수 있었다).
+- tests/route.gd: 나온 자리에서 세 방향으로 걷기, 벽 안에서 빠져나오기 확인 추가.

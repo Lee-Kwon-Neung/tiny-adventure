@@ -177,6 +177,7 @@ func arrive(my):
 	done(my)
 
 func leave():
+	if game.t-game.iris_at<1.: return
 	token+=1
 	busy=true
 	deco=false
@@ -188,7 +189,7 @@ func leave():
 		visible_street(true)
 		game.state.pos=game.PORCH
 		game.camera=game.state.pos
-		game.face=1
+		game.face=-1      # 짝꿍이 출구 쪽이 아니라 길 쪽에 선다
 		game.back=false
 		game.life.follow_here()
 		game.notice(["산책 가자!","문 잠갔지?","오늘은 뭘 주워 올까?"][rng.randi()%3]))

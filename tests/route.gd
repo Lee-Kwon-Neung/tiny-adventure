@@ -252,6 +252,22 @@ func home(a):
 	n.leave()
 	wait(a,2.)
 	if a.mode!="walk" or n.on or not a.view.visible or not a.weather.visible or a.state.pos!=a.PORCH: fail('a.mode!="walk"')
+	# 나온 자리에서 정말 걸을 수 있는지
+	for b in a.blocks:
+		if b.has_point(a.PORCH): fail("PORCH in a wall")
+	for d in [Vector2(1,0),Vector2(-1,0),Vector2(0,1)]:
+		a.state.pos=a.PORCH
+		a.stick=d
+		wait(a,.6)
+		a.stick=Vector2.ZERO
+		if a.state.pos.distance_to(a.PORCH)<(20. if d.x<0 else 60.): fail("stuck at the door")
+	# 벽 안에 놓여도 빠져나온다
+	a.state.pos=Vector2(505,-222)
+	a.stick=Vector2(0,1)
+	wait(a,1.)
+	a.stick=Vector2.ZERO
+	if a.state.pos.y<-160: fail("stuck in a wall")
+	a.state.pos=a.PORCH
 	print("Home ",n.owned.size()," things ","FAIL" if error else "OK")
 
 func run():
