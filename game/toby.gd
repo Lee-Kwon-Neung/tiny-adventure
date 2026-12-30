@@ -1248,6 +1248,14 @@ func draw_street(on):
 		on.drape(PIC,Rect2((-MID if face>0 else MID-TW)*k*SIZE,(-SOLE-hop)*k*SIZE,TW*k*SIZE,TH*k*SIZE),Rect2(n_%Cell.COLS*TW*PD,int(n_/Cell.COLS)*TH*PD,TW*PD,TH*PD),(TH-SOLE)*k*SIZE-2.,1.,1.,face<0)
 	var n=dressed(shown())
 	if hop>0.: on.t=game.t
+	if anim in ["walk","run","front","back"]:
+		var beat=sin(step*PI*.5)
+		sq+=Vector2(-.04,.054)*beat
+		var depth=game.weather.depth_at(pos)
+		if depth>.05:
+			for i in 4:
+				var u=fposmod(step*.25+i*.25,1.)
+				on.draw_circle(Vector2((7.+13.*u)*(-1 if i%2 else 1),-sin(u*PI)*11.)*k,k*(2.-u),Color(.77,.94,1.,depth*(1.-u)))
 	paint(on,Vector2(0,-hop)*k,k,n,0,0.,Color.WHITE,sq,-1 if n!="coat_walk" or anim in ["walk","run"] else 0)
 	if game.weather.cover>.4 and anim not in ["belly"]:
 		# 머리와 등에 쌓인 눈

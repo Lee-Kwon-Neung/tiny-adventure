@@ -244,6 +244,9 @@ func toby(a):
 	a.season_pick=2
 	a.weather_pick=1
 	quick(a,9.)
+	var pools=a.weather.wetland[2].get_meta("near",[])
+	if pools.is_empty() or a.weather.depth_at(pools[0][0])<.8 or a.weather.depth_at(Vector2(9000,9000))!=0.: fail("pool edges")
+	if a.hero.damp_fur<.95: fail("rain on coat")
 	if a.weather.soak<.8 or not a.weather.wetland[2].visible or b.dressed("walk")!="coat_walk": fail("rain")
 	a.weather_pick=0
 	quick(a,5.)
@@ -258,13 +261,14 @@ func toby(a):
 	for i in 180:
 		a.attempt(Vector2(-3 if i%90<45 else 3,0))
 		a._process(.05)
+	if a.hero.snow_cap<.95 or a.hero.damp_fur>.01: fail("snow on coat")
 	if a.weather.cover<.8 or a.weather.prints.size()<6 or not a.weather.prints.any(func(q): return q[2]==1): fail("snow prints")
 	# 겨울에는 겨울옷, 여름에는 여름옷으로 갈아입고 그림 크기는 같아야 한다
 	if a.worn!="_w" or a.CAST.get_size()!=load("res://toon/cast.png").get_size() or a.MOVE.get_size()!=load("res://toon/move.png").get_size() or a.BUST.get_size()!=load("res://toon/bust.png").get_size(): fail("winter clothes")
 	a.weather_pick=0
 	a.season_pick=1
 	wait(a,60.)
-	if a.worn!="_s": fail("summer clothes")
+	if a.worn!="_s" or a.hero.snow_cap>.01: fail("summer clothes")
 	# 가게마다 유리창 자리가 건물 안에 있다
 	for j in a.Cells.PANES:
 		var p=a.Cells.PANES[j]
@@ -588,6 +592,21 @@ func run():
 		home(a)
 		toby_home(a)
 		neighbour(a)
+		for tag in ["","_s","_w"]:
+			a.dress_now(tag)
+			if a.MOVE.get_size()!=Vector2(a.CW*16,a.CH*18)*a.HD: fail("movement sheet "+tag)
+		a.mode="walk"
+		a.life.play_at=1e9
+		a.state.pos=Vector2.ZERO
+		for d in [Vector2(1,1),Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,0)]:
+			a.stick=d.normalized()
+			a._process(.04)
+			if a.hero.angle_walk!=int(d.y) or a.face!=int(d.x): fail("direction "+str(d))
+		# 집에서 시작된 비동기 연기가 다음 실내 프레임을 기다리는 동안 테스트 장면을 지우지 않는다.
+		a.nest.token+=1
+		a.toby.token+=1
+		a.nest.ticked.emit()
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")
+	await process_frame
 	quit(1 if error else 0)

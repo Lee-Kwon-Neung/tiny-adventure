@@ -51,6 +51,13 @@ func _draw():
 			for i in range(-2,3):
 				draw_texture_rect(SKY,Rect2(i*1212-606,-808,-1212 if i%2 else 1212,808),false)
 		"boundary":
+			for j in 3:
+				var ridge=PackedVector2Array([Vector2(-2470,0)])
+				for i in range(-82,83):
+					var y=-350.+40.*j+45.*sin(i*.18+j)+14.*sin(i*.45+j*.75)+5.*sin(i*2.13)
+					ridge.append(Vector2(i*30.,y))
+				ridge.append(Vector2(2470,0))
+				draw_colored_polygon(ridge,Color(["d9c5c8","b2afbe","8799a6"][j]))
 			for i in range(-19,20): cell("tower%d"%posmod(i*5+int(i/3),3),i*127+sin(i*7)*9,-58)
 			box(-2450,-72,4900,74,"8c8072")
 			box(-2450,-67,4900,63,"cfc6b6",1)
@@ -612,6 +619,7 @@ func shop(_title,j):
 	var low=18.+46.*SUN.y
 	poly([-a,0,a,0,a+dx,low,-a+dx,low],Color(.17,.11,.27,.06+SHADE*.8).to_html())
 	oval(0,0,a,8,"59465435")
+	oval(0,0,a*.97,4,"34243a54")
 	cell("shop%d"%j,0,0)
 	if Cells.PANES.has(j): inside(j)
 	if season==3 or powder>.3: icicles(j,a,h)
@@ -712,6 +720,19 @@ func inside(j):
 		# 산 물건을 든 손
 		if (j+i)%2==0: box(x+way*9*s-4*s,y-16*s-bob,9*s,10*s,"f3e2bcd8",0,2)
 
+	# 유리 안쪽 손님 위로 길과 맞은편 차양의 반사가 비친다.
+	var x0=p[0]+p[2]*(.27+.09*sin(t*.25+j))
+	var y0=p[1]
+	var h=p[3]
+	var span=minf(h*.32,p[2]*.18)
+	var tint=Color("c9eafa").lerp(Color("ffd99d"),evening)
+	for i in 2:
+		var b=x0+i*span*1.34
+		var w=span*(.72 if i==0 else .21)
+		var start=Vector2(b+span,y0)
+		var bottom=Vector2(b,y0+h)
+		draw_polygon(PackedVector2Array([start,start+Vector2(w,0),bottom+Vector2(w,0),bottom]),PackedColorArray([Color(tint,.32),Color(tint,.25),Color(tint,.025),Color(tint,.05)]))
+
 # 처마 고드름: 해가 들면 물방울이 똑똑 떨어진다
 func icicles(j,a,h):
 	var roof=-h*(.985 if j in [15,17,19,26,28,29,30,31] else .92)
@@ -771,7 +792,17 @@ func tree():
 
 func cart():
 	oval(0,0,106,11,"47394a3d")
+	oval(0,0,70,5,"3f294443")
 	prop(1,0,0,158)
+	# 틀 위의 김과 처마 끝 전구. 손님 얼굴 위로 올라가지 않도록 수레 안쪽에서만 피운다.
+	for i in 3:
+		var u=fposmod(t*.55+i*.3333,1.)
+		var p=Vector2(31+i*9+sin(u*5.+i)*4,-83-u*22.)
+		var r=Vector2(1.+u*5.,4.+u*4.)
+		draw_texture_rect(DISC,Rect2(p-r,r*2.),false,Color(1.,.98,.88,.35*sin(PI*u)))
+	if dark>.04:
+		halo(-76,-81,36,Color(1,.51,.22,.65*dark))
+		for i in 7: halo(-64+i*20.,-104,16,Color(1,.87,.5,dark*(.43+.065*sin(t*2.+i))))
 	sized("det14",-100,4,56)
 
 func pole():

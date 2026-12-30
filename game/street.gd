@@ -89,7 +89,8 @@ var moving=0.0
 var joy=-2
 var origin=Vector2.ZERO
 var stick=Vector2.ZERO
-var sound=true
+# 짧은 헤드리스 내보내기 검사에서 종료 직전 타이틀 Ogg 재생을 시작하지 않는다.
+var sound=DisplayServer.get_name()!="headless"
 var audio=preload("res://sound.gd").new()
 var chime_at=8.0
 var lines=[]
@@ -214,18 +215,24 @@ func _ready():
 	hand.code="""shader_type canvas_item;
 	varying vec4 tint;
 	instance uniform vec4 rim=vec4(1.,1.,1.,0.);
+	instance uniform vec4 bounce=vec4(1.,1.,1.,0.);
 	instance uniform vec2 toward=vec2(-1.,-.8);
 	void vertex(){tint=COLOR;}
 	void fragment(){
 		vec2 px=UV/TEXTURE_PIXEL_SIZE;
 		float beat=floor(TIME*5.)*2.4;
 		vec2 o=vec2(sin(px.y*.21+beat),sin(px.x*.19+beat*1.7));
-		vec4 src=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*o*.85);
+		vec4 src=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*o*.35);
 		// 빛이 오는 쪽 가장자리가 물든다. 그림자처럼 어두운 칠에는 넣지 않는다.
 		vec2 step_=TEXTURE_PIXEL_SIZE*toward;
 		float edge=1.-min(texture(TEXTURE,UV+step_*5.).a,texture(TEXTURE,UV+step_*8.).a);
 		float inner=smoothstep(.16,.5,max(src.r,max(src.g,src.b)));
 		src.rgb=mix(src.rgb,src.rgb*.5+rim.rgb*.62,edge*rim.a*mix(.35,.85,inner)*step(.5,tint.g));
+		// 포장도로에서 튕긴 빛. 옷 밑단과 털 아랫면에만 살짝 비친다.
+		if (bounce.a>.001 && tint.g>.5){
+			float hem=1.-texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*vec2(0.,10.)).a;
+			src.rgb=mix(src.rgb,bounce.rgb,hem*bounce.a*mix(.29,1.,inner));
+		}
 		COLOR=src*tint;
 	}"""
 	pencil.shader=hand
@@ -895,6 +902,7 @@ func _process(dt):
 			moving=1
 			intro=0.
 			reels=false
+			hero.angle_walk=int(sign(v.y)) if minf(absf(v.x),absf(v.y))>.25 else 0
 			hero.side=abs(v.x)>abs(v.y)
 			pace=move_toward(pace,1.55 if running() and v.length()>.5 else 1.,dt*2.6)
 			hero.stride+=dt*12*v.length()*lerpf(1.,pace,.6)
@@ -1044,6 +1052,8 @@ func _process(dt):
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
 	life.update(dt)
+	weather.on_coat(hero,dt)
+	if life.buddy.visible: weather.on_coat(life.buddy,dt)
 	toby.update_street(dt)
 	nest.update(dt)
 	recorder.update()
@@ -1270,7 +1280,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.8",13,"ffda8c")
+		txt(0,264,"v2.9",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

@@ -300,7 +300,7 @@ func sway(k,run):
 	return b[0]
 # 발은 그대로 두고 위로 갈수록 휘어지게 가로 띠로 나눠 찍는다.
 func supple(tex,area,x,y,w,h,bend):
-	if absf(bend)<.22 or crop<900.:
+	if (absf(bend)<.22 and damp_fur<.02) or crop<900.:
 		image_cell(tex,area,x,y,w,h)
 		return
 	var size=Vector2(tex.get_size())
@@ -314,8 +314,10 @@ func supple(tex,area,x,y,w,h,bend):
 		var q=1.-i/float(n)          # 1 꼭대기, 0 발
 		var lean=bend*w/CW*(pow(q,2.4)-.16*sin(q*PI*2.))
 		var v=(area[1]+area[3]*(1.-q))*HD/size.y
-		points.append(Vector2(x-w/2+lean,y-h*q))
-		points.append(Vector2(x+w/2+lean,y-h*q))
+		var sag=damp_fur*smoothstep(.48,1.,q)*h*.071
+		var tip_scale=1.-.12*damp_fur*smoothstep(.46,.86,q)
+		points.append(Vector2(x-w*.5*tip_scale+lean,y-h*q+sag))
+		points.append(Vector2(x+w*.5*tip_scale+lean,y-h*q+sag*.78))
 		uvs.append(Vector2(u0,v))
 		uvs.append(Vector2(u1,v))
 	for i in n: draw_primitive(PackedVector2Array([points[i*2],points[i*2+1],points[i*2+3],points[i*2+2]]),PackedColorArray([shade[0],shade[0],shade[0],shade[0]]),PackedVector2Array([uvs[i*2],uvs[i*2+1],uvs[i*2+3],uvs[i*2+2]]),tex)
@@ -351,9 +353,75 @@ func snap():
 	if a<.8: return Vector2.ONE+Vector2(-.15,.2)*exp(-6.5*(a-.07))*cos((a-.07)*25)
 	return Vector2.ONE
 
-# move.png는 주인공마다 일곱 줄: 앞 걷기, 옆 걷기, 뒤 걷기, 달리기, 숨쉬기와 눈길, 멈춤·방향·출발·눈물·김, 빨개지기
+# 산책 원화의 코·귀·어깨 위치에 붙는 작은 계절 작화. 진행 상태나 속도는 바꾸지 않는다.
+var angle_walk=0
+var damp_fur=0.
+var snow_cap=0.
+var hot_day=false
+var pool_depth=0.
+
+func season_detail(k,px,run,profile,rear,pose,hop,bend):
+	if crop<900. or pose in [9,10,18,20,21,34,35,38,39,42]: return
+	var bob=(absf(cos(stride*2.7*PI/8.-.55))*2. if run else 0.)
+	var dy=hop+px*bob
+	var cx=px*(bend*.76+(2. if profile else 0.))
+	var head=Vector2(cx,(-49. if k==0 else -43.)*px-dy)
+	var white=Color("fffdf6")
+	if run and pool_depth>.05:
+		# 수면과 신발이 만나는 두 박자. 바닥에 닿으면 가로로 퍼진다.
+		for i in 2:
+			var u=fposmod(stride*.3375+.5*i,1.)
+			var foot=Vector2((-8.+16.*i)*px,0)
+			var col=Color(.78,.93,1.,.86*(1.-u)*pool_depth)
+			draw_texture_rect(DISC,Rect2(foot-Vector2(16.*u,1.3)*px,Vector2(32.*u+1.,2.6)*px),false,col)
+			for j in 4:
+				var off=Vector2((1. if j%2 else -1.)*(9.+4.*j)*u,-(9.+j*2.)*sin(PI*u))
+				draw_circle(foot+off*px,px*(1.8-u),col,true,-1.,true)
+	if damp_fur>.08:
+		for i in 3:
+			var u=fposmod(t*.82+i*.37,1.)
+			var drop_at=head+Vector2((18.-i*2.)*(-1 if i%2 else 1),9.+20.*u*u)*px
+			draw_circle(drop_at,px*(1.+u),Color(.65,.86,1.,damp_fur*(1.-u)),true,-1.,true)
+			draw_circle(drop_at-Vector2(.5,.6)*px,.58*px,Color(white,damp_fur*(1.-u)))
+	if snow_cap>.05:
+		var load_=snow_cap*(.54 if run else 1.)
+		for i in 5:
+			var d=1 if i%2 else -1
+			var anchor=Vector2(0,-20) if k==0 else Vector2(d*10,-31)
+			if i in [1,2]: anchor=Vector2(d*13,-16 if k==0 else -12)
+			if i>=3: anchor=Vector2(d*13,19 if k==0 else 13)
+			if profile and k==1 and i==0: anchor.x=-9
+			var p=head+anchor*px
+			var r=Vector2(5.1,2.5)*px*load_
+			draw_texture_rect(DISC,Rect2(p-r+Vector2(0,px),r*2.),false,Color("b2cfec"))
+			draw_texture_rect(DISC,Rect2(p-r,r*2.),false,white)
+			if run:
+				var u=fposmod(t*1.9+.24*i,1.)
+				draw_circle(p+Vector2(d*13.*u,25.*u*u-5.*u)*px,px*1.9*(1.-u)*snow_cap,white)
+		if worn=="_w" and not rear:
+			for i in 4:
+				draw_circle(head+Vector2(-8.+i*4.,(15. if k==0 else 13.)+sin(i*4.))*px,px*(.6+.5*load_),white)
+	if hot_day and not rear and pose<0:
+		var phase=fposmod(t*.68+k*.47,1.)
+		if phase<.72:
+			var p=head+Vector2(-11.,-6.+phase*phase*17.)*px
+			draw_circle(p,2.1*px,Color("74b8da"),true,-1.,true)
+			draw_circle(p+Vector2(-.5,-.5)*px,.94*px,white)
+	if not rear and (cold or pose in [7,8]):
+		var u=fposmod(t*.74+.38*k,1.)
+		var lip=head+Vector2(11 if profile else 3,8)*px
+		for i in 4:
+			var q=u-.052*i
+			if q<=0. or q>.8: continue
+			var p=lip+Vector2(6.+q*28.,-q*q*26.+sin(i*2.)*q*6.)*px
+			var r=Vector2(3.+8.*q,2.+7.*q)*px
+			draw_texture_rect(DISC,Rect2(p-r,r*2.),false,Color(1,.99,.97,.38*sin(q*PI/.8)))
+
+# move.png의 0~13행은 주인공마다 일곱 줄, 14~17행은 사자·토끼의 앞/뒤 대각선이다.
+# 기본 일곱 줄은 앞 걷기, 옆 걷기, 뒤 걷기, 달리기, 숨쉬기와 눈길, 멈춤·방향·출발·눈물·김, 빨개지기
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
-	var flip=face if side else 1
+	var diagonal=angle_walk if run and mood<0 else 0
+	var flip=face if side or diagonal!=0 else 1
 	var px=scale1
 	var pivot=Vector2(x,y)
 	var rest=fposmod(idle,18.)
@@ -383,7 +451,11 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 			tex=CAST
 			cut=pose_cell(k,pose)
 	elif run and t-start_at<.07: cut=[5 if side else 6,5]
-	elif run and side and t-turn_at<.13: cut=[3 if t-turn_at<.05 else 4,5]
+	elif run and (side or diagonal!=0) and t-turn_at<.175:
+		var dt_turn=t-turn_at
+		cut=[4,6] if dt_turn<.05 else [3 if dt_turn<.107 else 4,5]
+	elif diagonal!=0:
+		cut=[int(stride*2.7)%16*CW,(14+2*k+int(diagonal<0))*CH,CW,CH]
 	elif run and dash and side:
 		cut=[int(stride*4.)%16,3]
 		ghost=true
@@ -400,16 +472,27 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		cut=[15,4]
 		flip=1
 	if tex==MOVE and cut.size()==2: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
+	if lift<.1 and crop>900.:
+		for foot in [-1,1]:
+			var planted=.6 if not run else clampf(.58-.55*foot*cos(stride*2.7*PI/8.),.06,1.)
+			oval(x+foot*6.*px,y-1.5*px,px*(4.+3.*planted),px*2.15,"402037%02x"%int(106.*planted))
 	oval(x,y-1,px*(21 if ghost else 18)*(1.-.25*float(casts)),px*4,"40294361")
-	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq*(snap() if pose>=0 else Vector2.ONE))
+	var settle_scale=Vector2.ONE
+	var braking=t-skid_at
+	if not run and braking>=.0 and braking<.52 and pose<0:
+		var recoil=.09*exp(-5.6*braking)*sin(22.*braking)
+		settle_scale+=Vector2(recoil,-recoil)
+	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq*settle_scale*(snap() if pose>=0 else Vector2.ONE))
 	var hop=absf(sin(t*9))*4*px if pose in [1,6,16,22] else 0.
 	var shake=sin(t*40)*1.4*px if pose in [2,14,15,38] else 0.
 	if casts and lift<=0.: drape(tex,Rect2(-CW*px*.5,3*px-CH*px,CW*px,CH*px),Rect2(cut[0]*HD,cut[1]*HD,cut[2]*HD,cut[3]*HD),0.,flip)
 	if ghost:
-		image_cell(tex,cut,-24*px,3*px,CW*px,CH*px,Color(1,1,1,.16))
-		image_cell(tex,cut,-12*px,3*px,CW*px,CH*px,Color(1,1,1,.3))
+		var smear=[posmod(int(stride*4.)-2,16)*CW,cut[1],CW,CH]
+		image_cell(tex,smear,-10*px,3*px,CW*px,CH*px,Color(1,.91,.76,.22))
 		for i in 3: draw_rect(Rect2(-px*(38+fposmod(t*90+i*17,26)),-px*(16+i*19),px*(18-i*3),px*1.6),Color(1,1,.95,.75))
-	supple(tex,cut,shake,3*px-hop,CW*px,CH*px,sway(k,run))
+	var bend=sway(k,run)
+	supple(tex,cut,shake,3*px-hop,CW*px,CH*px,bend)
+	season_detail(k,px,run,(side or diagonal!=0) and pose<0,back or diagonal<0,pose,hop,bend)
 	if tex==MOVE and pose<0 and not run and not back and not side:
 		# 볼: 추우면 코와 볼이 천천히 빨개지고, 사랑받으면 발그레해진다.
 		var warm=maxf((.55+.15*sin(t*1.1)) if cold else 0.,clampf((glow_until-t)*.5,0.,.8))
@@ -423,10 +506,4 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144*HD,CH*14*HD,84*HD,78*HD))
 	if pose in [11,12] or (pose==5): txt((24+sin(t*3)*3)*px,(-66-fposmod(t*9,12))*px,"z",int(13*px),W)
 	if pose in [9,10] and int(t*3)%2: box(24*px,-22*px,2*px,6*px,W)
-	if not back and (cold or eat):
-		for n in 3:
-			var breath=fposmod(t*1.25+n*.33,1.)
-			if breath<.74:
-				var at=(Vector2((22 if side and pose<0 else 9)+breath*20,-34-12*breath)).round()*px
-				draw_rect(Rect2(at,Vector2.ONE*px*roundf(3+5*breath)),Color(1,.98,.92,.8-breath))
 	draw_set_transform(offset,0,Vector2.ONE*ratio)

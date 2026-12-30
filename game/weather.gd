@@ -313,6 +313,22 @@ func draw_tracks(on):
 			on.draw_texture_rect(DISC,Rect2(p-Vector2(2.3,1.7),Vector2(4.6,3.4)),false,col)
 			for i in [-1,0,1]: on.draw_texture_rect(DISC,Rect2(p+w*3.+Vector2(-w.y,w.x)*i*2.-Vector2(.9,.8),Vector2(1.8,1.6)),false,col)
 
+# 반사 셰이더에 넘긴 웅덩이와 같은 중심과 반지름을 쓴다.
+func depth_at(p):
+	if game.indoor or soak<=.02 or wetland.is_empty() or not wetland[2].visible: return 0.
+	var size=sqrt(soak*(1.-.98*cover))
+	for pool in wetland[2].get_meta("near",[]):
+		var d=(p-pool[0])/Vector2(pool[1],pool[2])
+		if d.length_squared()<size*size: return size
+	return 0.
+
+func on_coat(actor,dt):
+	var outside=not game.indoor and game.mode=="walk"
+	actor.hot_day=outside and season==1 and game.hour>=10. and game.hour<17.5 and moisture+snow<.1
+	actor.damp_fur=move_toward(actor.damp_fur,moisture if outside else 0.,dt*(1. if outside else 6.))
+	actor.snow_cap=move_toward(actor.snow_cap,snow if outside else 0.,dt*(.52 if outside else 6.))
+	actor.pool_depth=depth_at(actor.position) if outside else 0.
+
 func draw_puddles(on):
 	var size=sqrt(soak*(1.-.98*cover))
 	for q in on.get_meta("near",[]):
@@ -458,7 +474,9 @@ func collect_glows():
 # 낮에는 해가, 밤에는 가까운 불빛이 테두리와 몸을 물들인다.
 func light_people(list):
 	var day=(1.-smoothstep(.3,.68,game.night))*(1.-.8*moisture)
-	var from=Vector2(-signf(game.Town.SUN.x+.001),-.8)
+	var sunlight=Vector2(-signf(game.Town.SUN.x+.001),-.8)
+	var ground_light=Color("ffd195").lerp(Color("a6cbef"),maxf(moisture,snow))
+	ground_light=ground_light.lerp(Color("96a7e9"),game.night*.7)
 	var sunny=Color("fff4d2").lerp(Color("ff9a52"),clampf(1.-absf(game.hour-17.8)/2.6,0.,1.))
 	for o in list:
 		if not is_instance_valid(o) or absf(o.position.x-game.camera.x)>950.: continue
@@ -485,6 +503,8 @@ func light_people(list):
 		var rim=sunny.lerp(Color(tint.r*.5,tint.g*.5,tint.b*.5).lerp(Color("ffc27a"),.8),n)
 		var power=maxf(day*.5,n)
 		rim=Color(rim.r*(1.+1.9*n),rim.g*(1.+1.5*n),rim.b*(1.+.8*n))
-		if dir.length()>.01: from=from.lerp(dir.normalized(),n)
+		var from=sunlight.lerp(dir.normalized(),n) if dir.length()>.01 else sunlight
+		var bounce=ground_light.lerp(Color("ffbe83"),n)
+		o.set_instance_shader_parameter("bounce",Vector4(bounce.r,bounce.g,bounce.b,.0 if game.indoor else .21+.14*n))
 		o.set_instance_shader_parameter("rim",Vector4(rim.r,rim.g,rim.b,power))
 		o.set_instance_shader_parameter("toward",from)
