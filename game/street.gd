@@ -58,6 +58,20 @@ var floor_view=SubViewport.new()
 var base_px=Vector2.ZERO
 var hero
 var traffic=[]
+
+# 배치할 때 한 번만 이웃 간격과 맞은편 건물 계산. 이동 및 충돌 영역에는 영향이 없다.
+func shop_depth():
+	var shops=obstacles.filter(func(o): return o.kind=="shop")
+	for shop in shops:
+		var nearest=370.
+		for other in shops:
+			var d=other.position-shop.position
+			if d.y==0. and d.x>0.:
+				var space=d.x-.46*(Town.FACADES[shop.data[1]][2]+Town.FACADES[other.data[1]][2])
+				shop.setback=minf(shop.setback,maxf(4.,space-3.))
+			elif d.y>0. and d.y<810. and absf(d.x)<nearest:
+				nearest=absf(d.x)
+				shop.opposite=other.data[1]
 var folks=[]
 var birds=[]
 var blocks=[]
@@ -214,6 +228,7 @@ func _ready():
 	var hand=Shader.new()
 	hand.code="""shader_type canvas_item;
 	varying vec4 tint;
+	instance uniform float ear_sun=0.;
 	instance uniform vec4 rim=vec4(1.,1.,1.,0.);
 	instance uniform vec4 bounce=vec4(1.,1.,1.,0.);
 	instance uniform vec2 toward=vec2(-1.,-.8);
@@ -228,6 +243,13 @@ func _ready():
 		float edge=1.-min(texture(TEXTURE,UV+step_*5.).a,texture(TEXTURE,UV+step_*8.).a);
 		float inner=smoothstep(.16,.5,max(src.r,max(src.g,src.b)));
 		src.rgb=mix(src.rgb,src.rgb*.5+rim.rgb*.62,edge*rim.a*mix(.35,.85,inner)*step(.5,tint.g));
+		// 토끼 귀 안쪽 분홍색의 투과광. 칸 경계에서 이웃 원화를 읽지 않는다.
+		if(ear_sun>.01 && tint.g>.5 && TEXTURE_PIXEL_SIZE.y<.0003){
+			float top=1.-smoothstep(31.,59.,mod(px.y,168.));
+			float pink=smoothstep(.07,.20,src.r-src.g)*smoothstep(.26,.55,src.g);
+			src.rgb=mix(src.rgb,vec3(1.,.58,.35),ear_sun*top*pink*.53);
+			src.rgb+=vec3(.2,.13,.055)*top*ear_sun*edge*inner;
+		}
 		// 포장도로에서 튕긴 빛. 옷 밑단과 털 아랫면에만 살짝 비친다.
 		if (bounce.a>.001 && tint.g>.5){
 			float hem=1.-texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*vec2(0.,10.)).a;
@@ -373,6 +395,7 @@ func furnish():
 		walkers[i].side=0.
 	for i in 6:
 		traffic[i].data=[here.cars[i]]
+	shop_depth()
 	for o in traffic+birds+greens+[skyline,border]: o.visible=not indoor
 	weather.wet_spots()
 	weather.collect_glows()
@@ -1050,6 +1073,15 @@ func _process(dt):
 		bird.queue_redraw()
 		bird.position=bird.position.lerp(target,min(1,dt*5))
 	skyline.position=Vector2(camera.x*.59,-1017)
+	if not indoor and camera.y< -350.:
+		if absf(camera.x-border.view_shift)>1.:
+			border.view_shift=camera.x
+			border.queue_redraw()
+		if beat:
+			skyline.local_hour=hour
+			skyline.rain=weather.moisture
+			skyline.t=t
+			skyline.queue_redraw()
 	update_light(dt)
 	life.update(dt)
 	weather.on_coat(hero,dt)
@@ -1148,6 +1180,13 @@ func update_light(dt):
 		o.local_hour=hour
 		o.dark=night
 		o.sun=breeze
+		if o.kind=="shop":
+			o.view_shift=clampf(-d.x,-500.,500.)
+			o.passing.clear()
+			if o.position.y==-250.:
+				for car in traffic:
+					var dx=car.position.x-o.position.x
+					if absf(dx)<215.: o.passing.append([car.data[0],dx])
 		o.evening=clampf(1-abs(hour-17)/2.0,0,1)
 		o.late=clampf(1-min(abs(hour-2),abs(hour-26))/4,0,1)
 		o.t=t
@@ -1280,7 +1319,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.9",13,"ffda8c")
+		txt(0,264,"v3.0",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -1374,11 +1413,11 @@ func paint():
 		var mouth=0
 		if speaking:
 			var said=lines[page].unicode_at(clampi(int((t-talk_at-.25)*26),0,lines[page].length()-1))
-			mouth=int(fposmod(t*12.,3.)>.7 and (said<0xAC00 or (int((said-0xAC00)/28)%21 in [0,1,2,3,4,5,6,7,9,10])))
+			mouth=speech_shape(said) if fposmod(t*12.,3.)>.48 else 0
 		if speaking: bob+=roundf(absf(sin(t*11))*4)
 		bx+=roundf(sin(t*5.5)*(4 if speaking else 1.5))
 		var cut=Vector2(e*BW,(k+3*mouth)*BH) if guest<0 else Vector2((e-100)*BW,((2+3*mouth) if town==0 else mouth)*BH)
-		draw_texture_rect_region(BUST if guest<0 or town==0 else BUST2,rush(Rect2(bx-128-(1.-pop)*180,top+201-259-bob+3,255,259)),Rect2(cut,Vector2(BW,BH)))
+		portrait(self,BUST if guest<0 or town==0 else BUST2,rush(Rect2(bx-128-(1.-pop)*180,top+201-259-bob+3,255,259)),Rect2(cut,Vector2(BW,BH)),hour)
 		box(0,top+201,u*pop,5,K)
 		var mark=SOUNDS[e] if guest<0 else ("" if e%2==0 else here.marks2[guest])
 		if guest>=0 and pop>=1.:

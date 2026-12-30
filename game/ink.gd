@@ -417,8 +417,29 @@ func season_detail(k,px,run,profile,rear,pose,hop,bend):
 			var r=Vector2(3.+8.*q,2.+7.*q)*px
 			draw_texture_rect(DISC,Rect2(p-r,r*2.),false,Color(1,.99,.97,.38*sin(q*PI/.8)))
 
-# move.png의 0~13행은 주인공마다 일곱 줄, 14~17행은 사자·토끼의 앞/뒤 대각선이다.
-# 기본 일곱 줄은 앞 걷기, 옆 걷기, 뒤 걷기, 달리기, 숨쉬기와 눈길, 멈춤·방향·출발·눈물·김, 빨개지기
+# 20열 × 24행. 주인공당 32장 6동작을 먼저, 다음에 16장씩 표정·정지·전환을 배치한다.
+static func move_rect(k,clip,frame):
+	var index=k*240+clip*32+frame
+	return [index%20*CW,int(index/20)*CH,CW,CH]
+
+# 대화와 네 컷에 같은 색의 종이 테두리, 얇은 역광, 아래쪽 인쇄 그림자를 쓴다.
+static func portrait(on,tex,to,source,hour):
+	var warm=clampf(1.-absf(hour-17.5)/3.,0.,1.)
+	var night=clampf((absf(hour-12.)-6.8)*.65,0.,1.)
+	var color=Color.WHITE.lerp(Color("ffeacb"),warm*.64).lerp(Color("e2e3ff"),night*.73)
+	var delta=Vector2(2.,3.)*clampf(to.size.y/210.,.6,1.4)
+	on.draw_texture_rect_region(tex,Rect2(to.position+delta,to.size),source,Color(.22,.13,.26,.43))
+	on.draw_texture_rect_region(tex,Rect2(to.position-delta*.67,to.size),source,Color(1.,.84,.63,.71))
+	on.draw_texture_rect_region(tex,to,source,color)
+
+static func speech_shape(code):
+	if code<0xac00 or code>0xd7a3:
+		return int((code>=65 and code<=90) or (code>=97 and code<=122))
+	var vowel=int((code-0xac00)/28)%21
+	if vowel>=8 and vowel<=17: return 2
+	if vowel in [1,3,5,7,18,19,20]: return 3
+	return 1
+
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
 	var diagonal=angle_walk if run and mood<0 else 0
 	var flip=face if side or diagonal!=0 else 1
@@ -455,11 +476,11 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		var dt_turn=t-turn_at
 		cut=[4,6] if dt_turn<.05 else [3 if dt_turn<.107 else 4,5]
 	elif diagonal!=0:
-		cut=[int(stride*2.7)%16*CW,(14+2*k+int(diagonal<0))*CH,CW,CH]
+		cut=move_rect(k,4+int(diagonal<0),int(stride*5.4)%32)
 	elif run and dash and side:
-		cut=[int(stride*4.)%16,3]
+		cut=move_rect(k,3,int(stride*8.)%32)
 		ghost=true
-	elif run: cut=[int(stride*2.7)%16,2 if back else (1 if side else 0)]
+	elif run: cut=move_rect(k,2 if back else (1 if side else 0),int(stride*5.4)%32)
 	elif t-skid_at<.34 and side: cut=[clampi(int((t-skid_at)*9.),0,2),5]
 	elif back or side:
 		tex=CAST
@@ -471,13 +492,16 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		tex=MOVE
 		cut=[15,4]
 		flip=1
-	if tex==MOVE and cut.size()==2: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
+	if tex==MOVE and cut.size()==2: cut=move_rect(k,6,(cut[1]-4)*16+cut[0])
 	if lift<.1 and crop>900.:
 		for foot in [-1,1]:
 			var planted=.6 if not run else clampf(.58-.55*foot*cos(stride*2.7*PI/8.),.06,1.)
 			oval(x+foot*6.*px,y-1.5*px,px*(4.+3.*planted),px*2.15,"402037%02x"%int(106.*planted))
 	oval(x,y-1,px*(21 if ghost else 18)*(1.-.25*float(casts)),px*4,"40294361")
 	var settle_scale=Vector2.ONE
+	if run and pose<0 and t-start_at>=.07 and t-start_at<.21:
+		var spring=.065*sin((t-start_at-.07)*PI/.14)
+		settle_scale+=Vector2(-spring,spring)
 	var braking=t-skid_at
 	if not run and braking>=.0 and braking<.52 and pose<0:
 		var recoil=.09*exp(-5.6*braking)*sin(22.*braking)
@@ -487,7 +511,7 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	var shake=sin(t*40)*1.4*px if pose in [2,14,15,38] else 0.
 	if casts and lift<=0.: drape(tex,Rect2(-CW*px*.5,3*px-CH*px,CW*px,CH*px),Rect2(cut[0]*HD,cut[1]*HD,cut[2]*HD,cut[3]*HD),0.,flip)
 	if ghost:
-		var smear=[posmod(int(stride*4.)-2,16)*CW,cut[1],CW,CH]
+		var smear=move_rect(k,3,posmod(int(stride*8.)-4,32))
 		image_cell(tex,smear,-10*px,3*px,CW*px,CH*px,Color(1,.91,.76,.22))
 		for i in 3: draw_rect(Rect2(-px*(38+fposmod(t*90+i*17,26)),-px*(16+i*19),px*(18-i*3),px*1.6),Color(1,1,.95,.75))
 	var bend=sway(k,run)

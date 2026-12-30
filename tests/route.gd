@@ -353,7 +353,13 @@ func home(a):
 	wait(a,3.)
 	# 들었다 놓기
 	var g=n.two[0]
-	var p=n.spot(g.r,g.x,g.y-30.)*n.hs
+	# 점프하는 높이를 따르고 토비와 사람이 겹칠 때는 가리지 않은 곳을 누른다.
+	var p=n.spot(g.r,g.x,g.y-g.up-30.)*n.hs
+	for h in [30.,66.,81.,12.]:
+		var point=n.spot(g.r,g.x,g.y-g.up-h)*n.hs
+		if not a.toby.hit(point) and n.who_at(point)!=null:
+			p=point
+			break
 	n.down(p)
 	if n.grab!=null: g=n.grab      # 둘이 겹쳐 있으면 앞에 있는 쪽이 잡힌다
 	n.move(p+Vector2(0,-60)*n.hs)
@@ -594,7 +600,11 @@ func run():
 		neighbour(a)
 		for tag in ["","_s","_w"]:
 			a.dress_now(tag)
-			if a.MOVE.get_size()!=Vector2(a.CW*16,a.CH*18)*a.HD: fail("movement sheet "+tag)
+			if a.MOVE.get_size()!=Vector2(a.CW*20,a.CH*24)*a.HD: fail("movement sheet "+tag)
+			if a.BUST.get_height()!=12*a.BH or a.BUST2.get_height()!=4*a.BH: fail("speech sheet "+tag)
+		if a.move_rect(1,5,31)!=[11*a.CW,21*a.CH,a.CW,a.CH]: fail("last diagonal")
+		for i in 4:
+			if a.speech_shape(" 아우이".unicode_at(i))!=i: fail("speech "+str(i))
 		a.mode="walk"
 		a.life.play_at=1e9
 		a.state.pos=Vector2.ZERO

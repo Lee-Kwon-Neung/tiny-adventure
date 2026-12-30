@@ -137,9 +137,11 @@ func paint(on,i):
 		var size=h*(1.2 if e in [8,10] else 1.1)*(1.+.3*maxf(0.,1.-(a-.42)*6.) if g.e in [8,10,11] and not hush else 1.)
 		var shake=Vector2(roundf(sin(t*46)*3),0) if e in [8,9] else Vector2(0,-roundf(absf(sin(t*7))*5) if e in [1,6,10] else 0.)
 		if g.bg=="wind": shake.x+=8
-		var say=1 if g.has("text") and a<1.1 and int(t*9)%2 else 0
+		var say=0
+		if g.has("text") and not hush and a>=0. and a<minf(2.4,g.text.length()*.07) and fposmod(a*9.,2.)>.42:
+			say=speech_shape(g.text.unicode_at(int(a/.07)))
 		var bx=w*(.3 if left else .7)-size*BW/BH/2
-		on.draw_texture_rect_region(BUST,Rect2(Vector2(bx,h-size+6)+shake,Vector2(size*BW/BH,size)),Rect2(e*BW,(k+3*say)*BH,BW,BH))
+		portrait(on,BUST,Rect2(Vector2(bx,h-size+6)+shake,Vector2(size*BW/BH,size)),Rect2(e*BW,(k+3*say)*BH,BW,BH),game.hour)
 		if g.has("fx") and not hush: extra(on,g.fx,bx+size*BW/BH/2,h-size*([.46,.27][k] if g.fx=="fire" else .36),w,h,left)
 	var tx=w*(.7 if left else .3)
 	if g.has("text"):

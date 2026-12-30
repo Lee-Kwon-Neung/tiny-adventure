@@ -22,6 +22,10 @@ var local_hour=16.5
 var flying=false
 var dark=0.0
 var sun=-.4
+var view_shift=0.
+var passing=[]
+var setback=38.
+var opposite=-1
 var evening=0.0
 var late=0.0
 # 만졌을 때 잠깐 바뀌는 모습과 인사
@@ -48,17 +52,19 @@ func _draw():
 	casts=kind in CASTERS and not hall
 	match kind:
 		"sky":
-			for i in range(-2,3):
-				draw_texture_rect(SKY,Rect2(i*1212-606,-808,-1212 if i%2 else 1212,808),false)
+			heaven(Rect2(-2150,-805,4300,808),local_hour,rain,15,1.)
 		"boundary":
 			for j in 3:
+				draw_set_transform(Vector2(view_shift*(.49-.127*j),0))
 				var ridge=PackedVector2Array([Vector2(-2470,0)])
 				for i in range(-82,83):
 					var y=-350.+40.*j+45.*sin(i*.18+j)+14.*sin(i*.45+j*.75)+5.*sin(i*2.13)
 					ridge.append(Vector2(i*30.,y))
 				ridge.append(Vector2(2470,0))
 				draw_colored_polygon(ridge,Color(["d9c5c8","b2afbe","8799a6"][j]))
+			draw_set_transform(Vector2(view_shift*.115,0))
 			for i in range(-19,20): cell("tower%d"%posmod(i*5+int(i/3),3),i*127+sin(i*7)*9,-58)
+			draw_set_transform(Vector2.ZERO)
 			box(-2450,-72,4900,74,"8c8072")
 			box(-2450,-67,4900,63,"cfc6b6",1)
 			for i in range(-25,26):
@@ -610,6 +616,62 @@ func greenway():
 		var x=sin(i*23.1)*2100
 		if absf(x)>175: poly([x,730+i%29*10,x-6,728+i%29*10,x-3,724+i%29*10,x+4,725+i%29*10],["e5aa4f","f5ca47","d98a5a"][i%3])
 
+# 거리 쪽 외벽과 뒤로 물러난 옥상은 시차가 다르다. 이웃 건물까지의 여백만 옆벽에 쓴다.
+func architecture(j,a,h):
+	var top=-h+16.
+	var sx=minf(setback,34.+view_shift*.026)
+	var rise=30.+(j%3)*4.
+	var wall=["77677a","686884","8d6b70","607686"][j%4]
+	poly([a-3,top,a+sx,top-rise,a+sx,-rise,a-3,-1],wall,1.5,"554658")
+	if sx>11.:
+		for n in 3:
+			var u=top+36.+(h-65.)*n/3.
+			var m=sx*.22
+			poly([a+m,u-6,a+sx-m,u-22,a+sx-m,u+5,a+m,u+21],"49445d",1.2,"ab9391")
+			line(a+m,u-4,a+sx-m,u-20,"d49875" if dark>.4 and (j+n)%2 else "8c99ae",4)
+			line(a+sx*.5,u-14,a+sx*.5,u+14,wall,2)
+		line(a+sx-3,top-rise+3,a+sx-3,-rise,"bda49b",2)
+		line(a+sx-7,top-rise+4,a+sx-7,-rise+6,"524864",2)
+	poly([-a,top,-a+sx,top-rise,a+sx,top-rise,a,top],["8aa9a8","bf9a8b","9994a2"][j%3],1.8,"705469")
+	line(-a,top,-a+sx,top-rise,"ffe6ab",3)
+	if j not in [7,12,16,26]:
+		var roof=Cells.AT["roof%d"%((j+int(absf(position.x)/100))%6)]
+		var back=sx*.6+view_shift*.012
+		draw_texture_rect_region(ATLAS,Rect2(-a+back+4,top-rise-36,2*a-9,40+rise),Rect2(roof[0],roof[1],roof[2],roof[3]))
+	else:
+		for n in range(1,16):
+			var q=-a+2.*a*n/16.
+			line(q,top,q+sx,top-rise,"ebcab29b",1.5)
+	if Cells.PANES.has(j):
+		var e=Cells.PANES[j][1]-9.
+		poly([a-2,e,a+8,e-9,a+8,e-48,a-2,e-40],"754f5d",1.4,"5a414c")
+		line(a-2,e-40,a+8,e-48,"ffdf96",2)
+		line(a+3,e-2,a+11,e-12,"5a414c",2)
+
+func glass(j):
+	var p=Cells.PANES[j]
+	var v=Rect2(p[0]+1,p[1]+1,p[2]-2,p[3]-2)
+	var light=(1.-.75*dark)*(1.-late*.55)
+	if opposite>=0:
+		var wall=Cells.AT["shop%d"%opposite]
+		var w=wall[2]*.74
+		var u=wall[0]+(wall[2]-w)*(.5+view_shift*.0009)
+		draw_texture_rect_region(ATLAS,v,Rect2(u,wall[1]+wall[3]*.28,w,wall[3]*.62),Color(.61,.8,1.,.23*light))
+	for car in passing:
+		var uv=Cells.AT["car%d"%car[0]]
+		var size=Vector2(uv[2],uv[3])*.32
+		var at=Vector2(v.get_center().x+car[1]*.61,v.end.y-3.)
+		var whole=Rect2(at-size*Vector2(.5,1),size)
+		var visible_part=whole.intersection(v)
+		if not visible_part.has_area(): continue
+		var src=Rect2(Vector2(uv[0],uv[1])+(visible_part.position-whole.position)/.32,visible_part.size/.32)
+		draw_texture_rect_region(ATLAS,visible_part,src,Color(.76,.86,1.,.34*light))
+	var warm=Color(1.,.65,.23,.07+.21*dark*(1.-late))
+	draw_polygon(PackedVector2Array([v.position,Vector2(v.end.x,v.position.y),v.end,Vector2(v.position.x,v.end.y)]),PackedColorArray([warm,warm,Color(warm,0.),Color(warm,0.)]))
+	if v.size.x>118: line(v.get_center().x,v.position.y,v.get_center().x,v.end.y,"674d5977",2)
+	line(v.position.x,v.position.y,v.end.x,v.position.y,"59384956",4)
+	line(v.position.x,v.end.y,v.end.x,v.end.y,"ffe7bebe",1.5)
+
 func shop(_title,j):
 	var f=FACADES[j]
 	var w=f[2]
@@ -620,8 +682,11 @@ func shop(_title,j):
 	poly([-a,0,a,0,a+dx,low,-a+dx,low],Color(.17,.11,.27,.06+SHADE*.8).to_html())
 	oval(0,0,a,8,"59465435")
 	oval(0,0,a*.97,4,"34243a54")
+	architecture(j,a,h)
 	cell("shop%d"%j,0,0)
-	if Cells.PANES.has(j): inside(j)
+	if Cells.PANES.has(j):
+		inside(j)
+		glass(j)
 	if season==3 or powder>.3: icicles(j,a,h)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19,23,29]:

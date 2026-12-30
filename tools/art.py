@@ -176,6 +176,68 @@ SHOPS = {  # 이름: 벽, 벽종류, 지붕, 간판(글, 바탕, 글자), 차양
 }
 FACADES = [[1,0,254,265],[1,4,251,254],[0,3,262,252],[1,5,249,267],[0,0,262,277],[0,1,249,291],[0,2,253,269],[1,3,255,313],[1,2,249,253],[0,4,257,248],[2,0,260,274],[0,5,249,260],[2,2,251,309],[1,1,251,244],[2,3,260,260],[2,1,256,331],[2,4,271,276],[2,5,254,357]]
 
+def terrace(j):
+    """옥상 뒷줄. 앞줄의 난간과 따로 그려 카메라를 따라 움직인다."""
+    c=Cel(202,64)
+    c.shape('847c8b',R(3,32,196,13))
+    c.shape('eee0c3',R(2,31,198,4))
+    c.fill(c.mask(R(4,42,194,22)), ['88afa3','c2a697','a8b5bd','b7a09a','88a094','aea5a6'][j])
+    for x in range(5,198,24): c.pen([(x,42),(x-9,63)],'756574',.5)
+    c.pen([(4,46),(198,46)],'f3d7b5',1.1)
+    q=20+(j*53)%110
+    c.fill(c.mask(P((q-3,50),(q+54,49),(q+78,61),(q+12,61))),'76697b')
+    if j%3==0:
+        c.shape('b97354',R(q,15,39,35,5))
+        c.shape('d69060',E(q+19,16,20,5))
+        c.shape('f4d7b2',R(q+10,7,18,6,2))
+        for y in [22,32,43]:
+            c.pen([(q,y),(q+14,y+2),(q+39,y)],'694e5c',1.6)
+            c.pen([(q+1,y-1),(q+14,y+1)],'ffd281',.8)
+        c.pen([(q+6,20),(q+6,46)],'ffc984',1.4)
+        c.pen([(q+38,41),(q+48,41),(q+48,56),(q+65,56)],'665662',3)
+    elif j%3==1:
+        for i in range(2):
+            x=q+i*30
+            c.shape('938492',P((x,29),(x+6,24),(x+31,24),(x+26,29)))
+            c.shape('796e7b',P((x+25,29),(x+31,24),(x+31,44),(x+25,49)))
+            ac(c,x,29)
+        c.pen([(q+55,49),(q+60,53),(q+87,53)],'eee0c3',2)
+    else:
+        c.shape('c98a70',R(q,18,49,33))
+        c.shape('816479',P((q+49,18),(q+60,12),(q+60,44),(q+49,51)))
+        c.shape('f9daab',P((q-3,18),(q+9,11),(q+62,11),(q+52,18)))
+        c.shape('60798a',R(q+6,23,16,28))
+        c.shape('c6dce0',R(q+28,24,15,13))
+        c.pen([(q+35,24),(q+35,37)],'70627b',1.2)
+    u=166 if q<80 else 25
+    for x in (u,u+16):
+        c.pen([(x,48),(x,7+x%9)],'5a5369',1.2)
+        for k in [0,4,8]: c.pen([(x-5,6+x%9+k),(x+6,9+x%9+k)],'645768',.9)
+    c.pen([(u,25),(u+8,34),(u+16,26),(u+23,45)],'796677',.8)
+    for i in range(3): pot(c,u-11+13*i,55-i,bloom=['f6d77d','ed8a6c','f7e3cc'][i],s=.73)
+    c.wobble(j+16)
+    return c.image()
+
+def facade_wash(rgb, fg, luma, seed):
+    # 마른 붓의 끊어진 결, 측면의 푸른 반사광, 지붕 밑 그늘. 간판과 창에 지정한 발광 알파는 별도.
+    h,w=fg.shape
+    rng=np.random.default_rng(702+seed)
+    y,x=np.ogrid[:h,:w]
+    wet=cv2.resize(rng.normal(size=(12,8)).astype('f'),(w,h),interpolation=cv2.INTER_CUBIC)
+    brush=np.zeros((h,w),np.float32)
+    for _ in range(h*2):
+        u,v=rng.integers([0,0],[w,h])
+        dx=int(rng.integers(2,34))
+        cv2.line(brush,(int(u),int(v)),(int(u)+dx,int(v)+int(rng.integers(-2,3))),float(rng.choice([-1,1])),int(rng.integers(1,4)))
+    field=x/w+.41*y/h+.033*wet
+    light=np.clip(1.-field*1.7,0,1)
+    cool=np.clip((field-.66)*2.4,0,1)
+    shadow=((y/h<.14+.05*x/w) | (x/w>.90+.02*wet)) & (y/h>.082)
+    wash=(np.round(1.8*wet)*2.3+brush*8)[...,None]
+    pigment=light[...,None]*[30,17,3]+cool[...,None]*[-40,-25,4]-shadow[...,None]*[29,24,13]
+    rgb+=((luma>90)&fg)[...,None]*(pigment+wash)
+    rgb[(luma<=90)&fg]+=np.array([-12,-12,-3],np.float32)
+
 def afternoon(im, name):
     """빛 바랜 지붕과 살짝 어긋난 색면. 밤 전등의 알파(250)는 그대로 둔다."""
     a = np.array(im)
@@ -203,6 +265,7 @@ def afternoon(im, name):
         rgb -= strength*shade[...,None]*[16,13,6]
     else:
         return im
+    if name.startswith('shop'): facade_wash(rgb,fg&~bright,luma,int(name[4:]))
     rgb[fg&(luma<100)] = rgb[fg&(luma<100)]*.82 + [14,13,20]
     a[...,:3] = np.clip(rgb,0,255)
     return Image.fromarray(a)
@@ -246,6 +309,10 @@ def shop(j, w, h):
     rooftop(c, x, rt, bw, j)
     wy = rt+14; ww = 40
     for i, u in enumerate((x+18, x+bw-60)):
+        # 창틀과 벽 사이의 깊이, 빗물이 흘러내린 돌턱
+        paint_mul(c,m & c.mask(P((u-2,wy),(u+ww,wy),(u+ww+9,wy+7),(u+ww+9,wy+42),(u+4,wy+42),(u-2,wy+36))),.75)
+        c.shape('c29978',R(u-3,wy+34,ww+6,4))
+        c.pen([(u-3,wy+35),(u+ww+2,wy+35)],'ffefbe',1.6)
         window(c, u, wy, ww, 34, (j+i) % 3 != 0, ('fbf6ea', 'f1c9b4', 'cfdcc4')[(j+i) % 3])
         if (j+i) % 4 == 1: c.pen([(u-6, wy+44), (u+ww+6, wy+44)], w=1.4); [c.shape(q, R(u+2+k*13, wy+44, 11, 15, 1)) for k, q in enumerate(('fbf6ea', 'e8a79c', 'a9c4d9'))]
         if (j+i) % 4 == 2: [pot(c, u+7+k*14, wy+37, bloom=('e8877a', 'f2cd72')[k % 2], s=.55) for k in range(3)]
@@ -258,6 +325,8 @@ def shop(j, w, h):
     for f in range(5):
         c.arc(x+bw/2-3, wy+26.5, 4, 4, f*72, f*72+40, '978782', 1.4)
     sy = wy+56; fy = sy+31
+    c.shape('735463',P((x-2,sy),(x+3,sy-5),(x+bw+5,sy-5),(x+bw+2,sy+31),(x,sy+34)))
+    c.pen([(x+4,sy-4),(x+bw+4,sy-4)],'fde1ad',1.9)
     c.lit(sign[1], R(x-2, sy, bw+4, 31, 2)); text(c, x+bw/2, sy+2, sign[0], sign[2], 26 if len(sign[0]) < 6 else 24, glow=True); c.wash(c.mask(R(x-2, sy, bw+4, 31, 2)), j+9, 22, 5)
     # 간판: 테두리와 못, 위에서 비추는 작은 등
     c.arc(x+4, sy+4, .8, .8, 0, 360, '6a5a58', 1); c.arc(x+bw-4, sy+4, .8, .8, 0, 360, '6a5a58', 1); c.fill(c.mask(R(x-1, sy+.6, bw+2, 1.6)), 'fffaf0') if j % 2 else None
@@ -827,6 +896,7 @@ def title(parts):
     for k in range(7): x0 = 262+k*16; g.fill(road & (np.abs(y-(G+22)) < 9) & g.mask(P((x0-8, G+32), (x0, G+32), (x0+10, G+12), (x0+2, G+12))), 'f3d27c')
     [g.pen([(270-i*110/184, G-8+i), (270-(i+9)*110/184, G+1+i)], 'f7eed9', 2) for i in range(0, 176, 18)]; [g.pen([(360+i*110/184, G-8+i), (360+(i+9)*110/184, G+1+i)], 'f7eed9', 2) for i in range(0, 176, 18)]
     sheet.alpha_composite(g.image(False))
+    for i,x in enumerate((-62,101,390,552)): put('roof%d'%i,x,49 if i in (1,2) else 34)
     for n, x, b, f in (('shop1', -58, G+4, 0), ('shop2', 92, G+14, 0), ('shop18', 380, G+14, 0), ('shop9', 560, G+4, 0), ('pillar', 66, G+36, 0), ('prop1_158', 480, G+44, 0), ('trash', 352, G+24, 0), ('bike', 214, G+34, 0), ('det12_53', 312-0, G+6, 0), ('det4_54', 246, G+8, 0)): put(n, x, b, f)
     k = Cel(W0, H0); 
     for x, b in ((250, G+10), (372, G+16)): k.shape('a8a29a', R(x, 40, 6, b-40)); k.shape('a8a29a', R(x-15, 56, 36, 4)); [k.shape('c3c6c0', R(x+d, 60, 9, 16, 3)) for d in (-13, 10)]
@@ -880,6 +950,7 @@ def main():
     parts += list(dets().items())+list(pieces().items()) ; pave(); ride()
     parts += list(mokgol().items())+list(places21().items())+pears()
     parts = [(n, afternoon(im, n)) for n, im in parts]
+    parts += [(f'roof{i}',terrace(i)) for i in range(6)]
     title(parts)
     parts.sort(key=lambda p: -p[1].height)
     SW = 4096; x = y = row = 0; at = {}

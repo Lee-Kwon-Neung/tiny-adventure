@@ -1,5 +1,5 @@
 extends "res://ink.gd"
-# 비 반사와 눈 쌓임만 화면 전체에 입힌다. 색은 원화 그대로 납작하게 둔다.
+# HUD를 제외한 거리 화면의 색, 초점, 대기와 강수 효과.
 var game
 var season=2
 var moisture=0.0
@@ -20,6 +20,8 @@ const GRADE="""
 	uniform vec3 high;
 	uniform float clouds;
 	uniform float drift;
+	uniform float lens;
+	uniform float amber;
 	float hash(vec2 v){return fract(sin(dot(v,vec2(41.3,289.1)))*4575.85);}
 	float noise(vec2 v){vec2 i=floor(v);vec2 f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 	vec3 grade(vec3 c,vec2 p){
@@ -31,7 +33,12 @@ const GRADE="""
 		float l=dot(c,vec3(.3,.59,.11));
 		c=mix(vec3(l),c,sat);
 		c=(c-.55)*con+.55;
-		return c+low*(1.-l)*(1.-l)+high*l*l*(1.-l)*2.2;
+		vec3 exposed=c+low*(1.-l)*(1.-l)+high*l*l*(1.-l)*2.2;
+		vec2 paper=floor(p*1.23);
+		float fiber=(hash(paper)*.69+hash(floor(paper*vec2(.29,.82)))*.31-.5);
+		exposed+=vec3(.92,.86,.74)*fiber*.034;
+		exposed+=vec3(-.058,-.023,.044)*(1.-smoothstep(.18,.75,l))*(1.-.36*amber);
+		return exposed;
 	}"""
 func tone(hour):
 	hour=fposmod(hour,24.)
@@ -52,6 +59,25 @@ func tone(hour):
 		m.set_shader_parameter("high",Vector3(high.r,high.g,high.b)*calm)
 		m.set_shader_parameter("clouds",lerpf(a[5],b[5],k)*calm*.8*float(game.fine!=1))
 		m.set_shader_parameter("drift",t*.012)
+		m.set_shader_parameter("lens",float(game.fine!=1))
+		m.set_shader_parameter("amber",maxf(game.night,clampf(1.-absf(hour-17.5)/3.,0.,1.))*calm)
+
+# Godot의 기본 TEXTURE는 fragment 안에서 직접 읽는다. 맑은 날과 빗길이 같은 마지막 단계를 쓴다.
+const FINISH="""
+		float far_edge=smoothstep(.255,.5,abs(UV.y-.5));
+		if(lens>.5 && (far_edge>.001 || amber>.05)){
+			vec2 offset_px=TEXTURE_PIXEL_SIZE*(2.3+far_edge*1.4);
+			vec3 s1=texture(TEXTURE,UV+offset_px).rgb;
+			vec3 s2=texture(TEXTURE,UV-offset_px).rgb;
+			vec3 s3=texture(TEXTURE,UV+vec2(-offset_px.x,offset_px.y)).rgb;
+			vec3 s4=texture(TEXTURE,UV+vec2(offset_px.x,-offset_px.y)).rgb;
+			src=mix(src,(s1+s2+s3+s4)*.25,far_edge*.40);
+			vec3 light_max=max(max(s1,s2),max(s3,s4));
+			float bright=smoothstep(.80,.99,dot(light_max,vec3(.46,.45,.09)));
+			src+=bright*vec3(1.,.71,.43)*amber*.082*(1.-src*.75);
+		}
+		COLOR=vec4(grade(src,p),1.);
+	}"""
 
 static func shader_for(mat,code):
 	var shader=Shader.new()
@@ -63,8 +89,8 @@ func setup(host):
 	shader_for(plain,GRADE+"""
 	void fragment(){
 		vec2 p=UV*span-origin;
-		COLOR=vec4(grade(texture(TEXTURE,UV).rgb,p),1.);
-	}""")
+		vec3 src=texture(TEXTURE,UV).rgb;
+	"""+FINISH)
 	shader_for(floor_pass,GRADE+"""
 	uniform float wet;
 	uniform float clock;
@@ -124,8 +150,7 @@ func setup(host):
 				}
 			}
 		}
-		COLOR=vec4(grade(src,p),1.);
-	}""")
+	"""+FINISH)
 	game.view.material=plain
 
 func update_scene(dt):
@@ -440,11 +465,33 @@ func draw_lamps(on):
 
 # 거리감: 화면 위쪽 먼 곳은 공기 색으로 옅어지고, 카메라 바로 앞으로는 흐린 가지가 스친다. 느린 기기에서는 가지를 뺀다.
 const NEAR=preload("res://toon/near.png")
+func canopy_light(u,v,base,k):
+	var energy=(1.-game.night)*(1.-moisture)*(1.-snow)
+	if energy<.12 or season==3: return
+	var honey=clampf(1.-absf(game.hour-17.)/3.,0.,1.)
+	for tree in game.obstacles:
+		if tree.kind!="tree": continue
+		var foot=base+tree.position*k
+		if foot.x< -240*k or foot.x>u+240*k or foot.y< -70*k or foot.y>v+210*k: continue
+		for i in 3:
+			var phase=tree.position.x*.13+i*7.
+			var drift=sin(phase+t*.72)
+			var p=foot+Vector2((i-1)*38.+3.*drift,-116.+8.*i)*k
+			var d=Vector2(130.*game.Town.SUN.x+drift*6.,148.)*k
+			var r=Vector2((4.+i*2.+drift)*k,0.)
+			var tint=Color(1.,.96-.12*honey,.75-.24*honey,(.12+.05*drift)*energy)
+			draw_polygon(PackedVector2Array([p-r,p+r,p+d+r*3,p+d-r*3]),PackedColorArray([tint,tint,Color(tint,0.),Color(tint,0.)]))
+			for j in 4:
+				var f=fposmod(phase+j*.257-t*.087,1.)
+				var q=p+d*f+Vector2(sin(phase+t+j*2.)*13.*k,0)
+				draw_circle(q,(1.+.35*cos(phase+j))*k,Color(1.,.96,.76,sin(PI*f)*energy*.88),true,-1,true)
+
 func depth(u,v,base,k):
 	var air=Color("dfeef6").lerp(Color("ffdcb8"),clampf(1.-absf(game.hour-17.6)/1.9,0.,1.)).lerp(Color("5a6596"),game.night)
 	var top=v*.34
-	draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(u,0),Vector2(u,top),Vector2(0,top)]),PackedColorArray([Color(air,.36),Color(air,.36),Color(air,0.),Color(air,0.)]))
+	draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(u,0),Vector2(u,top),Vector2(0,top)]),PackedColorArray([Color(air,.24),Color(air,.24),Color(air,0.),Color(air,0.)]))
 	if game.fine==1: return
+	canopy_light(u,v,base,k)
 	var tint=[Color("f7b9cc"),Color("8cc47c"),Color("f2a65e"),Color("e6edf5")][season].darkened(.42*game.night)
 	var gust=breeze_at(game.camera.x)
 	# 가지는 세상보다 1.5배 빨리 지나간다.
@@ -501,7 +548,10 @@ func light_people(list):
 		if o==game.hero or o==game.life.buddy or o==game.toby.item: tint=tint.lerp(Color(1.95,1.8,1.6),game.night*.55*(1.-n))
 		o.modulate=Color(tint,o.modulate.a)
 		var rim=sunny.lerp(Color(tint.r*.5,tint.g*.5,tint.b*.5).lerp(Color("ffc27a"),.8),n)
-		var power=maxf(day*.5,n)
+		var power=maxf(day*.68,n)
+		var rabbit=(o==game.hero and game.state.hero==1) or (o==game.life.buddy and game.state.hero==0)
+		var sunset=clampf(1.-absf(game.hour-17.6)/1.9,0.,1.)*day
+		o.set_instance_shader_parameter("ear_sun",sunset if rabbit and not game.indoor else 0.)
 		rim=Color(rim.r*(1.+1.9*n),rim.g*(1.+1.5*n),rim.b*(1.+.8*n))
 		var from=sunlight.lerp(dir.normalized(),n) if dir.length()>.01 else sunlight
 		var bounce=ground_light.lerp(Color("ffbe83"),n)
