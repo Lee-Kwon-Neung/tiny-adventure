@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """1.2 만화 장면 그리기: python tools/scene.py  (Pillow, numpy 필요)
 대화 컷인 뒤에 깔리는 가게 안 다섯 곳(rooms.png, 한 장 480×124)과 음식 클로즈업(food.png, 한 칸 168×124)을 그린다."""
-from PIL import Image
+from PIL import Image, ImageFilter
 import numpy as np, os, math, sys
 import art, cast
 from art import Cel, E, R, P, L, text, pot, fish, window, LIT, LIT2, GLASS, CREAM, WOOD
@@ -65,24 +65,37 @@ def hill():
 
 FW = 168
 def plate(c, x, y, rx, ry): c.shape('fbf6ea', E(x, y, rx, ry)); c.arc(x, y, rx*.8, ry*.78, 0, 360, 'd9cfc0', 1.4)
-def steam(c, xs, y): [c.pen([(x, y), (x+5, y-7), (x-1, y-14), (x+4, y-21)], 'fffaf0', 3) for x in xs]
+def steam(c, xs, y): pass                                      # 김은 2.6부터 ink.gd steamy()가 움직이게 그린다
+def cook(c, m, x, y, rx, ry, near=1.12, far=.8, grain=0, seed=1):
+    """가운데는 밝고 가장자리는 노릇하게 네 단계로 익힌 색. grain은 바삭한 결의 세기"""
+    if not m.any(): return
+    yy, xx = np.where(m); d = np.hypot((xx/c.s-x)/rx, (yy/c.s-y)/ry); k = near+(far-near)*np.round(np.clip(d, 0, 1)*4)/4
+    if grain:
+        z = max(3, round(3.2*c.s)); n = np.asarray(Image.fromarray(np.random.default_rng(seed).random((c.h//z+3, c.w//z+3)).astype(np.float32)).resize((c.w, c.h), Image.BICUBIC))[yy, xx]
+        k = k+grain*((n > .78)*.9-(n < .2)*.9)
+    c.a[yy, xx, :3] = np.clip(c.a[yy, xx, :3]*np.stack([k**.62, k, k**1.35], 1), 0, 255).astype(np.uint8)   # 어두워질수록 붉고 따뜻하게
+def shine(c, *spots): [c.fill(c.mask(E(x, y, rx, ry)), 'fffdf2') for x, y, rx, ry in spots]
 def food(k):
     c = Cel(FW, H); m = c.mask(R(0, 0, FW, H)); c.fill(m, ('f3c97e', 'e9a08c', 'a9cfd3', 'd3bfe0', 'c3d8a0', 'f3b98c')[k])
     for i in range(18): a = i*math.tau/18; c.fill(m & c.mask(P((84, 64), (84+190*math.cos(a), 64+190*math.sin(a)), (84+190*math.cos(a+.17), 64+190*math.sin(a+.17)))), ('f8daa0', 'f2b9a6', 'c3dfe2', 'e3d3ec', 'd8e6bc', 'f8d0a8')[k])
     cast.INK = (62, 40, 48)
     if k == 0:                                                 # 반으로 가른 붕어빵
         for d, x in ((-1, 50), (1, 118)):
-            c.shape('d99242', E(x+d*6, 66, 36, 27), *([P((x+d*30, 66), (x+d*50, 44), (x+d*52, 88))] if d > 0 else [])); c.fill(c.mask(E(x+d*8, 58, 25, 12)), 'efb862'); c.arc(x+d*14, 66, 12, 17, -80 if d > 0 else 100, 80 if d > 0 else 260, 'a8622e', 1.6)
-            c.shape('f7e3b8', E(x-d*24, 68, 9, 25)); c.shape('6f3430', E(x-d*24, 70, 6.4, 18)); [c.fill(c.mask(E(x-d*24+a, 70+b, 1.8, 2.2)), '9a5548') for a, b in ((-2, -9), (2, -3), (-2, 5), (1, 11))]
-        c.fill(c.mask(E(18, 58, 2.6, 2.8)), cast.INK); steam(c, (66, 82, 98), 36); c.shape('6f3430', E(84, 104, 5, 4))
+            c.shape('d99242', E(x+d*6, 66, 36, 27), *([P((x+d*30, 66), (x+d*50, 44), (x+d*52, 88))] if d > 0 else [])); m2 = c.mask(E(x+d*6, 66, 36, 27), *([P((x+d*30, 66), (x+d*50, 44), (x+d*52, 88))] if d > 0 else [])); c.fill(m2, 'eaa850'); cook(c, m2, x+d*2, 58, 46, 40, 1.12, .74, .1, 5+d)
+            for r2 in range(3):                                # 틀에 눌린 비늘
+                for q in range(4): c.arc(x+d*(2+r2*10), 50+q*11+(r2 % 2)*5, 6, 6, -70 if d > 0 else 110, 70 if d > 0 else 250, 'a8622e', 1.5); c.arc(x+d*(.6+r2*10), 49.4+q*11+(r2 % 2)*5, 6, 6, -50 if d > 0 else 130, 30 if d > 0 else 210, 'ffdc92', 1)
+            if d > 0: [c.pen([(x+33, 66+q*5), (x+48, 66+q*15)], 'a8622e', 1.3) for q in (-1, 0, 1)]
+            c.pen([(x+d*-6, 42.6), (x+d*10, 41), (x+d*24, 47)], 'fff0c0', 2.6); shine(c, (x+d*29, 52, 2.4, 1.8))
+            c.shape('f7e3b8', E(x-d*24, 68, 9, 25)); c.shape('6f3430', E(x-d*24, 70, 6.4, 18)); [c.fill(c.mask(E(x-d*24+a, 70+b, 1.8, 2.2)), '9a5548') for a, b in ((-2, -9), (2, -3), (-2, 5), (1, 11))]; shine(c, *[(x-d*24+a, 70+b, .8, .9) for a, b in ((-2.6, -10), (1.4, -4), (-2.6, 4), (.4, 10))]); [c.fill(c.mask(E(x-d*24+a, 68+b, 1, 1.4)), 'e2bd78') for a, b in ((-7.4, -8), (7.2, 6), (-7, 12), (6.6, -14))]
+        c.fill(c.mask(E(18, 58, 2.6, 2.8)), cast.INK); steam(c, (66, 82, 98), 36); c.shape('6f3430', E(84, 104, 5, 4)); shine(c, (82.4, 102.6, 1.3, .9)); [c.fill(c.mask(E(x, y, r3, r3*.7)), 'c98a45') for x, y, r3 in ((64, 104, 1.8), (102, 108, 1.4), (72, 112, 1.2), (96, 100, 1))]
     if k == 1:                                                 # 떡볶이와 김밥
-        plate(c, 66, 78, 58, 32); c.shape('cf4a36', E(66, 76, 48, 24)); rng = np.random.default_rng(3)
-        for x, y, r in ((38, 72, 0), (58, 66, 1), (82, 70, 0), (50, 84, 1), (74, 86, 0), (94, 80, 1)): q = 9 if r else -7; c.shape('ea7350', L(10, (x-9, y-q*.4), (x+9, y+q*.4))); c.pen([(x-7, y-q*.3-3), (x+3, y+q*.2-3)], 'f7b79a', 2)
-        c.shape('fbf6ea', E(66, 74, 11, 8)); c.shape('f0b63f', E(66, 74, 5.4, 4.4)); [c.fill(c.mask(R(x, y, 5, 2)), '7fa35f') for x, y in ((44, 78), (84, 62), (70, 92), (30, 80))]; steam(c, (48, 70, 90), 42)
-        for x, y in ((136, 92), (150, 72), (132, 58)): c.shape('4a5248', E(x, y, 15, 13)); c.shape('fbf6ea', E(x, y, 11.6, 9.8)); [c.fill(c.mask(E(x+a, y+b, 2.6, 2.4)), q) for a, b, q in ((-4, -2, 'e8974a'), (3, -3, '7fa35f'), (0, 3, 'f0c04f'), (5, 3, 'd9584e'))]
+        plate(c, 66, 78, 58, 32); m2 = c.shape('cf4a36', E(66, 76, 48, 24)); cook(c, m2, 66, 70, 50, 26, 1.08, .8); c.arc(66, 76, 43, 20, 196, 250, 'f58a68', 2.4); c.arc(66, 76, 43, 20, 20, 62, 'f58a68', 1.8); rng = np.random.default_rng(3)
+        for x, y, r in ((38, 72, 0), (58, 66, 1), (82, 70, 0), (50, 84, 1), (74, 86, 0), (94, 80, 1)): q = 9 if r else -7; c.shape('ea7350', L(10, (x-9, y-q*.4), (x+9, y+q*.4))); m2 = c.mask(L(10, (x-9, y-q*.4), (x+9, y+q*.4))); cook(c, m2, x-2, y-3, 14, 9, 1.1, .8); c.pen([(x-8, y-q*.35-3), (x+4, y+q*.2-3)], 'ffd9bd', 2.2); shine(c, (x+7, y+q*.3-2.4, 1.3, 1))
+        c.shape('fbf6ea', E(66, 74, 11, 8)); c.shape('f0b63f', E(66, 74, 5.4, 4.4)); [c.fill(c.mask(R(x, y, 5, 2)), '7fa35f') for x, y in ((44, 78), (84, 62), (70, 92), (30, 80))]; shine(c, (63, 71, 3, 1.6), (64, 72.6, 1.4, 1.2)); [c.fill(c.mask(E(24+rng.random()*84, 60+rng.random()*32, 1, .8)), 'fff0c8') for _ in range(16)]; steam(c, (48, 70, 90), 42)
+        for x, y in ((136, 92), (150, 72), (132, 58)): c.shape('4a5248', E(x, y, 15, 13)); c.arc(x, y, 13.4, 11.4, 200, 262, '8fa08e', 1.4); m2 = c.shape('fbf6ea', E(x, y, 11.6, 9.8)); cook(c, m2, x, y, 12, 10, 1, .95, .07, x); [c.fill(c.mask(E(x+a, y+b, 2.6, 2.4)), q) for a, b, q in ((-4, -2, 'e8974a'), (3, -3, '7fa35f'), (0, 3, 'f0c04f'), (5, 3, 'd9584e'))]
     if k == 2:                                                 # 삼각김밥, 컵라면, 바나나우유
-        c.shape('fbf6ea', P((14, 100), (44, 42), (50, 42), (78, 100))); c.shape('4a5248', R(30, 76, 33, 25, 1)); c.fill(c.mask(E(46, 62, 6, 4)), 'e8974a'); c.pen([(24, 92), (30, 80)], 'e4dccb', 1.6)
-        c.shape('e4573f', P((86, 56), (130, 56), (122, 106), (94, 106))); c.shape('fbf6ea', E(108, 56, 23, 7)); c.shape('f0b06a', E(108, 56, 18, 5)); [c.arc(98+i*7, 56, 5, 2.4, 180, 360, 'fbe3a0', 1.6) for i in range(4)]; text(c, 108, 68, '컵라면', 'fbf6ea', 16); steam(c, (98, 114), 46); c.pen([(120, 54), (134, 26)], 'c79a5c', 2.4); c.pen([(124, 54), (140, 28)], 'c79a5c', 2.4)
+        m2 = c.shape('fbf6ea', P((14, 100), (44, 42), (50, 42), (78, 100))); cook(c, m2, 44, 72, 40, 40, 1, .93, .07, 9); [c.arc(18+(q*17) % 54, 98-(q*23) % 44, 1.8, 1.2, 0, 200, 'ddd3c0', .9) for q in range(22) if abs(18+(q*17) % 54-47) < (54-(q*23) % 44*.95)*.42]; m2 = c.shape('4a5248', R(30, 76, 33, 25, 1)); cook(c, m2, 40, 82, 26, 20, 1.2, .9, .08, 3); c.pen([(34, 79), (42, 79)], '9db09a', 1.4); c.fill(c.mask(E(46, 62, 6, 4)), 'e8974a'); c.pen([(24, 92), (30, 80)], 'e4dccb', 1.6)
+        c.shape('e4573f', P((86, 56), (130, 56), (122, 106), (94, 106))); c.shape('fbf6ea', E(108, 56, 23, 7)); c.shape('e9994e', E(108, 56, 18, 5)); [c.arc(97+i*4.4, 56+(i % 2), 5, 2.6, 180, 360, 'fbe3a0', 1.5) for i in range(6)]; [c.fill(c.mask(E(x, y, 1.5, 1)), q) for x, y, q in ((97, 57.6, '7fa35f'), (112, 58.4, '7fa35f'), (119, 56, 'd9584e'))]; shine(c, (102, 53.6, 2, .7)); m2 = c.mask(P((86, 60), (130, 60), (122, 106), (94, 106))); cook(c, m2, 102, 76, 34, 44, 1.08, .84); c.pen([(93, 66), (98, 100)], 'ffb09a', 2.4); text(c, 108, 68, '컵라면', 'fbf6ea', 16); steam(c, (98, 114), 46); c.pen([(120, 54), (134, 26)], 'c79a5c', 2.4); c.pen([(124, 54), (140, 28)], 'c79a5c', 2.4)
         c.shape('f7e08f', R(138, 58, 24, 46, 9)); c.shape('7fae78', R(142, 52, 16, 8, 2)); c.pen([(150, 52), (154, 36)], 'e8877a', 2.4); c.shape('fbf6ea', R(138, 70, 24, 14, 1)); c.arc(150, 71, 7, 8, 20, 160, 'e0a93f', 3)
     if k == 3:                                                 # 스티커를 붙인 그림일기
         c.shape('fbf6ea', P((26, 22), (136, 16), (144, 104), (34, 112))); c.fill(c.mask(P((36, 80), (138, 74), (142, 100), (38, 106))), 'b9d39a'); c.fill(c.mask(E(120, 34, 9, 9)), 'f3b04a')
@@ -136,11 +149,11 @@ def food2(k):
     for i in range(18): a = i*math.tau/18; c.fill(m & c.mask(P((84, 64), (84+190*math.cos(a), 64+190*math.sin(a)), (84+190*math.cos(a+.17), 64+190*math.sin(a+.17)))), ('e0e9ac', 'f6c6b6', 'e8e3d8', 'fbd0da', 'c6eaf0', 'd6eccc')[k])
     cast.INK = (62, 40, 48)
     if k == 0:                                                 # 얼굴만 한 먹골배
-        c.shape('e6c56a', E(76, 70, 50, 45)); c.fill(c.mask(E(56, 50, 17, 11)), 'f7e3a4'); rng = np.random.default_rng(4); [c.fill(c.mask(E(76+42*r*math.cos(a), 70+38*r*math.sin(a), 1.4, 1.2)), 'b8923f') for a, r in zip(rng.random(34)*6.28, rng.random(34)**.5)]; c.pen([(76, 27), (80, 10)], '7d5a3f', 4); c.shape('8fbf6a', P((80, 16), (98, 6), (112, 14), (96, 21)))
+        m2 = c.shape('e6c56a', E(76, 70, 50, 45)); cook(c, m2, 62, 54, 72, 68, 1.12, .78, .05, 6); c.arc(76, 70, 45, 40, 188, 248, 'fff3c4', 3.4); shine(c, (57, 48, 6, 3.4), (47, 58, 2.2, 2.6)); [(c.fill(c.mask(E(x, y, r3, r3*1.2)), 'bfe4ee'), shine(c, (x-r3*.3, y-r3*.4, r3*.36, r3*.4))) for x, y, r3 in ((98, 52, 3.4), (106, 70, 2.6), (88, 88, 3), (60, 96, 2.4), (44, 82, 2.8))]; rng = np.random.default_rng(4); [c.fill(c.mask(E(76+42*r*math.cos(a), 70+38*r*math.sin(a), 1.4, 1.2)), 'b8923f') for a, r in zip(rng.random(34)*6.28, rng.random(34)**.5)]; c.pen([(76, 27), (80, 10)], '7d5a3f', 4); c.shape('8fbf6a', P((80, 16), (98, 6), (112, 14), (96, 21)))
         c.shape('fffbe6', P((124, 116), (160, 104), (156, 72), (134, 62))); c.pen([(134, 62), (124, 116)], 'd9b84f', 4); [c.shape('5a4038', E(q, y, 2, 3.4)) for q, y in ((143, 86), (146, 96))]; [cast.drop(c, x, y, 2) for x, y in ((132, 40), (148, 48))]
     if k == 1:                                                 # 찜통 가득 왕만두
-        c.shape('d9b27c', E(84, 82, 70, 34)); c.shape('ecd3a4', E(84, 76, 62, 28))
-        for x, y in ((50, 70), (84, 60), (118, 70), (66, 86), (102, 86)): c.shape('fffaf0', E(x, y, 19, 14)); [c.arc(x+q, y-8, 6, 8, 60, 130, 'd8c9b0', 1.6) for q in (-7, 0, 7)]; c.fill(c.mask(E(x, y-10, 3.4, 2.4)), 'e6d8bf')
+        c.shape('d9b27c', E(84, 82, 70, 34)); m2 = c.shape('ecd3a4', E(84, 76, 62, 28)); cook(c, m2, 84, 70, 64, 30, 1.04, .84, .06, 2); [c.pen([(20+q*9, 92+18*(1-((q-7)/7.5)**2)**.5-6), (20+q*9, 92+18*(1-((q-7)/7.5)**2)**.5+3)], 'b98d58', 1.2) for q in range(1, 14)]
+        for x, y in ((50, 70), (84, 60), (118, 70), (66, 86), (102, 86)): m2 = c.shape('fffaf0', E(x, y, 19, 14)); cook(c, m2, x-4, y-4, 22, 17, 1.02, .87); [c.pen([(x, y-9), (x+q, y-4+abs(q)*.22), (x+q*1.5, y+3)], 'd2c0a4', 1.3) for q in (-9, -5, -1.6, 1.6, 5, 9)]; shine(c, (x-9, y-4, 2.6, 1.6), (x+11, y+4, 1.6, 1)); c.fill(c.mask(E(x, y-10, 3.4, 2.4)), 'e6d8bf')
         steam(c, (46, 84, 122), 38); c.pen([(150, 20), (112, 62)], 'a9774f', 4); c.pen([(162, 30), (120, 66)], 'a9774f', 4)
     if k == 2:                                                 # 재채기로 완성한 붓글씨
         c.shape('fffdf4', R(24, 10, 104, 104, 1)); I = cast.INK; text(c, 70, 14, '먹', '3a3238', 78); [c.fill(c.mask(E(x, y, r, r*.9)), I) for x, y, r in ((108, 34, 9), (116, 48, 4), (100, 22, 4), (121, 28, 3), (40, 98, 5), (52, 104, 3))]; c.shape('d9483f', R(108, 94, 13, 13, 1)); c.shape('a9774f', L(7, (156, 14), (142, 66))); c.shape('3f383c', P((134, 64), (149, 68), (136, 96)))
@@ -283,13 +296,24 @@ def nest():
         for k in range(15): s.paste(Image.fromarray(cast.settle(lounge(who, k))), (k*cast.CW*D, i*cast.CH*D))
     s.save(os.path.join(out, 'lounge.png')); cast.INK = keep; print('home', sheet.size, len(at))
 
+def meals():
+    """음식 클로즈업만 다시 굽기: python tools/scene.py food"""
+    D = cast.HD
+    for f, seed, name in ((food, 80, 'food'), (food2, 110, 'food2')):
+        sheet = Image.new('RGB', (FW*6*D, H*D))
+        for k in range(6): c = f(k); c.wobble(k+seed, .8); sheet.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
+        sheet.save(os.path.join(art.ROOT, 'toon', name+'.png'))
+def near():
+    """카메라 앞을 스치는 흐린 가지. 회색으로 굽고 weather.gd가 계절 색을 곱한다: python tools/scene.py near"""
+    c = Cel(240, 120); rng = np.random.default_rng(12); c.pen([(-6, 6), (60, 22), (130, 26), (206, 50)], '8a8078', 5); c.pen([(60, 22), (96, 58), (120, 84)], '8a8078', 3.4)
+    for i in range(150):
+        q = rng.random(); x, y = ((q*210, 6+q*44) if i % 3 else (60+q*62, 22+q*64)); a = rng.random()*6.28; r = 9+rng.random()*7; x += rng.normal()*9; y += rng.normal()*9+4; g = ('f4f4f4', 'dcdcdc', 'c4c4c4')[i % 3]
+        c.fill(c.mask(P((x-r*math.cos(a), y-r*math.sin(a)), (x-r*.5*math.sin(a), y+r*.5*math.cos(a)), (x+r*math.cos(a), y+r*math.sin(a)), (x+r*.5*math.sin(a), y-r*.5*math.cos(a))), E(x, y, r*.62, r*.5)), g)
+    im = c.image(False).convert('RGBa').resize((480, 240), Image.LANCZOS); big = Image.new('RGBa', (520, 280)); big.paste(im, (0, 0)); big.filter(ImageFilter.GaussianBlur(4)).convert('RGBA').save(os.path.join(art.ROOT, 'toon', 'near.png'))
 def main():
     out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((subway, bungeo, snack, store, paper, park, hill, tracks)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
-    rooms.save(os.path.join(out, 'rooms.png')); foods = Image.new('RGB', (FW*6*D, H*D))
-    for k in range(6): c = food(k); c.wobble(k+80, .8); foods.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
-    foods.save(os.path.join(out, 'food.png')); r2 = Image.new('RGB', (W*D, H*8*D)); f2 = Image.new('RGB', (FW*6*D, H*D))
+    rooms.save(os.path.join(out, 'rooms.png')); r2 = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((line7, pearshop, mandushop, inkroom, rosestreet, stream, tunnel, lambda: line7(False))): c = f(); c.wobble(i+90, 1); r2.paste(c.image(False).convert('RGB'), (0, i*H*D))
-    for k in range(6): c = food2(k); c.wobble(k+110, .8); f2.paste(c.image(False).convert('RGB'), (k*FW*D, 0))
-    r2.save(os.path.join(out, 'rooms2.png')); f2.save(os.path.join(out, 'food2.png')); print('rooms', rooms.size, 'food', foods.size); nest()
-if __name__ == '__main__': (nest if sys.argv[1:] == ['nest'] else main)()
+    r2.save(os.path.join(out, 'rooms2.png')); print('rooms', rooms.size); meals(); near(); nest()
+if __name__ == '__main__': {'nest': nest, 'food': meals, 'near': near}.get(''.join(sys.argv[1:2]), main)()

@@ -235,6 +235,48 @@ func toby(a):
 	wait(a,8.)
 	if not n.on or b.out: fail("toby home again")
 	wait(a,4.)
+	# 비, 눈, 더위와 콩이 수다
+	n.tapped("out")
+	wait(a,4.)
+	b.begin_walk()
+	b.pos=a.state.pos
+	a.season_pick=2
+	a.weather_pick=1
+	quick(a,9.)
+	if a.weather.soak<.8 or not a.weather.wetland[2].visible or b.dressed("walk")!="coat_walk": fail("rain")
+	a.weather_pick=0
+	quick(a,5.)
+	if a.weather.soak<.3 or not a.scene_pixels.transparent_bg: fail("puddle stays")
+	# 느린 휴대폰에서는 물웅덩이와 앞쪽 가지가 저절로 꺼진다
+	a.fine=1
+	a._process(.05)
+	if a.weather.wetland[2].visible or a.scene_pixels.transparent_bg: fail("slow phone")
+	a.season_pick=3
+	a.weather_pick=2
+	wait(a,16.)
+	for i in 180:
+		a.attempt(Vector2(-3 if i%90<45 else 3,0))
+		a._process(.05)
+	if a.weather.cover<.8 or a.weather.prints.size()<6 or not a.weather.prints.any(func(q): return q[2]==1): fail("snow prints")
+	a.weather_pick=0
+	a.season_pick=1
+	wait(a,60.)
+	if a.weather.cover>0. or a.weather.soak>0. or a.scene_pixels.transparent_bg or a.view.material!=null: fail("dry again")
+	for f in a.obstacles:
+		if f.kind=="npc" and f.data[0]==5:
+			a.state.pos=f.position+Vector2(-70,20)
+			b.pos=a.state.pos
+			b.doing=""
+			b.gossip(f)
+			wait(a,2.)
+			if b.doing!="chat": fail("chat")
+			wait(a,14.)
+	a.season_pick=-1
+	a.weather_pick=-1
+	b.refused=true
+	a.state.pos=a.PORCH
+	n.enter()
+	wait(a,6.)
 	# 두고 나가기
 	n.tapped("out")
 	wait(a,4.)
@@ -247,6 +289,12 @@ func toby_home(a):
 		a.nest.enter()
 		wait(a,5.)
 	toby(a)
+
+# 빠른 기기처럼 초당 50장으로 돌린다
+func quick(a,secs):
+	a.fine=2
+	a.lag=0.
+	for n in int(secs/.02): a._process(.02)
 
 func rand_range_(p,q): return randf_range(p,q)
 

@@ -1512,7 +1512,7 @@ func house():
 	line(pole_[0],roof-39*hs,pole_[1],roof-39*hs,K,1.6)
 	for i in 5:
 		var q=lerpf(pole_[0],pole_[1],(i+.7)/5.6)
-		var sway=sin(t*2.2+i*.8)*3*hs
+		var sway=breeze_at(q/hs*1.4)*8*hs
 		var tone=c(["fbf6ea","ef8f86","a9c4d9","ffd576","b9dcae"][i])
 		draw_colored_polygon(PackedVector2Array([Vector2(q-8*hs,roof-39*hs),Vector2(q+8*hs,roof-39*hs),Vector2(q+8*hs+sway,roof-17*hs),Vector2(q-8*hs+sway,roof-17*hs)]),tone)
 		draw_polyline(PackedVector2Array([Vector2(q-8*hs,roof-39*hs),Vector2(q-8*hs+sway,roof-17*hs),Vector2(q+8*hs+sway,roof-17*hs),Vector2(q+8*hs,roof-39*hs)]),edge,1.8,true)

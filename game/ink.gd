@@ -156,6 +156,28 @@ func sized(id,x,y,h):
 func halo(x,y,r,color):
 	draw_texture_rect(HALO,Rect2(x-r,y-r,r*2,r*2),false,color)
 
+# 같은 바람이 왼쪽에서 오른쪽으로 차례로 지나간다. -1~1. street.gd의 잎 셰이더와 같은 박자다.
+func breeze_at(x):
+	var phase=x/260.*.75
+	return (sin(t*1.5-phase)*.46+sin(t*.53-phase*.7)*.54)*(.55+.45*maxf(0.,sin(t*.31-phase*.5)))
+
+# 음식에서 피어오르는 김: 부드러운 덩어리가 구불구불 올라가며 옅어지고, 윤기가 한 번씩 스친다.
+func steamy(on,x,y,w,h,hot):
+	if hot:
+		for i in 3:
+			for n in 9:
+				var q=fposmod(n/9.+t*.16+i*.31,1.)
+				var at=Vector2(x+w*(.32+.16*i)+sin(q*7.+t*1.1+i*2.)*w*.035*(.4+q),y+h*(.5-.5*q))
+				var r=w*(.018+.04*q)
+				on.draw_texture_rect(DISC,Rect2(at-Vector2(r,r*1.25),Vector2(r*2.,r*2.5)),false,Color(1,1,.98,.34*sin(PI*q)))
+	var g=fposmod(t*.32,1.)*2.2-.6
+	if g>-.2 and g<1.2:
+		var a=x+clampf(g,0.,1.)*w
+		var b=x+clampf(g+.1,0.,1.)*w
+		var u=x+clampf(g-.14,0.,1.)*w
+		var v=x+clampf(g-.04,0.,1.)*w
+		if b-a>1. and v-u>1.: on.draw_colored_polygon(PackedVector2Array([Vector2(a,y),Vector2(b,y),Vector2(v,y+h),Vector2(u,y+h)]),Color(1,1,.94,.2))
+
 # 머리카락, 귀, 옷자락이 몸보다 반 박자 늦게 따라온다. 달리면 뒤로 눕고, 서면 앞으로 넘어왔다가 잦아든다.
 var bends={}
 var glow_until=-9.

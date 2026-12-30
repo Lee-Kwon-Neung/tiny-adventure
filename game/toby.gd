@@ -96,8 +96,21 @@ const LINES={
  "home":["집 시러! 더 놀 거야아!","안 가아! 토비 여기서 살래!","아직 냄새 세 개 남아써어!"],
  "cart":["할머니이~ 토비 며칠 굶어써요…","꼬리만… 꼬리만 주세요…","토비 눈 봐요. 슬프지요?"],
  "thanks":["할머니 사랑해요오!","바삭바삭! 팥이다아!"],
+ "rain":["우비 입은 토비 어때? 배달견 같지?","빗방울이 토비 코를 때려써!","첨벙! 한 번만 더어!","비 냄새 조타… 지렁이 안녕!"],
+ "snow":["하늘에서 간식이 내려어!","앗 차가! 앗 차가! 재미써!","토비 발자국 봐! 꽃 모양!","눈 먹어도 돼? 벌써 먹어써"],
+ "hot":["토비 녹는다아… 아이스크림 주세요…","바닥이 시원해애… 여기가 천국","혀가 집에 안 들어가…"],
  "folk":["저 사람한테 뽀뽀해도 돼?","안녕하세요! 토비예요!","간식 냄새 나요!","토비 만져도 돼요!"]}
 # 토비 말이 남에게는 이렇게 들린다
+# 콩이와 둘만의 수다. 토비가 먼저, 번갈아 말한다.
+const GOSSIP=[
+ ["콩이야! 너네 아저씨도 늦잠 자?","우리 아저씨는 내가 알람이야","토비네도! 토비 혀가 알람!","그거 야근이야. 간식 더 받아"],
+ ["아빠가 토비 간식 몰래 먹어써!","뭐? 신고해야지","근데 맛없다고 뱉어써…","그게 더 나쁘네"],
+ ["우리 집은 토비가 제일 높아","나도. 소파는 원래 내 거야","둘은 바닥에 앉더라","잘 키웠네"],
+ ["엄마가 토비한테 노래 불러 줘","잘해?","…사랑해, 엄마","그렇구나…"],
+ ["산책 가자고 하면 자꾸 핸드폰 봐","우리 아저씨도 그래","그럴 땐 드러누워!","오, 배웠다"],
+ ["너는 이름이 왜 콩이야?","콩만 해서. 너는?","토비는… 토비라서!","멋지다"],
+ ["둘이 싸우면 어떡해?","가운데 가서 배를 보여 줘","천재다…","화해하면 간식도 나와"]]
+const AFTER=["둘이 무슨 얘기 해?","멍멍, 왈왈… 사이좋네~","방금 우리 흉본 것 같은데…","통역하면 큰일 나겠다"]
 const HEARD=["어머, 멍멍 짖네~","우쭈쭈, 뭐라고?","멍멍? 배고픈가 보네","아이고, 목소리도 예뻐라","강아지가 말이 많네~"]
 const OURS=["방금 간식 달라고 했어요","…통역은 안 할래요","자기소개한 거예요"]
 
@@ -126,6 +139,13 @@ func paint(on,at,k,name_="",flip=0,rot=0.0,shade=Color.WHITE,sq=Vector2.ONE,fram
 	n=go[0]+posmod(n,go[1])
 	on.draw_set_transform(at,rot,Vector2(flip,1)*k*SIZE*sq)
 	on.draw_texture_rect_region(PIC,Rect2(-MID,-SOLE,TW,TH),Rect2(n%Cell.COLS*TW*PD,int(n/Cell.COLS)*TH*PD,TW*PD,TH*PD),shade)
+
+# 비 오는 날 밖에서는 노란 우비를 입는다.
+func dressed(n):
+	if game.nest.on or game.weather.moisture<.3: return n
+	if n.begins_with("sit") or n in ["tilt","paw","belly","curl","stand2"]: return "coat_sit"
+	if n in ["walk","run","sniff","stand","stand_talk","pee"]: return "coat_walk"
+	return {"back":"coat_back","front":"coat_front"}.get(n,n)
 
 func frame_of(name_,many):
 	if many==1: return 0
@@ -877,6 +897,8 @@ func begin_walk():
 	sniff_at=game.t+4.
 	talk_at=game.t+3.
 	beg_at=0.
+	chat_at=game.t+3.
+	sky_at=game.t+5.
 
 # ------------------------------------------------ 집: 그리기
 func home_list(list,q):
@@ -995,6 +1017,21 @@ func update_street(dt):
 				drag_said=t+3.2
 				say_("drag")
 		pose("flop")
+	elif doing=="chat":
+		var q=pal.position if is_instance_valid(pal) else pos
+		var d=q+Vector2(-46*pal_side,8)-pos
+		if d.length()>5.:
+			move=d.limit_length(dt*210.)
+			step+=dt*13.
+			pose("walk")
+		else: pose("tilt" if int(t/2.)%2 else "sit_grin")
+		face=pal_side
+		if gone>LEAD*2.6 or not is_instance_valid(pal): doing=""
+	elif doing=="hop":
+		pose("run")
+		step+=dt*10.
+		if gone>LEAD*1.5: doing=""
+	elif doing=="melt": pose("flat")
 	elif doing in ["sniff","pee","beg","eat","shake","curl","belly","sit"]:
 		pose({"sniff":"sniff","pee":"pee","beg":"sit_beg","eat":"fish","shake":"shake","curl":"curl","belly":"belly","sit":anim}[doing])
 		if gone>LEAD*1.7:
@@ -1018,6 +1055,8 @@ func update_street(dt):
 		elif anim in ["walk","run","back","front"]:
 			pose(any(["sit_pant","sit_smile","stand"]))
 			face=1 if p.x>pos.x else -1
+	hop=absf(sin(t*9.))*15. if doing=="hop" else maxf(0.,hop-dt*90.)
+	if game.weather.moisture>.3 and move.length()>.5 and int(t*7)!=int((t-dt)*7): life.throw("drop",pos,1,.35)
 	pos+=move
 	item.position=pos
 	if bubble!=null: bubble.p=pos+Vector2(0,-62)
@@ -1038,6 +1077,30 @@ func choose(_dt):
 		talk_at=t+rng.randf_range(7.,13.)
 		say_("folk" if rng.randf()<.35 and heard_at<t else "walk")
 	if game.indoor or game.mode!="walk": return
+	if t>chat_at:
+		for f in game.folks+game.obstacles:
+			if f.kind in ["walker","npc"] and f.data[0]==5 and f.position.distance_to(p)<165.:
+				gossip(f)
+				return
+	if t>sky_at:
+		sky_at=t+rng.randf_range(11.,18.)
+		var w=game.weather
+		if w.moisture>.4:
+			say_("rain")
+			if game.moving==0:
+				act("hop",1.1)
+				life.throw("drop",pos,8,.7)
+				game.audio.hit("splash",-10,1.3)
+			return
+		if w.snow>.4 or w.cover>.5:
+			say_("snow")
+			act("hop",1.7)
+			life.throw("fluff",pos,6,.6)
+			return
+		if w.season==1 and game.hour>10. and game.hour<17.5 and w.moisture<.05:
+			say_("hot")
+			act("melt",3.4 if game.moving==0 else 1.6)
+			return
 	if t>beg_at:
 		for o in game.obstacles:
 			if o.kind=="cart" and o.position.distance_to(p)<150.:
@@ -1101,6 +1164,38 @@ func finish():
 	elif was in ["flop","home"]:
 		pose("sit_grin")
 
+# 콩이와 수다. 남들 귀에는 멍멍, 왈왈이다.
+var pal
+var pal_side=1
+var chat_at=6.
+var sky_at=5.
+var told=[]
+func gossip(f):
+	chat_at=game.t+70.
+	pal=f
+	pal_side=1 if f.position.x>pos.x else -1
+	if told.is_empty():
+		told=range(GOSSIP.size())
+		told.shuffle()
+	var lines=GOSSIP[told.pop_back()]
+	act("chat",lines.size()*2.1+.6)
+	life.throw("note",pos+Vector2(0,-50),3)
+	for i in lines.size():
+		life.after(.3+i*2.1,func():
+			if doing!="chat" or not is_instance_valid(pal): return
+			game.audio.hit("bark",-9,1.45 if i%2==0 else 1.)
+			if i%2==0:
+				hush()
+				life.say(lines[i],pos+Vector2(0,-62),16,"fff6dc",1.8,true)
+				bubble=life.words[-1]
+				spoke=game.t
+			else: life.say(lines[i],pal.position+Vector2(26*pal_side,-74),16,"e8f3ff",1.8,true))
+	life.after(lines.size()*2.1+.5,func():
+		if game.mode!="walk" or not is_instance_valid(pal) or pal.position.distance_to(game.state.pos)>420.: return
+		life.say(any(AFTER),game.state.pos+Vector2(0,-112),16,"fff6dc",1.7,true)
+		game.feel(any([1,5,6]),1.3)
+		life.cheer(3))
+
 # 집에 가자고 하면 한 번은 드러눕는다. 참이면 조금 뒤에 다시 들어간다.
 func refuse():
 	if not out or refused or game.mode!="walk": return false
@@ -1139,6 +1234,7 @@ func poke():
 	life.cheer(1.5)
 
 # town.gd가 부른다. on의 원점이 토비 발밑이다.
+var hop=0.
 func draw_street(on):
 	var k=1./on.GRID
 	on.oval(0,0,(25 if anim in ["walk","run","flop","flat","belly"] else 17)*k,3.6*k,"49304855")
@@ -1146,7 +1242,12 @@ func draw_street(on):
 	var sq=Vector2.ONE+(Vector2(.14,-.14)*exp(-4.*a)*cos(a*20) if a<1. else Vector2.ZERO)
 	sq+=Vector2(-.008,.014)*sin(game.t*4.4)
 	leash(on,k)
-	paint(on,Vector2.ZERO,k,shown(),0,0.,Color.WHITE,sq)
+	var n=dressed(shown())
+	if hop>0.: on.t=game.t
+	paint(on,Vector2(0,-hop)*k,k,n,0,0.,Color.WHITE,sq,-1 if n!="coat_walk" or anim in ["walk","run"] else 0)
+	if game.weather.cover>.4 and anim not in ["belly"]:
+		# 머리와 등에 쌓인 눈
+		for i in 4: on.draw_texture_rect(on.DISC,Rect2(Vector2((-9+i*5)*face-3,-47-absf(i-1.5)*-1.6-hop)*k*SIZE,Vector2(7,4)*k),false,Color(1,1,1,.9))
 	on.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 # 목줄: 목에서 주인공 손까지. 가까우면 늘어지고 멀면 팽팽하다.

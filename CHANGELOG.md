@@ -184,3 +184,12 @@
 - street.gd, town.gd, life.gd: 산책 중인 토비(kind "toby"), 누르기 반응.
 - ink.gd: sway()와 supple()로 머리와 귀가 늦게 따라오게, blinking() 불규칙한 깜빡임, 볼 빨개짐. weather.gd: 노을을 조금 더 진하게.
 - tests/route.gd: 토비 놀기 전부가 끝나는지, 단추를 연달아 눌러도 멈추지 않는지, 산책 나갔다 버티고 돌아오는지 확인.
+
+## 2.6 날씨와 바람, 콩이와 수다 (2026-12-30)
+
+- 이유: 2.5와 같은 소유자 요청의 뒤쪽 절반(콩이 수다, 날씨 반응, 웅덩이, 눈 발자국, 바람, 음식, 거리감).
+- toby.gd: GOSSIP과 gossip(), dressed() 우비, 비·눈·더위 반응(sky_at).
+- weather.gd: 눈(SNOWY), 발자국(prints), 물웅덩이(POOL). 웅덩이는 바닥 층이 화면 투명도를 낮춰 표시하고 floor_pass가 그 자리에만 비춘다. 그래서 위에 선 사람은 가려지지 않는다. 웅덩이가 있을 때만 scene_pixels.transparent_bg를 켠다. depth()는 먼 곳 공기색과 앞쪽 가지.
+- street.gd: wetland 세 층, hang_mats, hang_on(). town.gd: laundry(), swing(). ink.gd: breeze_at(), steamy().
+- tools/scene.py: 음식 다시 그림(`python tools/scene.py food`), 앞쪽 가지(`… near`) → game/toon/near.png.
+- tests/route.gd: 우비, 웅덩이 남기, 느린 기기에서 꺼짐, 눈 발자국, 다시 마르기, 콩이 수다.

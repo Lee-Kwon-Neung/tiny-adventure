@@ -185,6 +185,11 @@ func _draw():
 		"walker":
 			walker(data[0])
 		"bird": bird()
+		"tracks": data[0].draw_tracks(self)
+		"puddles": data[0].draw_puddles(self)
+		"snowfield": draw_rect(Rect2(-2205,-24,4410,2730),Color.WHITE)
+		"laundry": laundry(data[0])
+		"swing": swing(data[0])
 		"toby": data[0].draw_street(self)
 		"hero": animal(0,-lift,data[0],tiny/GRID,data[1],data[2],data[3],data[4])
 
@@ -645,6 +650,32 @@ func shop(_title,j):
 	if j in [15,17]: sized("prop4",92,7,53)
 	if j in [2,10,13]: cell("flyer",-a+20,-40)
 	if j==6: sized("prop5",78,9,53)
+
+# 옥상 빨랫줄: 줄이 원점이고 빨래는 아래로 매달린다(hang_mats가 차례로 흔든다).
+func laundry(j):
+	var w=[96,120,82][j%3]
+	for x in [-w/2,w/2]: line(x,-5,x,24,"8a7a70",3)
+	line(-w/2,0,w/2,0,"6a5a58",1.6)
+	var n=[4,5,3][j%3]
+	for i in n:
+		var x=-w/2+w*(i+.7)/(n+.4)
+		var col=["fdf6ea","e8877a","8fb0cc","ffd76e","9fcf9a","f6b6c4"][(i*2+j)%6]
+		var ink_="5a4450"
+		match (i+j)%4:
+			0: poly([x-10,0,x+10,0,x+15,7,x+10,11,x+8,8,x+8,25,x-8,25,x-8,8,x-10,11,x-15,7],col,1.8,ink_)
+			1: poly([x-8,0,x+8,0,x+9,26,x+2,26,x,11,x-2,26,x-9,26],col,1.8,ink_)
+			2:
+				poly([x-9,0,x+9,0,x+9,22,x-9,22],col,1.8,ink_)
+				line(x-8,16,x+8,16,"ffffffb0",2.4)
+			3: for q in [-5,5]: poly([x+q-3,0,x+q+3,0,x+q+3,11,x+q+8,14,x+q+6,18,x+q-3,16],col,1.6,ink_)
+		for q in [-6,6]: line(x+q,-3,x+q,3,"d99a4a",2.4)
+
+# 가게 옆에 매달린 작은 나무 간판
+func swing(j):
+	line(-15,-2,15,-2,"5a4450",3.4)
+	for x in [-9,9]: line(x,0,x,7,"6a5a58",1.6)
+	box(-15,7,30,24,["f6dfae","ffe9c4","e8c998"][j%3],2,6,"5a4450")
+	piece(["b_heart","b_star","b_fish","b_bread","b_note","b_leaf"][j%6],0,19,15,Color.WHITE)
 
 func station(n):
 	oval(0,-1,98,8,"56465243")

@@ -109,6 +109,7 @@ func paint(on,i):
 		"food":
 			var fh=w*124/168
 			on.draw_texture_rect_region(MEAL[game.town],Rect2(0,(h-fh)*.5,w,fh),Rect2(maxi(0,game.near-1)*168*HD,0,168*HD,124*HD))
+			on.steamy(on,0.,(h-fh)*.5,w,fh,maxi(0,game.near-1) in [[0,1,2],[1]][game.town])
 		"burst": rays(on,w,h,"ffd76e","fff0b8",floorf(t*6)*.09)
 		"warm":
 			on.draw_rect(Rect2(0,0,w,h),c("f6c9a8"))

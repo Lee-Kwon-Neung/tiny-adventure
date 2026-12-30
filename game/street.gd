@@ -27,6 +27,8 @@ var slide=0.0
 var kick=0.0
 var lead=0.0
 var leaf_mats=[]
+var hang_mats=[]     # 매달린 것: 아래로 갈수록 많이 흔들린다
+var wetland=[]       # 눈, 발자국, 물웅덩이
 var tide=ShaderMaterial.new()
 var passed=false
 var here=Towns.LIST[0]
@@ -141,12 +143,26 @@ func add_item(kind,x,y,data=[]):
 	if kind in ["hero","walker","ladies","keeper","cat","npc","actor","worker","toby"]: o.material=pencil
 	if kind in ["thing","gate"]: life.things.append(o)
 	if furnishing: placed.append(o)
+	if kind=="shop": hang_on(o,int(data[1]))
 	o.kind=kind
 	o.position=Vector2(x,y)
 	o.data=data
 	layer.add_child(o)
 	if kind in ["shop","tree","station","cart","pole","detail","sign","ladies","keeper","cat","post","npc","stairs","lamp","worker","myhome"]: obstacles.append(o)
 	return o
+
+# 옥상 빨래와 매달린 간판. 건물에 딸려 있어 건물이 비칠 때 함께 비친다.
+func hang_on(o,j):
+	var f=Town.FACADES[j]
+	for what in ["laundry","swing"]:
+		if what=="laundry" and (j%2 or f[3]>330): continue
+		if what=="swing" and (j>=15 or j%3==1): continue
+		var q=Town.new()
+		q.kind=what
+		q.data=[j]
+		q.position=Vector2((-1 if j%4<2 else 1)*f[2]*.16,-f[3]-20.) if what=="laundry" else Vector2((-1 if j%2 else 1)*f[2]*.43,-f[3]*.5)
+		q.material=hang_mats[posmod(int(o.position.x/260.),hang_mats.size())]
+		o.add_child(q)
 
 func _ready():
 	# Let golden window pixels keep their warmth as the street darkens.
@@ -171,6 +187,13 @@ func _ready():
 		m.shader=wind
 		m.set_shader_parameter("phase",i*.75)
 		leaf_mats.append(m)
+	var hang=Shader.new()
+	hang.code=wind.code.replace("VERTEX.x+=-VERTEX.y*(.014+.016*","VERTEX.x+=max(0.,VERTEX.y)*(.16+.16*")
+	for i in 6:
+		var m=ShaderMaterial.new()
+		m.shader=hang
+		m.set_shader_parameter("phase",i*.75)
+		hang_mats.append(m)
 	# 중랑천 물결
 	var flow=Shader.new()
 	flow.code="""shader_type canvas_item;
@@ -267,6 +290,12 @@ func _ready():
 	film.blend_mode=CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	carpet.material=film
 	layer.add_child(carpet)
+	# 눈, 발자국, 물웅덩이는 바닥 바로 위, 사람과 건물 아래에 깐다.
+	for i in 3:
+		var o=add_item(["snowfield","tracks","puddles"][i],0,-1000+i)
+		o.z_index=-5
+		o.visible=false
+		wetland.append(o)
 	greens.append(add_item("grove",0,0))
 	greens[0].z_index=-4
 	skyline=add_item("sky",0,-1017)
@@ -283,6 +312,7 @@ func _ready():
 	furnish()
 	climb.game=self
 	trip.game=self
+	weather.lay_ground(wetland)
 	life.setup(self)
 	nest.setup(self)
 	toby.setup(self)
@@ -330,6 +360,7 @@ func furnish():
 		traffic[i].data=[here.cars[i]]
 	for o in traffic+birds+greens+[skyline,border]: o.visible=not indoor
 	weather.dress()
+	weather.wet_spots()
 	base_floor.visible=indoor or fine==2
 	base_copy.visible=fine==1 and not indoor
 	for o in [ground,base_floor,base_copy,border]+greens: o.queue_redraw()
@@ -820,9 +851,12 @@ func watch_speed(dt):
 	lag_for=lag_for+dt if lag>.035 else 0.
 	if lag_for>3.:
 		fine=1
-		base_floor.visible=indoor
 		base_copy.visible=not indoor
+		base_copy.queue_redraw()
 		floor_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+		# 구운 바닥이 준비된 뒤에 살아 있는 바닥을 끈다. 바로 끄면 바닥이 잠깐 사라진다.
+		for i in 3: await get_tree().process_frame
+		if fine==1: base_floor.visible=indoor
 
 func _process(dt):
 	watch_speed(dt)
@@ -1077,7 +1111,7 @@ func update_light(dt):
 	var tick=int(t*6)
 	if tick==lighting_tick: return
 	lighting_tick=tick
-	for m in leaf_mats+[lights]: m.set_shader_parameter("dusk",night)
+	for m in leaf_mats+hang_mats+[lights]: m.set_shader_parameter("dusk",night)
 	if greens.size()>0 and greens[0].season!=weather.season:
 		for g in greens:
 			g.season=weather.season
@@ -1223,7 +1257,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.5",13,"ffda8c")
+		txt(0,264,"v2.6",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
@@ -1340,6 +1374,7 @@ func paint():
 			box(fx0-4,fy0+2,fw+16,fh+16,"2b1c2a50",0,6)
 			paper(fx0-8,fy0-8,fw+16,fh+16,"fffaf0")
 			draw_texture_rect_region(MEAL[town],Rect2(fx0,fy0,fw,fh),Rect2((near-1)*168*HD,0,168*HD,124*HD))
+			steamy(self,fx0,fy0,fw,fh,near-1 in [[0,1,2],[1]][town])
 			if fall>=1:
 				var word=here.bites[near-1]
 				bold(fx0+fw-46,fy0+22,word,36,"ffe08a",10)
