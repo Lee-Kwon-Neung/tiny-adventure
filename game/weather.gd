@@ -33,12 +33,7 @@ const GRADE="""
 		float l=dot(c,vec3(.3,.59,.11));
 		c=mix(vec3(l),c,sat);
 		c=(c-.55)*con+.55;
-		vec3 exposed=c+low*(1.-l)*(1.-l)+high*l*l*(1.-l)*2.2;
-		vec2 paper=floor(p*1.23);
-		float fiber=(hash(paper)*.69+hash(floor(paper*vec2(.29,.82)))*.31-.5);
-		exposed+=vec3(.92,.86,.74)*fiber*.034;
-		exposed+=vec3(-.058,-.023,.044)*(1.-smoothstep(.18,.75,l))*(1.-.36*amber);
-		return exposed;
+		return c+low*(1.-l)*(1.-l)+high*l*l*(1.-l)*2.2;
 	}"""
 func tone(hour):
 	hour=fposmod(hour,24.)
@@ -64,15 +59,10 @@ func tone(hour):
 
 # Godot의 기본 TEXTURE는 fragment 안에서 직접 읽는다. 맑은 날과 빗길이 같은 마지막 단계를 쓴다.
 const FINISH="""
-		float far_edge=smoothstep(.255,.5,abs(UV.y-.5));
-		if(lens>.5 && (far_edge>.001 || amber>.05)){
-			vec2 offset_px=TEXTURE_PIXEL_SIZE*(2.3+far_edge*1.4);
-			vec3 s1=texture(TEXTURE,UV+offset_px).rgb;
-			vec3 s2=texture(TEXTURE,UV-offset_px).rgb;
-			vec3 s3=texture(TEXTURE,UV+vec2(-offset_px.x,offset_px.y)).rgb;
-			vec3 s4=texture(TEXTURE,UV+vec2(offset_px.x,-offset_px.y)).rgb;
-			src=mix(src,(s1+s2+s3+s4)*.25,far_edge*.40);
-			vec3 light_max=max(max(s1,s2),max(s3,s4));
+		// 노을과 밤에만 밝은 창과 등 둘레가 살짝 번진다. 낮에는 원화 그대로 두어 빠르고 또렷하다.
+		if(lens>.5 && amber>.05){
+			vec2 o=TEXTURE_PIXEL_SIZE*2.6;
+			vec3 light_max=max(max(texture(TEXTURE,UV+o).rgb,texture(TEXTURE,UV-o).rgb),max(texture(TEXTURE,UV+vec2(-o.x,o.y)).rgb,texture(TEXTURE,UV+vec2(o.x,-o.y)).rgb));
 			float bright=smoothstep(.80,.99,dot(light_max,vec3(.46,.45,.09)));
 			src+=bright*vec3(1.,.71,.43)*amber*.082*(1.-src*.75);
 		}

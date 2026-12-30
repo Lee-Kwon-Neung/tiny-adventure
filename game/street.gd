@@ -135,10 +135,12 @@ var comic=preload("res://comic.gd").new()
 var life=preload("res://life.gd").new()
 # 둘이 사는 집
 var nest=preload("res://nest.gd").new()
+var diner=preload("res://diner.gd").new()      # 골목식당 안. 설거지하는 상어가 있다
 var recorder=preload("res://recorder.gd").new()
 # 말하는 강아지 토비
 var toby=preload("res://toby.gd").new()
 const VILLA=Vector2(-1430,-683)     # 우리 집이 있는 빌라
+const DINER=18                       # 골목식당의 건물 번호
 const PORCH=Vector2(-1430,-646)     # 빌라 문 앞. 건물 벽(y -669까지)에 닿지 않는다
 var pencil=ShaderMaterial.new()
 var tap_at=-9.0
@@ -289,6 +291,7 @@ func _ready():
 	life.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(life)
 	add_child(nest)
+	add_child(diner)
 	stage.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	stage.set_script(preload("res://stage.gd"))
 	stage.game=self
@@ -352,6 +355,7 @@ func _ready():
 	weather.lay_ground(wetland)
 	life.setup(self)
 	nest.setup(self)
+	diner.setup(self)
 	toby.setup(self)
 	recorder.setup(self)
 	audio.game=self
@@ -494,6 +498,8 @@ func find_offer():
 	if trip.nearest()!=null: return "버스 타기"
 	if town==0 and absf(state.pos.x-PORCH.x)<52 and state.pos.y>-670 and state.pos.y<-606: return "우리 집 들어가기"
 	for o in obstacles:
+		if o.kind=="shop" and int(o.data[1])==DINER and absf(o.position.x-31.-state.pos.x)<58 and state.pos.y>o.position.y+8 and state.pos.y<o.position.y+82: return "골목식당 들어가기"
+	for o in obstacles:
 		if o.kind=="station" and absf(o.position.x-state.pos.x)<76 and state.pos.y>o.position.y-4 and state.pos.y<o.position.y+62: return "역 안으로"
 	return ""
 
@@ -506,6 +512,7 @@ func take_offer():
 		"전철 타기": board()
 		"버스 타기": trip.call_bus()
 		"우리 집 들어가기": nest.enter()
+		"골목식당 들어가기": diner.enter()
 
 func ride(dt):
 	if t-iris_at>.42 and iris_do.is_valid():
@@ -557,7 +564,7 @@ func lay_daeheung():
 		for i in xs.size():
 			var x=xs[i]+(82 if row==0 and i in [10,11,12,13] else 0)
 			var idx=(i+row*5)%21
-			if row==1: idx=[19,17,0,32,1,2,31,4,5,6,19,18,15,17][i]
+			if row==1: idx=[19,17,0,32,1,2,31,4,5,6,18,19,15,17][i]
 			elif row==2: idx=[17,15,17,15,18,20,9,10,11,13,14,3,19,7][i]
 			elif row==0: idx=[17,15,17,17,15,17,15,16,12,13,7,8,7,19][i]
 			else: idx=[19,7,15,7,0,14,7,8,15,12,13,17,1,7][i]
@@ -743,11 +750,14 @@ func advance():
 			audio.celebrate()
 		completion=false
 
+# 지금 들어와 있는 방: 집이나 골목식당. 거리면 null
+func room_(): return nest if mode=="home" else (diner if mode=="diner" else null)
+
 func press(p,id):
-	if mode=="home":
+	if room_()!=null:
 		if joy==-2 and t-iris_at>.9:
 			joy=id
-			nest.down(p)
+			room_().down(p)
 		return
 	var hidden=quiet>(1.4 if recorder.on else 3.8) and mode=="walk"
 	quiet=0.
@@ -798,8 +808,8 @@ func press(p,id):
 
 # 짧게 톡 누르면 그 자리에 있는 것을 건드린다. 끌면 걷기.
 func release(p):
-	if mode=="home":
-		nest.up(p)
+	if room_()!=null:
+		room_().up(p)
 		reset_stick()
 		return
 	if mode=="walk" and t-tap_at<.35 and p.distance_to(tap_from)<12 and p.distance_to(Vector2(87,screen.y-89))>78:
@@ -818,8 +828,8 @@ func _input(e):
 		quiet=0.
 		intro=0.
 		reels=false
-		if mode=="home":
-			if e.keycode==KEY_ESCAPE and t-iris_at>1.: nest.leave()
+		if room_()!=null:
+			if e.keycode==KEY_ESCAPE and t-iris_at>1.: room_().leave()
 			return
 		if mode=="select" and e.keycode in [KEY_1,KEY_2]: choose(int(e.keycode==KEY_2))
 		elif e.keycode in [KEY_SPACE,KEY_E,KEY_ENTER]:
@@ -838,15 +848,15 @@ func _input(e):
 		if e.pressed: press(e.position/factor,e.index)
 		elif e.index==joy: release(e.position/factor)
 	elif e is InputEventScreenDrag and joy==e.index:
-		if mode=="home":
-			nest.move(e.position/factor)
+		if room_()!=null:
+			room_().move(e.position/factor)
 			return
 		stick=((e.position/factor-origin)/47).limit_length()
 	elif e is InputEventMouseButton and e.button_index==1 and e.device!=-1:
 		if e.pressed: press(e.position/factor,-1)
 		elif joy==-1: release(e.position/factor)
 	elif e is InputEventMouseMotion and joy==-1:
-		if mode=="home": nest.move(e.position/factor)
+		if room_()!=null: room_().move(e.position/factor)
 		else: stick=((e.position/factor-origin)/47).limit_length()
 
 func attempt(v):
@@ -889,6 +899,7 @@ func watch_speed(dt):
 	lag_for=lag_for+dt if lag>.035 else 0.
 	if lag_for>3.:
 		fine=1
+		Town.lite=true
 		base_copy.visible=not indoor
 		base_copy.queue_redraw()
 		floor_view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -981,7 +992,7 @@ func _process(dt):
 	# 원화가 바닥 도트보다 두 배 촘촘하므로 거리 화면도 두 배 크기로 그려 줄인다.
 	var extent=Vector2i((res/pixel).ceil())*fine
 	if scene_pixels.size!=extent: scene_pixels.size=extent
-	view.visible=mode not in ["select","home"] and not trip.covered()
+	view.visible=mode not in ["select","home","diner"] and not trip.covered()
 	# 시작 3초 줌인. 거리 그림과 날씨, 불빛을 주인공 중심으로 함께 키운다.
 	intro=maxf(0.,intro-dt) if mode=="walk" else 0.
 	var zoom=1.0+.42*smoothstep(0.,1.,(3.0-intro)/2.4)*smoothstep(0.,.35,intro) if intro>0 else 1.0
@@ -1088,6 +1099,7 @@ func _process(dt):
 	if life.buddy.visible: weather.on_coat(life.buddy,dt)
 	toby.update_street(dt)
 	nest.update(dt)
+	diner.update(dt)
 	recorder.update()
 	audio.update(dt)
 	if Engine.get_process_frames()%3==0: weather.light_people([hero,life.buddy,toby.item]+folks+obstacles.filter(func(o): return o.kind in ["npc","ladies","keeper","worker","cat"]))
@@ -1265,7 +1277,7 @@ func draw_iris(u,v):
 	if a<0. or a>.95: return
 	var full=Vector2(u,v).length()*.62
 	var r=full*(1.-smoothstep(0.,.36,a)) if a<.45 else full*smoothstep(.5,.92,a)
-	var at=base_px+(state.pos+Vector2(0,-42))*world_scale if mode!="home" else Vector2(u,v)*.5
+	var at=base_px+(state.pos+Vector2(0,-42))*world_scale if room_()==null else Vector2(u,v)*.5
 	draw_arc(at,r+full,0,TAU,72,c(K),full*2.,true)
 	if r>4: draw_arc(at,r+3,0,TAU,72,Color("ffd257"),6,true)
 
@@ -1287,7 +1299,7 @@ func paint():
 		trip.draw(self,u,v)
 		return
 	if mode=="walk" and (quiet>=5. or intro>0.35): return
-	if mode=="home": return
+	if room_()!=null: return
 	if mode=="select":
 		var span=max(u,v*1.5)
 		draw_texture_rect(Town.SKY,Rect2((u-span)*.5,(v-span/1.5)*.5,span,span/1.5),false)
@@ -1319,7 +1331,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v3.0",13,"ffda8c")
+		txt(0,264,"v3.1",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

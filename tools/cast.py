@@ -2,7 +2,7 @@
 """2.0 인물 굽기: python tools/cast.py  (Pillow, numpy, opencv-python 필요)
 사자, 토끼, 주민을 코드로 그려 game/toon/cast.png(72×84 좌표를 HD배로 촘촘하게)와 bust.png(대화 컷인)에 저장한다.
 같은 얼굴 함수를 배율만 바꿔 쓰므로 표정을 한 번 고치면 거리와 컷인이 함께 바뀐다.
-화풍: TV 만화 셀화. 굵기가 변하는 붓펜 선, 밝은 두 단계 명암과 유색 윤곽, 큰 머리와 짧은 팔다리. 모두 자체 디자인이다.
+화풍: TV 만화 셀화. 굵기가 변하는 붓펜 선, 얼룩과 광택 없는 밝은 단색, 큰 머리와 짧은 팔다리. 모두 자체 디자인이다.
 OS배로 크게 그린 뒤 줄여서 선이 매끈하다."""
 from PIL import Image, ImageDraw
 import numpy as np, os, sys, math, cv2
@@ -96,29 +96,9 @@ class Cel:
         c.pen([(x+rx*math.cos(math.radians(a+(b-a)*i/12)), y+ry*math.sin(math.radians(a+(b-a)*i/12))) for i in range(13)], col, w)
     brow = ear_beat = 0.
     quarter = 0
-    def enamel(c):
-        """셀 아래와 오른쪽은 자주색 반사광, 왼쪽에는 짧은 크림색 림. 테두리는 인접한 옷·털 색을 받는다."""
-        a = c.a
-        edge = cv2.inRange(a, (*INK,255), (*INK,255))
-        mask = cv2.subtract(a[...,3], edge)
-        k = max(2,round(c.s*1.65))
-        # 같은 원화를 서로 다른 배율로 구우므로 실제 붓 폭을 기준으로 한다.
-        stamp = np.ones((k+1,k+1), np.uint8)
-        dark = cv2.erode(mask, stamp, anchor=(0,0))
-        light = cv2.erode(mask, stamp, anchor=(k,k))
-        p = (mask>0)&(dark==0)
-        a[p,:3] = a[p,:3]*[.86,.79,.82]+[7,5,15]
-        p = (mask>0)&(dark!=0)&(light==0)
-        a[p,:3] = a[p,:3]*.76+[61,57,45]
-        # 큰 검은 동공과 콧구멍은 그대로 둔다.
-        brush = cv2.dilate(a, np.ones((k*2+1,k*2+1),np.uint8))
-        p = (edge>0)&(brush[...,0]>85)
-        a[p,:3] = brush[p,:3]*[.20,.16,.19]+[37,23,39]
     def finish(c):
         """전체 실루엣 바깥에 한 겹 더 둘러 바깥선을 굵게"""
-        m = c.a[..., 3] > 0; c.fill(c.grow(m, c.lw) & ~m, INK)
-        if FOLK or getattr(c,'actor',False): c.enamel()
-        return c.a
+        m = c.a[..., 3] > 0; c.fill(c.grow(m, c.lw) & ~m, INK); return c.a
 
 def E(*v): return ('E', *v)
 def R(x, y, w, h, r=0): return ('R', x, y, w, h, r)
@@ -188,15 +168,10 @@ def lion_head0(c, x, y, view, e, lag=0):
     """x, y는 머리 중심. view 0 앞, 1 옆(오른쪽), 2 뒤"""
     lag = lag or c.sway; x += c.tilt; sx = (-2 if view == 1 else 0)-lag*(.5 if view == 1 else .42); my = abs(lag)*.18
     mane = c.shape(MANE, E(x+sx, y+my, 18+abs(lag)*.25, 16.5), *[E(x+sx+17*math.cos(i*math.tau/12-1.57)-lag*.22*math.sin(i*math.tau/12), y+my+15.5*math.sin(i*math.tau/12-1.57), 6, 6) for i in range(12)])
-    # 겹치는 다발마다 서로 다른 반달형 빛과 안쪽 그늘
-    for i in range(12):
-        a = i*math.tau/12-1.57
-        u = x+sx+17*math.cos(a)-lag*.22*math.sin(i*math.tau/12)
-        v = y+my+15.5*math.sin(a)
-        c.fill(mane & c.mask(E(u,v+1,5.9,5.3)) & ~c.mask(E(u-1.4,v-1.5,5.8,5.3)), 'b85432')
-        if i in (0,1,9,10,11):
-            c.arc(u,v,4.2,4,198,284,'ffbc63',1.6)
-            c.fill(c.mask(E(u+2,v-3,.75,.68)), 'ffdf96')
+    # 다발이 겹치는 아래쪽에만 옅은 그늘
+    for i in range(3, 10):
+        a = i*math.tau/12-1.57; u = x+sx+17*math.cos(a)-lag*.22*math.sin(i*math.tau/12); v = y+my+15.5*math.sin(a)
+        c.fill(mane & c.mask(E(u, v+1, 5.9, 5.3)) & ~c.mask(E(u-1.1, v-1.3, 5.9, 5.4)), 'cb6c32')
     # 갈기 결은 짧은 선 몇 개만
     for a in ((-140, -115, -65, -40, 35, 145) if view != 2 else (-150, -120, -90, -60, -30, 20, 160)):
         q = math.radians(a); c.pen([(x+sx+15.5*math.cos(q), y+14*math.sin(q)), (x+sx+19*math.cos(q), y+17.5*math.sin(q))], 'a9562c')
@@ -206,15 +181,10 @@ def lion_head0(c, x, y, view, e, lag=0):
     for d in ((-1, 1) if view == 0 else (-1,)):
         ex = x+sx+d*13.5; c.shape(FUR, E(ex, y-12.5, 4.8, 4.8)); c.fill(c.mask(E(ex, y-12, 2.4, 2.4)), 'e59a80')
     fx = x+(5 if view == 1 else 2.7*c.quarter)
-    if c.quarter: c.arc(x-11,y-12,3,2,181,326,'fff2a1',1.1)
     c.shape(FUR if e != PALE else 'dfe3e2', R(fx-14.5, y-10, 29, 24, 11.5)); c.fill(c.mask(E(fx+(4 if view else 0), y+7, 8, 5.4)), FUR2 if e != PALE else 'eef0ee')
     if e == PALE: gloom(c, fx-11, fx+11, y-9, 7)
     gx = fx+(4 if view else 2.6*c.quarter); gy = y-2.5
     gy+=c.brow*.55
-    if e==BASE:
-        for j in (-1,1):
-            u=gx+j*(5.75 if not view else 4.9)
-            c.arc(u,y-7.5+c.brow*j*.55,2.55,1.15,198,340,'96502f',.84)
     if e == SHOCK: gy = y-11
     if e == SLEEPY: gy = y+1.5
     if e == BULGE: gy = y-20
@@ -270,11 +240,9 @@ def bunny_head0(c, x, y, view, e, lag=0):
         clearance = c.py+(7.65-c.py)/c.sy
         fold = max(0.,clearance-p[-1][1])
         p[-1] = (p[-1][0]+d*fold*.74,p[-1][1]+fold)
+        p = [tuple((1-q)**2*a+2*q*(1-q)*(2*b-(a+z)/2)+q*q*z for a, b, z in zip(*p)) for q in (0, .2, .4, .6, .8, 1)]
         c.shape(WHITE, L(8.6, *p))
-        if view != 2:
-            c.fill(c.mask(L(4.8,*p)), 'df8d95')
-            c.fill(c.mask(L(3.3,*[(a-.45,b+1.2) for a,b in p])), 'ffb8ac')
-            c.pen([(p[2][0]-1,p[2][1]+.25),(p[1][0]-.6,p[1][1])], 'ffdecd', 1.1)
+        if view != 2: c.fill(c.mask(L(3.6, *p)), 'f3a9a0')
     fx = x+(2 if view == 1 else 0)
     c.shape(WHITE if e != PALE else 'dfe3e6', R(fx-19, y-13, 38, 28, 6.5))
     if e == PALE and view != 2: gloom(c, fx-15, fx+15, y-12, 8)
@@ -347,18 +315,8 @@ def quilt(c, m, x, top, w, h, col):
 def hand(c, x, y, skin, d=1):
     c.shape(skin, E(x,y,3.35,3.3), E(x+d*2.65,y-.9,1.55,1.75))
     c.arc(x+d*2.6,y-.8,1.5,1.5,58,131,INK,.8)
-    for q in (-1.2,.5): c.pen([(x+q,y+1.6),(x+q-.25,y+2.75)],'ab6957',.78)
 
 def outfit(c, who, x, top, w, h, view, twist=0):
-    fabric(c,who,x,top,w,h,view,twist)
-    hem = top+h-3.8
-    d = x+w/2-1
-    crease = ('876544','597084','b16866')[SEASON]
-    c.pen([(d-5,hem-6),(d-1,hem-7.1),(d-4,hem-4.4)],crease,.84)
-    c.pen([(x-w*.36,hem-.4),(x-w*.23,hem+.3)],'fff3d7',.9)
-    if view==2: c.arc(x,top+3,w*.3,2.6,12,169,crease,.9)
-
-def fabric(c, who, x, top, w, h, view, twist=0):
     x0 = x-w/2
     if SEASON == 1 and who == 'lion':                          # 꽃무늬 남방과 반바지
         m = c.shape('62c0b8', R(x0, top, w, h, 7)); [[c.fill(m & c.mask(E(x+a+1.5*math.cos(q), top+b+1.5*math.sin(q), 1.1, 1.1)), z) for q in np.arange(0, 6, 1.26)] for a, b, z in ((-8, 4, 'fff3c4'), (1, 8, 'ffb0a0'), (8, 3, 'fff3c4'), (-4, 12, 'ffb0a0'), (9, 11, 'fff3c4'))]

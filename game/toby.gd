@@ -991,7 +991,7 @@ func act(what,secs):
 	doing=what
 	doing_until=game.t+secs
 
-func away(): return not out or game.mode in ["select","home","trip"] or game.trip.busy()
+func away(): return not out or game.mode in ["select","home","diner","trip"] or game.trip.busy()
 
 func update_street(dt):
 	item.visible=not away()

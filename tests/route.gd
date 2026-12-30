@@ -432,6 +432,56 @@ func home(a):
 	a.state.pos=a.PORCH
 	print("Home ",n.owned.size()," things ","FAIL" if error else "OK")
 
+# 골목식당: 두 동네 어디서든 문 앞에 서서 들어가고, 상어가 설거지하고, 밥을 먹고, 나와서 바로 걷는다.
+func diner(a):
+	var n=a.diner
+	var doors=a.obstacles.filter(func(o): return o.kind=="shop" and int(o.data[1])==a.DINER)
+	if doors.is_empty(): fail("no diner in town "+str(a.town))
+	for o in doors:
+		a.mode="walk"
+		a.indoor=false
+		a.climb.kind=""
+		a.state.pos=o.position+Vector2(-31,100)
+		for i in 40: a.attempt(Vector2(0,-4))
+		if a.find_offer()!="골목식당 들어가기": fail("diner door "+str(o.position)+str(a.state.pos)+a.find_offer())
+	a.iris_at=-9.
+	a.offer="골목식당 들어가기"
+	a.take_offer()
+	wait(a,1.2)
+	if a.mode!="diner" or not n.on: fail("diner enter")
+	a.press(a.screen*Vector2(.5,.99),0)
+	a.release(a.screen*Vector2(.5,.99))
+	var plates=n.clean
+	for i in 5: n.pile()
+	if n.act!="panic": fail("plate stack")
+	wait(a,4.)
+	if n.nose!=2 or n.clean<=plates: fail("plates to shelf")
+	var stage=[]
+	for i in 700:
+		wait(a,.1)
+		if not n.food in stage: stage.append(n.food)
+		if stage.size()==4: break
+	if stage.size()!=4: fail("meal "+str(stage))
+	n.dirty=0
+	n.act_until=0.
+	for i in 300:
+		wait(a,.1)
+		if n.dirty>=6: break
+	if n.dirty<6: fail("no more dishes")
+	n.live()
+	wait(a,9.)
+	var from=a.state.pos
+	a.iris_at=-9.
+	n.leave()
+	wait(a,1.4)
+	if a.mode!="walk" or n.on or n.sheet!=null: fail("diner leave")
+	for d in [Vector2(20,0),Vector2(-20,0),Vector2(0,20)]:
+		var p=a.state.pos
+		a.attempt(d)
+		if a.state.pos==p: fail("stuck at diner "+str(d))
+	a.state.pos=from
+	print("Diner OK")
+
 func run():
 	root.size=Vector2i(780,1688)
 	glyphs()
@@ -597,6 +647,7 @@ func run():
 		print("Seasons, rain clearing, idle HUD, 19h ", "FAIL" if error else "OK")
 		home(a)
 		toby_home(a)
+		diner(a)
 		neighbour(a)
 		for tag in ["","_s","_w"]:
 			a.dress_now(tag)
@@ -616,6 +667,8 @@ func run():
 		a.nest.token+=1
 		a.toby.token+=1
 		a.nest.ticked.emit()
+		a.diner.token+=1
+		a.diner.ticked.emit()
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")
 	await process_frame

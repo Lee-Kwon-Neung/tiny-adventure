@@ -12,6 +12,7 @@ const FACADES=[
 # 지금 마을. street.gd가 바꾼다.
 static var place=0
 static var hall=false
+static var lite=false       # 느린 기기: 유리 반사와 옆벽 창을 뺀다
 var step=0
 var kind=""
 var data=[]
@@ -621,18 +622,18 @@ func architecture(j,a,h):
 	var top=-h+16.
 	var sx=minf(setback,34.+view_shift*.026)
 	var rise=30.+(j%3)*4.
-	var wall=["77677a","686884","8d6b70","607686"][j%4]
-	poly([a-3,top,a+sx,top-rise,a+sx,-rise,a-3,-1],wall,1.5,"554658")
-	if sx>11.:
+	var wall=["a68e7c","9c9184","a87f6e","8f9486"][j%4]
+	poly([a-3,top,a+sx,top-rise,a+sx,-rise,a-3,-1],wall,1.5,"5a4640")
+	if sx>11. and not lite:
 		for n in 3:
 			var u=top+36.+(h-65.)*n/3.
 			var m=sx*.22
-			poly([a+m,u-6,a+sx-m,u-22,a+sx-m,u+5,a+m,u+21],"49445d",1.2,"ab9391")
-			line(a+m,u-4,a+sx-m,u-20,"d49875" if dark>.4 and (j+n)%2 else "8c99ae",4)
+			poly([a+m,u-6,a+sx-m,u-22,a+sx-m,u+5,a+m,u+21],"7a6a62",1.2,"cbb39c")
+			line(a+m,u-4,a+sx-m,u-20,"d49875" if dark>.4 and (j+n)%2 else "b5bcb8",4)
 			line(a+sx*.5,u-14,a+sx*.5,u+14,wall,2)
 		line(a+sx-3,top-rise+3,a+sx-3,-rise,"bda49b",2)
-		line(a+sx-7,top-rise+4,a+sx-7,-rise+6,"524864",2)
-	poly([-a,top,-a+sx,top-rise,a+sx,top-rise,a,top],["8aa9a8","bf9a8b","9994a2"][j%3],1.8,"705469")
+		line(a+sx-7,top-rise+4,a+sx-7,-rise+6,"7d685c",2)
+	poly([-a,top,-a+sx,top-rise,a+sx,top-rise,a,top],["8aa9a8","bf9a8b","a8a294"][j%3],1.8,"6e564c")
 	line(-a,top,-a+sx,top-rise,"ffe6ab",3)
 	if j not in [7,12,16,26]:
 		var roof=Cells.AT["roof%d"%((j+int(absf(position.x)/100))%6)]
@@ -686,7 +687,7 @@ func shop(_title,j):
 	cell("shop%d"%j,0,0)
 	if Cells.PANES.has(j):
 		inside(j)
-		glass(j)
+		if not lite: glass(j)
 	if season==3 or powder>.3: icicles(j,a,h)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19,23,29]:

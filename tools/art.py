@@ -219,24 +219,18 @@ def terrace(j):
     return c.image()
 
 def facade_wash(rgb, fg, luma, seed):
-    # 마른 붓의 끊어진 결, 측면의 푸른 반사광, 지붕 밑 그늘. 간판과 창에 지정한 발광 알파는 별도.
+    # 넓은 붓 자국 몇 번과 지붕 밑, 오른쪽 벽의 옅은 갈색 그늘. 차가운 색을 섞으면 문과 벽돌이 남색으로 변하므로 쓰지 않는다.
     h,w=fg.shape
     rng=np.random.default_rng(702+seed)
     y,x=np.ogrid[:h,:w]
     wet=cv2.resize(rng.normal(size=(12,8)).astype('f'),(w,h),interpolation=cv2.INTER_CUBIC)
-    brush=np.zeros((h,w),np.float32)
-    for _ in range(h*2):
-        u,v=rng.integers([0,0],[w,h])
-        dx=int(rng.integers(2,34))
-        cv2.line(brush,(int(u),int(v)),(int(u)+dx,int(v)+int(rng.integers(-2,3))),float(rng.choice([-1,1])),int(rng.integers(1,4)))
     field=x/w+.41*y/h+.033*wet
     light=np.clip(1.-field*1.7,0,1)
     cool=np.clip((field-.66)*2.4,0,1)
     shadow=((y/h<.14+.05*x/w) | (x/w>.90+.02*wet)) & (y/h>.082)
-    wash=(np.round(1.8*wet)*2.3+brush*8)[...,None]
-    pigment=light[...,None]*[30,17,3]+cool[...,None]*[-40,-25,4]-shadow[...,None]*[29,24,13]
+    wash=(np.round(1.8*wet)*2.3)[...,None]
+    pigment=light[...,None]*[16,11,3]-cool[...,None]*[15,16,14]-shadow[...,None]*[20,20,17]
     rgb+=((luma>90)&fg)[...,None]*(pigment+wash)
-    rgb[(luma<=90)&fg]+=np.array([-12,-12,-3],np.float32)
 
 def afternoon(im, name):
     """빛 바랜 지붕과 살짝 어긋난 색면. 밤 전등의 알파(250)는 그대로 둔다."""
@@ -258,15 +252,14 @@ def afternoon(im, name):
         band = .7*x/w+.56*y/h+.026*paper
         strength = ((luma>102)&fg&~bright)[...,None]
         rgb += strength*(wash[...,None]*[5,5,4] + np.where((band<.45)[...,None],[9,6,1],
-                     np.where((band>.89)[...,None],[-21,-15,-4],[0,0,0])))
-        # 아래쪽 처마와 난간의 짧은 보랏빛 그림자
+                     np.where((band>.89)[...,None],[-14,-14,-10],[0,0,0])))
+        # 아래쪽 처마와 난간의 짧은 그림자
         ink = (fg & (luma<100)).astype(np.uint8)
         shade = cv2.dilate(ink, np.ones((7,4),np.uint8),anchor=(3,6))
-        rgb -= strength*shade[...,None]*[16,13,6]
+        rgb -= strength*shade[...,None]*[12,12,9]
     else:
         return im
     if name.startswith('shop'): facade_wash(rgb,fg&~bright,luma,int(name[4:]))
-    rgb[fg&(luma<100)] = rgb[fg&(luma<100)]*.82 + [14,13,20]
     a[...,:3] = np.clip(rgb,0,255)
     return Image.fromarray(a)
 
@@ -439,6 +432,8 @@ def diner(w, h):
     for q in (68, 124, 192): c.pen([(q, 100), (q, 112)]); c.lit('fffbe8', E(q, 117, 8, 8))
     for i, q in enumerate(('7fa98a', '7fa98a', 'd3a86c')): c.shape(q, R(18+i*2, base-15*(i+1), 38-i*3, 14, 1)); c.pen([(23, base-15*i-9), (50, base-15*i-9)], '5f8a6c' if i < 2 else 'a87f48')
     for q in (150, 180): c.shape('c65a52', R(q, base-20, 18, 4, 1), R(q+1, base-38, 4, 18, 1)); c.pen([(q+3, base-15), (q+1, base-1)], 'a8443f', 2); c.pen([(q+15, base-15), (q+17, base-1)], 'a8443f', 2)
+    # 차양 아래 걸린 안내판
+    c.shape('f7f1e2', R(205, 122, 28, 40, 2)); text(c, 219, 125, '상어', '3f6f9a', 17, 17)
     c.wobble(18); return c.image()
 
 # ------------------------------------------------ 역, 수레, 나무
@@ -486,7 +481,7 @@ def leafy_brush(c, seed):
     grain = np.random.default_rng(seed+113)
     speck = cv2.resize(grain.normal(0,1,(19,21)).astype('f'),(c.w,c.h),interpolation=cv2.INTER_CUBIC)
     shade = core & (y/c.h+x/c.w*.12+speck*.045 > .48)
-    c.a[shade,:3] = c.a[shade,:3]*[.78,.81,.88]
+    c.a[shade,:3] = c.a[shade,:3]*[.84,.84,.85]
     # 잎맥은 무채색으로 구워서 계절 색을 곱해도 명도가 남는다.
     layers=[[],[],[]]
     for _ in range(int(c.w/c.s*.9)):

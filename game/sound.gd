@@ -119,6 +119,7 @@ func pick():
 	if game.mode=="select": return "title"
 	if party>0: return "finish"
 	if game.mode=="talk" and game.near>=game.here.shops[0] and game.near<=game.here.shops[1]: return "shop"
+	if game.mode=="diner": return "shop"
 	if game.mode=="home": return "night" if game.nest.dark else "shop"
 	if game.indoor: return "metro"
 	if game.weather.moisture>.55: return "rain"
@@ -160,7 +161,7 @@ func update(dt):
 		loud=move_toward(loud,goal,dt*(.32 if i==deck else .22))
 		decks[i].volume_db=linear_to_db(maxf(loud,.0008))
 		if i!=deck and loud<=.001: decks[i].stop()
-	var out=game.mode not in ["select","home"] and not game.indoor
+	var out=game.mode not in ["select","home","diner"] and not game.indoor
 	fade(drizzle,game.weather.moisture*.34 if out else (.06*game.weather.moisture if game.indoor else 0.),dt)
 	fade(insects,.5*game.night if game.weather.season in [1,2] and game.weather.moisture<.1 and out else 0.,dt)
 	surround(dt,out)

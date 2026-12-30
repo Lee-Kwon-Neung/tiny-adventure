@@ -296,6 +296,137 @@ def nest():
         for k in range(15): s.paste(Image.fromarray(cast.settle(lounge(who, k))), (k*cast.CW*D, i*cast.CH*D))
     s.save(os.path.join(out, 'lounge.png')); cast.INK = keep; print('home', sheet.size, len(at))
 
+# ------------------------------------------------ 3.1 골목식당: 주방, 홀, 설거지하는 상어. python tools/scene.py diner
+def curve(pts, n=6, closed=False):
+    """점들을 지나는 매끈한 선"""
+    q = [pts[-1]]+list(pts)+[pts[0], pts[1]] if closed else [pts[0]]+list(pts)+[pts[-1]]; o = []
+    for i in range(1, len(q)-2):
+        a, b, c, d = q[i-1:i+3]
+        for k in range(n): t = k/n; o.append(tuple(.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3) for j in (0, 1)))
+    return o if closed else o+[q[-2]]
+
+SHARK = (178, 206, 20, 68)                                      # 칸 폭, 높이, 그림 좌표의 왼쪽 위
+def shark(arm=(0, 0), head=0, jaw=0, tail=0, eye='base', bob=0):
+    """소유자가 준 손그림 그대로: 위를 보고 선 흰 상어, 톱니 이빨, 속눈썹 눈, 줄무늬 지느러미, 배의 반달 셋, 파란 수세미와 노란 스펀지.
+    접시와 막대는 게임이 코끝에 따로 그린다. 돌려주는 값은 (그림, 코끝, 왼손, 오른손)"""
+    w, h, ox, oy = SHARK; c = Cel(w, h); c.lw = max(1, round(c.s*1.45)); INK = cast.INK      # 사인펜처럼 굵은 선
+    def turn(p, o, a): a = math.radians(a); x, y = p[0]-o[0], p[1]-o[1]; return (o[0]+x*math.cos(a)-y*math.sin(a), o[1]+x*math.sin(a)+y*math.cos(a))
+    def H(p):                                                  # 목 위쪽은 높이에 따라 조금씩 더 기운다
+        k = min(1, max(0, (152-p[1])/62)); q = turn(p, (100, 152), head*k); return (q[0]-ox, q[1]-oy+bob*(.4+.6*k))
+    def T(p): k = max(0, (p[1]-190)/70); q = (p[0]+tail*k*k, p[1]); return (q[0]-ox, q[1]-oy)
+    def A(p, s, k=1.): q = turn(p, (84, 162) if s == 0 else (131, 151), arm[s]*k); return (q[0]-ox, q[1]-oy+bob*.4)
+    corner = (72, 110); J = lambda p: H(turn(p, corner, jaw))
+    snout, chin = H((77.5, 81)), J((56, 95)); cm = H(corner)
+    back = curve([snout, H((92, 95)), H((110, 114)), H((132, 139))], 5); right = curve([A((133, 139), 1, .2), A((151, 138.6), 1), A((171, 137.5), 1)], 5)+curve([A((171, 141.5), 1), A((155, 156), 1), A((135.6, 165), 1, .25)], 5)
+    flank = curve([(135.6-ox, 165-oy), T((132, 186)), T((125, 205)), T((118, 222))], 5); fin = curve([T((118, 222)), T((128, 232)), T((141, 242.5))], 4)+curve([T((141, 242.5)), T((130, 248)), T((121, 260.5))], 4)+curve([T((121, 260.5)), T((111, 247)), T((105, 232)), T((105.6, 217.5))], 5)
+    belly = curve([T((105.6, 217.5)), T((97.5, 196)), T((89, 180)), (84-ox, 173-oy)], 5); left = curve([A((84, 173), 0, .2), A((65, 165), 0), A((50, 155), 0)], 5)+curve([A((49, 151), 0), A((60, 150.8), 0), A((77.5, 151), 0, .25)], 5)
+    throat = curve([(77.5-ox, 151-oy+bob*.4), H((70, 135)), H((62.5, 113)), chin], 5)
+    # 등지느러미는 몸 뒤에서 나온다
+    f = [H((108, 112)), H((133, 109)), H((124, 132))]; m = c.shape('fdfaf2', P(*f)); mid = lambda a, b, t: (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)
+    for t0, t1 in ((.2, .36), (.52, .68), (.84, 1.)): c.fill(m & c.mask(P(mid(f[0], f[1], t0), mid(f[0], f[1], t1), mid(f[0], f[2], t1), mid(f[0], f[2], t0))), INK)
+    # 입 안
+    c.shape('8e3341', P(cm, snout, chin))
+    c.shape('fdfaf2', P(snout, *back, *right, *flank, *fin, *belly, *left, *throat, chin, cm))
+    # 톱니 이빨: 위턱과 아래턱의 안쪽을 따라 지그재그
+    for a, b, n, out in ((snout, cm, 5, -1), (chin, cm, 4, 1)):
+        dx, dy = b[0]-a[0], b[1]-a[1]; l = math.hypot(dx, dy); nx, ny = -dy/l*out, dx/l*out
+        teeth = [(P((a[0]+dx*i/n*.94, a[1]+dy*i/n*.94), (a[0]+dx*(i+1)/n*.94, a[1]+dy*(i+1)/n*.94), (a[0]+dx*(i+.5)/n*.94-nx*4.6, a[1]+dy*(i+.5)/n*.94-ny*4.6))) for i in range(n)]
+        c.shape('ffffff', *teeth)
+    c.pen([snout, cm], w=1.9); c.pen([chin, cm], w=1.9); q = H((72.6, 115)); c.pen([cm, q], w=2)
+    n = H((81, 96)); c.fill(c.mask(E(n[0], n[1], 1.25, 1.3)), INK)
+    x, y = H((90, 115.6))
+    if eye in ('base', 'wink'):
+        m = c.shape('ffffff', E(x, y, 6.3, 6.8)); c.fill(m & c.mask(L(4.2, (x-6, y+4), (x+5, y-4))), INK)
+    if eye == 'blink': c.arc(x, y-1, 6, 4, 15, 165, w=1.8)
+    if eye == 'happy': c.arc(x, y+3, 6, 6.4, 200, 340, w=1.9)
+    if eye == 'shock': c.shape('ffffff', E(x, y-1, 7.6, 8.4)); c.fill(c.mask(E(x-.6, y-1, 1.7, 1.9)), INK)
+    if eye == 'love': [c.fill(c.mask(E(x-2.6, y-1.6, 3.2, 3), E(x+2.6, y-1.6, 3.2, 3), P((x-5.6, y-.4), (x+5.6, y-.4), (x, y+6))), 'e8576f')]
+    for a, b in ((-3.2, -4.6), (0, -.8)): c.pen([(x+6.2, y+a), (x+11, y+b)], w=2)
+    for gx, gy, gw in ((109, 169.5, 6.4), (113.6, 181.5, 8), (115.6, 194.5, 6.4)):
+        gx, gy = T((gx, gy)); c.fill(c.mask(P(*curve([(gx-gw, gy-1), (gx, gy+.4), (gx+gw*.8, gy-6)], 5), *curve([(gx+gw*.95, gy-1), (gx+gw*.3, gy+4.6), (gx-gw*.5, gy+4)], 5))), INK)
+    # 왼손의 파란 수세미, 오른손의 노란 스펀지
+    a = A((43.4, 149), 0); b = [turn((a[0]+u, a[1]+v), a, arm[0]) for u, v in ((-.6, -8), (-1, 7.6))]
+    c.shape('45a5dc', E(*b[0], 7.2, 6.4)); c.shape('45a5dc', E(*b[1], 7.4, 6.8)); [c.pen([(q[0]-3+k*3, q[1]-2), (q[0]-1.6+k*3, q[1]+1.6)], '8ccbef', 1) for q in b for k in (0, 1)]; c.shape('6b4bd0', E(a[0], a[1], 3.1, 5.6))
+    d = A((177.4, 134), 1); m = c.shape('efb24a', E(d[0], d[1], 7, 10)); [c.fill(m & c.mask(E(d[0]+u, d[1]+v, 1.1, 1.2)), 'cf8f2e') for u, v in ((-2, -5), (2.4, -2), (-1.6, 2), (2, 6))]
+    c.finish(); return Image.fromarray(cast.settle(c.a)), snout, a, d
+
+def shark_frames():
+    f = []
+    for i in range(16):                                        # 쓱쓱 싹싹: 두 손이 엇갈려 문지른다
+        q = i*math.tau/16; f.append(shark((-9*math.sin(q*2)-2, 8*math.sin(q*2+1.2)), 1.8*math.sin(q), 2*math.sin(q*2), 5*math.sin(q-.6), 'blink' if i in (11, 12) else 'base', -1.2*abs(math.sin(q*2))))
+    for i in range(6): q = i*math.tau/6; f.append(shark((10+8*math.sin(q), -10+8*math.sin(q)), -2+2*math.sin(q), (-14, -4, 8, 12, 4, -8)[i], 6*math.sin(q), 'happy', -2*abs(math.sin(q))))       # 깔깔
+    for i in range(4): q = i*math.tau/4; f.append(shark((13+6*math.sin(q), -24+9*math.sin(q)), 5*math.sin(q), 9, 9*math.sin(q+1), 'shock'))                                              # 접시가 기우뚱
+    for i in range(4): q = i*math.tau/4; f.append(shark((4, -30+12*math.sin(q)), -2, 4+3*math.sin(q), 5*math.sin(q), 'love' if i > 1 else 'happy', -1.5*abs(math.sin(q))))                    # 인사
+    f.append(shark((2, -2), 0, 0, 0, 'base')); f.append(shark((2, -2), 0, 0, 0, 'blink')); return f
+
+def dish(kind=0):
+    """그림의 접시: 위가 평평하고 아래가 둥근 접시. 1은 덜 닦인 것"""
+    c = Cel(58, 16); m = c.shape('fdfaf2', P((3, 4), (55, 4), *curve([(55, 4), (43, 10.5), (29, 13), (15, 10.5), (3, 4)], 5))); c.pen([(5, 5.6), (53, 5.6)], 'c9d3da', 1)
+    if kind: [c.fill(m & c.mask(E(x, 4.8, a, 2.2)), q) for x, a, q in ((16, 7, 'd9694a'), (35, 9, 'e9a24c'), (47, 3, '86a862'))]; c.fill(m & c.mask(L(2.2, (22, 4), (23, 9))), 'd9694a')
+    return c.image()
+def stem(): c = Cel(12, 40); m = c.shape('fdfaf2', P((4, 2), *curve([(6, 2), (9.4, 12), (8.6, 27), (5, 38)], 6), (3.6, 38))); return c.image()
+def foam(k):
+    c = Cel(96, 34); rng = np.random.default_rng(k+5); pts = [(12+i*8+rng.uniform(-2, 2), 24-7*math.sin(math.pi*(i+.5)/10)-rng.uniform(0, 4), rng.uniform(6, 9.6)) for i in range(10)]
+    m = c.shape('f4fbff', *[E(x, y, r, r*.94) for x, y, r in pts], R(10, 22, 76, 9, 4)); [c.arc(x-1, y-1, r*.62, r*.6, 190, 285, 'b9dcec', 1.1) for x, y, r in pts]; [c.fill(m & c.mask(E(x+r*.2, y+r*.45, r*.5, r*.3)), 'dceff8') for x, y, r in pts]; return c.image()
+def sinkbox():
+    c = Cel(112, 112); m = c.shape('c9d2d4', R(4, 14, 104, 14, 3)); c.shape('8b979b', R(12, 17, 88, 8, 2)); m = c.shape('b9c4c6', R(9, 28, 94, 78, 2)); [c.pen([(q, 34), (q, 100)], '9ba7aa') for q in (40, 72)]; c.pen([(12, 33), (100, 33)], 'e4ebec', 1.6)
+    for q in (26, 88): c.pen([(q-5, 48), (q+5, 48)], '7b878a', 2.4)
+    c.shape('d9584e', R(48, 42, 18, 22, 2)); c.shape('fbf6ea', R(50, 47, 14, 8, 1)); c.wobble(71, .7); return c.image()
+def faucet(): c = Cel(48, 48); c.shape('c3ccd0', L(5, (38, 46), (38, 14), (34, 8), (22, 7), (15, 11), (15, 20))); c.shape('d9584e', E(43, 26, 3.4, 3.4)); return c.image()
+def dolly():
+    c = Cel(86, 74); c.shape('c39a68', R(4, 6, 78, 9, 2)); [c.shape('9a7350', R(q, 15, 6, 48)) for q in (9, 71)]; c.shape('b58a5a', R(9, 44, 68, 6, 1)); c.shape('7fa3bf', R(20, 30, 22, 14, 3)); c.shape('e8a79c', R(46, 26, 18, 18, 3)); [c.shape('6f6a72', E(q, 67, 5, 5)) for q in (12, 74)]; c.wobble(72, .6); return c.image()
+def dtable():
+    c = Cel(176, 66); [c.shape('8a6248', R(q, 26, 8, 36, 2)) for q in (18, 150)]; [c.shape('7b5540', R(q, 24, 7, 26, 2)) for q in (44, 126)]; m = c.shape('c98f5c', E(88, 20, 84, 17)); c.fill(m & c.mask(E(86, 17.5, 78, 13)), 'd9a36c'); [c.arc(86, 18, a, a*.16, 200, 330, 'c08850') for a in (30, 52, 70)]; c.wobble(73, .5); return c.image()
+def dstool(): c = Cel(44, 34); [c.shape('9a9a98', L(3.4, (22+d*8, 10), (22+d*13, 31))) for d in (-1, 1)]; c.shape('d9584e', E(22, 9, 18, 7)); c.arc(20, 8, 12, 3.4, 190, 300, 'f0938a', 1.6); return c.image()
+def meal(k):
+    """0 갓 나온 백반, 1 먹는 중, 2 빈 그릇"""
+    c = Cel(128, 40); m = c.shape('b5794c', R(4, 14, 120, 22, 9)); c.fill(m & c.mask(R(8, 17, 112, 15, 7)), 'c98d5c')
+    def bowl(x, y, r, col, food=None):
+        c.shape(col, P((x-r, y), (x+r, y), *curve([(x+r, y), (x+r*.6, y+r*.62), (x-r*.6, y+r*.62), (x-r, y)], 4))); c.shape(col, E(x, y, r, r*.34)); c.fill(c.mask(E(x, y, r*.8, r*.24)), food or 'e9e3d6')
+    for i, x in enumerate((24, 104)):
+        bowl(x, 21, 11, 'fbf6ea')
+        if k < 2: c.shape('ffffff', E(x, 17.5-(2 if k == 0 else 0), 9, 6-(2 if k else 0))); c.arc(x-1, 16, 5, 2.6, 200, 300, 'ddd6c8', 1)
+    bowl(48, 24, 10, '8a6a58', 'cf6a44' if k < 2 else None); [c.fill(c.mask(R(44+i*4, 22.6, 3, 2, .5)), 'fff6e2') for i in range(3)] if k < 2 else None; bowl(80, 24, 10, '8a6a58', 'd98a4c' if k < 2 else None); [c.fill(c.mask(E(77+i*5, 23.6, 1.6, 1)), '6f9a55') for i in range(2)] if k < 2 else None
+    c.shape('fbf6ea', E(64, 13.5, 13, 5)); [c.shape('f3c94f', R(55+i*6, 8.6, 5.4, 6, 2)) for i in range((3, 1, 0)[k])]
+    return c.image()
+def kitchen():
+    c = Cel(420, 310); m = c.mask(R(0, 0, 420, 176)); c.fill(m, 'e9f0e2'); c.wash(m, 61, 46, 4)
+    [c.pen([(x, 0), (x, 118)], 'd2dfd0') for x in range(14, 420, 28)]; [c.pen([(0, y), (420, y)], 'd2dfd0') for y in range(20, 118, 22)]; [c.fill(c.mask(R(14+x*28, 64+(x % 2)*0, 28, 22)), 'bfe0d4') for x in range(0, 15, 2)]
+    f = c.mask(R(0, 176, 420, 134)); c.fill(f, 'd9c3a4'); [c.fill(c.mask(R(x*42+(21 if y % 2 else 0)-21, 176+y*27, 42, 27)), 'e6d4b6') for y in range(5) for x in range(y % 2, 12, 2)]; c.fill(c.mask(R(0, 176, 420, 5)), 'b99c7c')
+    # 벽에 붙은 조리대
+    c.shape('c6d0d1', R(-6, 116, 432, 11, 2)); c.shape('dfe6e4', R(-6, 127, 432, 50)); [c.shape('eef2ec', R(8+i*70, 133, 60, 40, 3)) for i in range(6)]; [c.pen([(30+i*70, 139), (46+i*70, 139)], '8b979b', 2.4) for i in range(6)]
+    # 환풍기와 냄비
+    c.shape('b3bfc2', P((14, 0), (112, 0), (124, 34), (2, 34))); c.shape('93a0a4', R(2, 34, 122, 7, 2)); [c.pen([(24+i*14, 8), (20+i*15, 28)], '9aa7ab') for i in range(6)]
+    c.shape('5f585a', R(14, 109, 96, 8, 2)); [c.shape('f59a4a', E(38+i*48+d, 107, 3, 4), line=False) for i in range(2) for d in (-9, 0, 9)]
+    c.shape('8a6a58', R(20, 84, 38, 22, 6)); c.shape('6f5246', E(39, 84, 20, 5)); c.fill(c.mask(E(39, 84, 16, 3.4)), 'd9573f'); c.shape('c9b04c', R(68, 78, 40, 28, 5)); c.shape('d9c468', E(88, 78, 21, 5)); c.shape('8b7430', E(88, 73, 4, 3)); c.pen([(62, 88), (68, 88)], w=3)
+    # 접시 선반 두 단
+    [c.shape(WOOD, R(284, y, 128, 6, 1)) for y in (46, 92)]; [c.shape('8a6248', R(x, y, 4, 9)) for x in (292, 400) for y in (52, 98)]
+    c.shape('fbf6ea', R(150, 8, 96, 26, 3)); text(c, 198, 13, '그릇은 반짝반짝', 'b8443a', 15)
+    c.shape('e8877a', L(7, (262, 14), (260, 34), (266, 44))); c.shape('e8877a', L(7, (274, 14), (276, 36), (270, 46))); c.pen([(256, 12), (280, 12)], '8b979b', 2.4)
+    c.wobble(63, .8); return c.image(False)
+def hall():
+    c = Cel(420, 310); m = c.mask(R(0, 0, 420, 176)); c.fill(m, 'f5e3bd'); c.wash(m, 64, 50, 4); c.fill(c.mask(R(0, 118, 420, 58)), 'b98a5e'); [c.pen([(x, 121), (x, 175)], '9c7048') for x in range(10, 420, 22)]; c.shape('a3774e', R(-4, 112, 428, 7, 1)); c.shape('8f6844', R(-4, 168, 428, 8, 1))
+    f = c.mask(R(0, 176, 420, 134)); c.fill(f, 'cfc0a6'); [c.fill(c.mask(R(x*60+(30 if y % 2 else 0)-30, 176+y*34, 60, 34)), 'd9ccb4') for y in range(4) for x in range(y % 2, 9, 2)]; c.fill(c.mask(R(0, 176, 420, 5)), 'b09c80')
+    for i, (n, q) in enumerate((('백반', 'b8443a'), ('제육', 'b8443a'), ('순두부', 'b8443a'), ('돈까스', '3f6f9a'))): c.shape('fffaf0', R(178+i*36, 14, 28, 72, 1)); text(c, 192+i*36, 18 if len(n) > 2 else 26, n, q, 19, 20); c.fill(c.mask(E(192+i*36, 13, 2, 2)), 'd9584e')
+    # 주방으로 이어지는 문과 천
+    c.shape('8a6248', R(348, 60, 64, 116, 2)); c.fill(c.mask(R(354, 66, 52, 110)), 'f3e2b4'); [c.shape('4f86a8', R(353+i*18, 64, 17, 44, 1)) for i in range(3)]; text(c, 380, 74, '주방', 'fffaf0', 17)
+    c.shape('fffaf0', E(26, 40, 15, 15)); c.pen([(26, 40), (26, 30)], w=1.8); c.pen([(26, 40), (33, 43)], w=1.8); c.shape('d9584e', E(26, 40, 1.8, 1.8), line=False)
+    c.wobble(65, .8); return c.image(False)
+def diner():
+    keep = cast.INK; cast.INK = (52, 34, 42); f = shark_frames(); w, h, ox, oy = SHARK; k = f[0][0].width/w; N = 8
+    sheet = Image.new('RGBA', (f[0][0].width*N, f[0][0].height*4)); [sheet.paste(q[0], (i % N*q[0].width, i//N*q[0].height)) for i, q in enumerate(f)]; sheet.save(os.path.join(art.ROOT, 'toon', 'shark.png')); cast.INK = (80, 58, 62)
+    parts = [('kitchen', kitchen()), ('hall', hall()), ('dish', dish()), ('dish_', dish(1)), ('stem', stem()), ('foam0', foam(0)), ('foam1', foam(1)), ('sink', sinkbox()), ('faucet', faucet()), ('dolly', dolly()), ('table', dtable()), ('stool', dstool())]+[(f'meal{i}', meal(i)) for i in range(3)]
+    parts.sort(key=lambda p: -p[1].height); x = y = row = 0; at = {}; SW = 1684
+    for n, im in parts:
+        if x+im.width > SW: x, y, row = 0, y+row+2, 0
+        at[n] = (x, y, im.width, im.height, im); x += im.width+2; row = max(row, im.height)
+    out = Image.new('RGBA', (SW, y+row)); [out.paste(v[4], v[:2]) for v in at.values()]; out.save(os.path.join(art.ROOT, 'toon', 'diner.png')); cast.INK = keep
+    with open(os.path.join(art.ROOT, 'dinercells.gd'), 'w', encoding='utf8', newline='\n') as g:
+        g.write('# tools/scene.py diner가 만든다. 직접 고치지 않는다. FOOT은 상어 칸 안의 꼬리 끝, NOSE와 HANDS는 장마다의 코끝과 두 손.\nconst AT={\n'+''.join(f'"{n}":[{v[0]},{v[1]},{v[2]},{v[3]}],\n' for n, v in sorted(at.items()))+'}\n')
+        g.write(f'const COLS={N}\nconst SIZE=[{w},{h}]\nconst FOOT=Vector2({121-ox},{261-oy})\nconst NOSE={[[round(q[1][0], 1), round(q[1][1], 1)] for q in f]}\nconst HANDS={[[round(v, 1) for v in (*q[2], *q[3])] for q in f]}\n')
+    print('diner', out.size, 'shark', sheet.size, len(f), k)
+
+
 def meals():
     """음식 클로즈업만 다시 굽기: python tools/scene.py food"""
     D = cast.HD
@@ -339,4 +470,4 @@ def main():
     rooms.save(os.path.join(out, 'rooms.png')); r2 = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((line7, pearshop, mandushop, inkroom, rosestreet, stream, tunnel, lambda: line7(False))): c = f(); c.wobble(i+90, 1); r2.paste(c.image(False).convert('RGB'), (0, i*H*D))
     r2.save(os.path.join(out, 'rooms2.png')); print('rooms', rooms.size); meals(); near(); sky(); nest()
-if __name__ == '__main__': {'nest': nest, 'food': meals, 'near': near, 'sky': sky}.get(''.join(sys.argv[1:2]), main)()
+if __name__ == '__main__': {'nest': nest, 'diner': diner, 'food': meals, 'near': near, 'sky': sky}.get(''.join(sys.argv[1:2]), main)()
