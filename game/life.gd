@@ -252,17 +252,21 @@ func box_of(o):
 			return Vector2(maxf(16,r[2]*.5/FINE),maxf(34,r[3]/FINE))
 		"detail": return Vector2(maxf(22,o.data[1]*.4),o.data[1])
 		"actor": return Vector2(28,86)
+		"toby": return Vector2(30,54)
 	return {"tree":Vector2(84,205),"station":Vector2(92,146),"cart":Vector2(96,156),"pole":Vector2(13,205),"myhome":Vector2(118,357),"gate":Vector2(96,156),"sign":Vector2(52,96),"ladies":Vector2(52,86),"keeper":Vector2(27,86),"cat":Vector2(28,42),"post":Vector2(16,226),"npc":Vector2(36,86),"worker":Vector2(36,90),"stairs":Vector2(80,300),"lamp":Vector2(13,106),"walker":Vector2(30,86),"car":Vector2(66,64),"bird":Vector2(20,30),"hero":Vector2(30,90)}.get(o.kind,Vector2.ZERO)
 
 # 화면에서 누른 곳(동네 좌표)에 가장 앞에 있는 것을 건드린다.
 func poke(p):
 	var best=null
-	for o in game.obstacles+things+game.folks+game.traffic+game.birds+[game.hero,buddy]:
+	for o in game.obstacles+things+game.folks+game.traffic+game.birds+[game.hero,buddy,game.toby.item]:
 		if not o.visible or o.modulate.a<.6: continue
 		var b=box_of(o)
 		var d=p-o.position
 		if absf(d.x)>b.x+5 or d.y>8 or d.y< -b.y-4: continue
-		if best==null or o.position.y>best.position.y or (o.kind=="hero" and best.kind!="hero"): best=o
+		if best==null or o.position.y>best.position.y or (o.kind=="hero" and best.kind!="hero") or o.kind=="toby": best=o
+	if best!=null and best.kind=="toby":
+		game.toby.poke()
+		return "toby"
 	if best==null:
 		var key="soil" if game.on_soil(p) else "road"
 		if key=="road" and game.weather.moisture>.4: key="puddle"

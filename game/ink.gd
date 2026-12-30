@@ -156,6 +156,51 @@ func sized(id,x,y,h):
 func halo(x,y,r,color):
 	draw_texture_rect(HALO,Rect2(x-r,y-r,r*2,r*2),false,color)
 
+# 머리카락, 귀, 옷자락이 몸보다 반 박자 늦게 따라온다. 달리면 뒤로 눕고, 서면 앞으로 넘어왔다가 잦아든다.
+var bends={}
+var glow_until=-9.
+func sway(k,run):
+	var b=bends.get(k)
+	if b==null:
+		b=[0.,0.,t]
+		bends[k]=b
+	var dt=clampf(t-b[2],0.,.05)
+	b[2]=t
+	var want=0.
+	if run and side: want=-4.6 if dash else -3.
+	elif run: want=1.6*sin(t*9.+k)
+	elif umbrella or side: want=.5*sin(t*1.7+k)
+	b[1]+=((want-b[0])*150.-b[1]*9.)*dt
+	b[0]+=b[1]*dt
+	return b[0]
+# 발은 그대로 두고 위로 갈수록 휘어지게 가로 띠로 나눠 찍는다.
+func supple(tex,area,x,y,w,h,bend):
+	if absf(bend)<.22 or crop<900.:
+		image_cell(tex,area,x,y,w,h)
+		return
+	var size=Vector2(tex.get_size())
+	var u0=area[0]*HD/size.x
+	var u1=(area[0]+area[2])*HD/size.x
+	var shade=PackedColorArray([Color.WHITE.darkened(dim)])
+	var points=PackedVector2Array()
+	var uvs=PackedVector2Array()
+	var n=7
+	for i in n+1:
+		var q=1.-i/float(n)          # 1 꼭대기, 0 발
+		var lean=bend*w/CW*(pow(q,2.4)-.16*sin(q*PI*2.))
+		var v=(area[1]+area[3]*(1.-q))*HD/size.y
+		points.append(Vector2(x-w/2+lean,y-h*q))
+		points.append(Vector2(x+w/2+lean,y-h*q))
+		uvs.append(Vector2(u0,v))
+		uvs.append(Vector2(u1,v))
+	for i in n: draw_primitive(PackedVector2Array([points[i*2],points[i*2+1],points[i*2+3],points[i*2+2]]),PackedColorArray([shade[0],shade[0],shade[0],shade[0]]),PackedVector2Array([uvs[i*2],uvs[i*2+1],uvs[i*2+3],uvs[i*2+2]]),tex)
+# 눈 깜빡임: 간격이 매번 다르고, 가끔 두 번 연달아 깜빡인다.
+func blinking(k):
+	var q=(t+k*1.7)/3.4
+	var a=fposmod(sin(floorf(q)*12.99+k*4.1)*43758.5,1.)
+	var p=fposmod(q,1.)*3.4-.5-a*2.
+	return (p>0. and p<.13) or (a>.62 and p>.25 and p<.36)
+
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	if crop<900. and h>crop:
 		# 위쪽을 잘라 낸다.
@@ -220,7 +265,7 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		tex=CAST
 		cut=FRAMES[k][(20 if back else 10)+8]
 	elif gaze>=0: cut=[12+gaze,4]
-	elif fposmod(t+k*.7,3.8)>3.65: cut=[15,4]
+	elif blinking(k): cut=[15,4]
 	else: cut=[int(fposmod(t/2.3+k*.37,1.)*12.),4]
 	if tex==MOVE: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
 	oval(x,y-1,px*(21 if ghost else 18),px*4,"40294361")
@@ -231,7 +276,13 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		image_cell(tex,cut,-24*px,3*px,CW*px,CH*px,Color(1,1,1,.16))
 		image_cell(tex,cut,-12*px,3*px,CW*px,CH*px,Color(1,1,1,.3))
 		for i in 3: draw_rect(Rect2(-px*(38+fposmod(t*90+i*17,26)),-px*(16+i*19),px*(18-i*3),px*1.6),Color(1,1,.95,.75))
-	image_cell(tex,cut,shake,3*px-hop,CW*px,CH*px)
+	supple(tex,cut,shake,3*px-hop,CW*px,CH*px,sway(k,run))
+	if tex==MOVE and pose<0 and not run and not back and not side:
+		# 볼: 추우면 코와 볼이 천천히 빨개지고, 사랑받으면 발그레해진다.
+		var warm=maxf((.55+.15*sin(t*1.1)) if cold else 0.,clampf((glow_until-t)*.5,0.,.8))
+		if warm>.02:
+			for d in [-1,1]:
+				for i in 3: oval(d*(10.4 if k==0 else 14.)*px,(-45.3 if k==0 else -40.5)*px-hop,(5.2-i*1.3)*px,(3.6-i*.9)*px,"f0506a%02x"%int(warm*62.))
 	var dip=0.
 	if umbrella:
 		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)

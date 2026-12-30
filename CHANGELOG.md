@@ -175,3 +175,12 @@
 
 - 이유: 소유자 요청. 1.1초 넘게 걸으면 저절로 뛰던 것을 없앴다.
 - street.gd: held를 없애고 running(), run_on, touched와 뛰기 단추를 넣었다. climb.gd: held 정리. tests/route.gd: 걷기와 뛰기 거리 확인.
+
+## 2.5 토비와 집 그래픽 (2026-12-30)
+
+- 이유: 소유자 요청. 키우는 강아지 토비(말하는 반려견, 애교쟁이 말투)와 산책, 상호작용. 그 밖에는 기능 없이 그래픽 디테일만 올린다.
+- 새 파일 game/toby.gd(집과 거리의 토비 전부), game/toon/toby.png와 game/tobycells.gd(`python tools/cast.py toby`로 굽는다).
+- nest.gd: 토비 단추 다섯, 누르기와 문지르기, 방 그리기 순서에 토비와 살림 넣기, sunlight() 창 모양 햇살, 냉장고 자석.
+- street.gd, town.gd, life.gd: 산책 중인 토비(kind "toby"), 누르기 반응.
+- ink.gd: sway()와 supple()로 머리와 귀가 늦게 따라오게, blinking() 불규칙한 깜빡임, 볼 빨개짐. weather.gd: 노을을 조금 더 진하게.
+- tests/route.gd: 토비 놀기 전부가 끝나는지, 단추를 연달아 눌러도 멈추지 않는지, 산책 나갔다 버티고 돌아오는지 확인.

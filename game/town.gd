@@ -185,6 +185,7 @@ func _draw():
 		"walker":
 			walker(data[0])
 		"bird": bird()
+		"toby": data[0].draw_street(self)
 		"hero": animal(0,-lift,data[0],tiny/GRID,data[1],data[2],data[3],data[4])
 
 # 옆 마을 가는 길을 알려 주는 큰 안내판

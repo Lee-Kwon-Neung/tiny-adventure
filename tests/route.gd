@@ -182,6 +182,74 @@ func fail(what):
 	print("Home check: ",what)
 	error=true
 
+# 토비: 부르기 다섯 가지, 혼자 놀기 전부, 만지기, 산책 나가서 드러눕고 다시 집에 오기
+func toby(a):
+	var n=a.nest
+	var b=a.toby
+	for k in b.LINES:
+		if b.LINES[k].is_empty(): fail("toby line "+k)
+	for k in ["snack","ball","bath","brush"]:
+		b.command(k)
+		wait(a,26.)
+		if b.washing or b.brushing or b.ball!=null: fail("toby stuck "+k)
+	for k in ["wander","talk","tail","sock","belly_","doze","door","bow_","window","between","sing","chew","follow","beg_","sofa_"]:
+		var my=b.start()
+		var over=[false]
+		var play=func():
+			await b.call(k,my)
+			over[0]=true
+		play.call()
+		wait(a,40.)
+		if not over[0]: fail("toby never ends "+k)
+		b.rest(b.token)
+		if b.x<20 or b.x>n.RW-20 or b.y<0 or b.y>n.FD: fail("toby outside "+k)
+	for p in [-44.,-30.,-8.]:
+		b.touch(b.here_()*n.hs+Vector2(0,p*n.hs))
+		wait(a,1.)
+	# 놀아 주는 도중에 다른 단추를 연달아 눌러도 멈추지 않는다
+	for k in ["bath","snack","ball","brush","bath","brush"]:
+		b.command(k)
+		wait(a,rand_range_(.2,3.))
+	wait(a,20.)
+	if b.washing or b.brushing: fail("toby stuck after mashing")
+	n.busy=false
+	b.command("walk")
+	wait(a,9.)
+	if a.mode!="walk" or not b.out or not b.item.visible: fail("toby walk")
+	for k in 60:
+		var way=Vector2(3 if k%20<10 else -3,0)
+		for i in 10:
+			a.attempt(way)
+			a._process(.05)
+		if b.pos.distance_to(a.state.pos)>300.: fail("toby lost")
+	for k in ["flop","sniff","beg","pee"]:
+		b.act(k,1.)
+		wait(a,1.5)
+	b.poke()
+	wait(a,3.)
+	a.state.pos=a.PORCH
+	b.pos=a.PORCH
+	b.refused=false
+	n.enter()
+	if n.on: fail("toby should refuse once")
+	wait(a,8.)
+	if not n.on or b.out: fail("toby home again")
+	wait(a,4.)
+	# 두고 나가기
+	n.tapped("out")
+	wait(a,4.)
+	if a.mode!="walk" or b.item.visible: fail("toby left at home")
+	print("Toby OK")
+
+func toby_home(a):
+	if not a.nest.on:
+		a.state.pos=a.PORCH
+		a.nest.enter()
+		wait(a,5.)
+	toby(a)
+
+func rand_range_(p,q): return randf_range(p,q)
+
 func home(a):
 	var n=a.nest
 	a.mode="walk"
@@ -461,6 +529,7 @@ func run():
 		if a.hour!=19.: error=true
 		print("Seasons, rain clearing, idle HUD, 19h ", "FAIL" if error else "OK")
 		home(a)
+		toby_home(a)
 		neighbour(a)
 		a.free()
 		print("Lighting, atlas, direction and stop checks ", "FAIL" if error else "OK")

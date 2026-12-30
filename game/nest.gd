@@ -135,6 +135,7 @@ func found(key,o):
 
 # ------------------------------------------------ 들어가고 나가기
 func enter():
+	if game.toby.refuse(): return
 	game.iris(func():
 		on=true
 		game.mode="home"
@@ -158,6 +159,7 @@ func enter():
 			g.y=3.
 			g.dim=.7
 		opened[0]=clock+1.6
+		game.toby.arrive()
 		arrive(token))
 
 func arrive(my):
@@ -1045,9 +1047,11 @@ func update(dt):
 			g.up=maxf(0.,g.up-g.fall*dt)
 			if g.up<=0.: land(g)
 	ticked.emit()
+	game.toby.update_home(dt)
 	if not busy and not deco and grab==null and clock>next_at: live()
 	queue_redraw()
 var dropped=null
+var petting=false     # 손가락이 토비 위에서 시작했다
 
 func land(g):
 	g.fall=0.
@@ -1108,11 +1112,17 @@ func down(p):
 		if id!="":
 			drag=id
 			drag_from=owned[id]
+	elif game.toby.hit(p):
+		petting=true
+		game.toby.rub_from=p
 	else: grab=who_at(p)
 
 func tapped(k):
 	match k:
-		"out": leave()
+		"out":
+			game.toby.left()
+			leave()
+		"t_snack","t_ball","t_bath","t_brush","t_walk": game.toby.command(k.substr(2))
 		"rec": game.recorder.toggle()
 		"deco":
 			deco=true
@@ -1126,6 +1136,7 @@ func tapped(k):
 		"done":
 			deco=false
 			busy=false
+			game.toby.settle_things()
 			next_at=clock+.2
 			save_home()
 			for g in two: tell(g,any(["좋다~","우리 집 최고","놀자!"]))
@@ -1164,6 +1175,11 @@ func say_hint(id): game.notice(ITEMS[id][2]+"!")
 func move(p):
 	idle_for=0.
 	drag_at=p
+	if petting:
+		if p.distance_to(game.toby.rub_from)>16. and game.toby.hit(p):
+			game.toby.rub_from=p
+			game.toby.stroke()
+		return
 	if grab!=null and p.distance_to(press_p)>14 and not grab.held:
 		token+=1
 		busy=true
@@ -1193,6 +1209,10 @@ func up(p):
 		grab=null
 		return
 	var tap=t-press_at<.4 and p.distance_to(press_p)<12
+	if petting:
+		petting=false
+		if tap: game.toby.touch(p)
+		return
 	if deco:
 		if drag!="":
 			var from=press_p.y>game.screen.y-132
@@ -1210,6 +1230,7 @@ func up(p):
 	else:
 		var id=item_at(p)
 		if id!="": call_to(id)
+		elif game.toby.ball!=null and room_at(p)==game.toby.r: game.toby.ball_goal=(p-org[game.toby.r])/hs-Vector2(0,WH)
 		else: come(p)
 
 func drop_item(id,p):
@@ -1515,7 +1536,10 @@ func room(r):
 	var dx=o.x+DOOR[r]*hs
 	var dy=o.y+(WH+2)*hs
 	pic("door_" if clock<opened[r] else "door",dx,dy,hs)
+	sunlight(r)
+	game.toby.wall_marks(r)
 	var list=[]
+	game.toby.home_list(list,r)
 	for id in placed_():
 		var p=owned[id]
 		if p[0]!=r or id==drag: continue
@@ -1529,6 +1553,8 @@ func room(r):
 	list.sort_custom(func(a,b): return a[0]<b[0])
 	for q in list:
 		if q[1]==1: person(q[2])
+		elif q[1]==2: game.toby.draw_home()
+		elif q[1]==3: game.toby.draw_thing(q[2])
 		else: floor_item(q[2],owned.get(q[2].trim_suffix("_") if q[2]!="blanket" else "futon"),r)
 	if flying!=null:
 		var k=clampf((clock-flying.at)/.42,0.,1.)
@@ -1557,6 +1583,44 @@ func room(r):
 			halo(q.x,q.y,70*hs,Color(1,1,.9,.5))
 			pic(id,q.x,q.y,hs,Color.WHITE,0.,Vector2.ONE,true)
 	draw_rect(Rect2(o,Vector2(RW,WH+FD)*hs),c("6a4c48"),false,3)
+
+# 햇살: 창 모양 그대로 방바닥에 드리운다. 해를 따라 옆으로 옮겨 가고, 저녁에는 길고 붉다. 밤에는 달빛.
+func sunlight(r):
+	var o=org[r]
+	var side_=clampf((game.hour-12.)/6.5,-1.,1.)
+	var sun=clampf(1.-absf(game.hour-12.)/7.,0.,1.)
+	var power=smoothstep(0.,.22,sun)*(1.-.8*game.weather.moisture)*(1.-.4*game.weather.snow)*(1.-eve)
+	var warm=smoothstep(.35,1.,absf(side_))
+	var tone=Color("fffbe0").lerp(Color("ffb878") if side_>0. else Color("ffdca0"),warm)
+	var a=power*(.62+.16*warm)
+	if eve>.5:
+		tone=Color("b9cdf6")
+		a=(eve-.5)*.5
+		side_=-.35
+	if a<.02: return
+	var x0=GLASS_AT[r]-37.
+	var reach=64.+50.*absf(side_)
+	var lean=side_*96.
+	var near_=Color(tone,a)
+	var far_=Color(tone,a*.5)
+	for i in 2:
+		for j in 2:
+			var u0=x0+i*38.+2.
+			var u1=u0+33.
+			var k0=.06+j*.5
+			var k1=k0+.42
+			var p=[]
+			for q in [[u0,k0],[u1,k0],[u1,k1],[u0,k1]]: p.append(o+Vector2(clampf(q[0]+lean*q[1]+(q[0]-x0-37.)*.25*q[1],2.,RW-2.),WH+6.+reach*q[1])*hs)
+			draw_polygon(PackedVector2Array(p),PackedColorArray([near_.lerp(far_,k0),near_.lerp(far_,k0),near_.lerp(far_,k1),near_.lerp(far_,k1)]))
+	# 창에서 바닥까지 비스듬한 빛줄기와 떠다니는 먼지
+	var beam=Color(tone,a*.34)
+	var none=Color(tone,0.)
+	draw_polygon(PackedVector2Array([o+Vector2(x0,40)*hs,o+Vector2(x0+74,40)*hs,o+Vector2(clampf(x0+84+lean,2,RW-2),WH+reach)*hs,o+Vector2(clampf(x0-10+lean,2,RW-2),WH+reach)*hs]),PackedColorArray([beam,beam,none,none]))
+	for i in 9:
+		var k=fposmod(i*.137+t*.021*(1.+i%3*.4),1.)
+		var q=o+Vector2(x0+10+fposmod(i*23.7,58.)+lean*k+sin(t*.7+i)*7.,52+(WH+reach-52)*k)*hs
+		var s=(1.+i%2)*hs
+		draw_texture_rect(DISC,Rect2(q-Vector2.ONE*s,Vector2.ONE*s*2.),false,Color(1,1,.92,a*1.5*sin(PI*k)))
 
 # 창밖: 시간과 날씨가 그대로 보인다.
 func view_out(r):
@@ -1607,6 +1671,7 @@ func floor_item(id,o,r):
 		"fridge":
 			var open_=lit(id)
 			pic("fridge_" if open_ else "fridge",q.x+(16*hs if open_ else 0.),q.y,hs,Color.WHITE,0.,sq_)
+			if not open_: game.toby.fridge_marks(q,hs)
 		"pear": pic("pear_" if bites>0 else "pear",q.x,q.y,hs*(1.-.12*bites),Color.WHITE,0.,sq_)
 		"rocker":
 			var rock=sin(t*(7. if t-poked.get(id,-9.)<3. else 2.6))*(.16 if t-poked.get(id,-9.)<3. else .07) if lit(id) else 0.
@@ -1727,6 +1792,11 @@ func menu():
 	key("deco",u/2,y,w,54,"꾸미기" if hopeful.is_empty() else "꾸미기 !","ffcd54",K)
 	key("dark",u/2+w+8,y,w,54,"불 켜기" if dark else "불 끄기","574365")
 	if game.recorder.js!=null: key("rec",u-62,34,96,42,"녹화","b34f4a")
+	# 토비와 놀기
+	var n=5
+	var k=minf(82.,(u-24)/n)
+	box(u/2-k*n/2-6,y-86,k*n+12,46,"38283838",0,16)
+	for i in n: key(["t_snack","t_ball","t_bath","t_brush","t_walk"][i],u/2+(i-2)*k,y-63,k-6,38,["간식","공","목욕","빗질","산책"][i],["fff2c7","fff2c7","fff2c7","fff2c7","f3a27e"][i],K)
 
 func per(): return maxi(4,int((game.screen.x-96)/74.))
 

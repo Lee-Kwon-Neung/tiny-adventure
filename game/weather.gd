@@ -120,7 +120,7 @@ func _draw():
 	# 해 질 녘에는 한쪽에서 주황빛이 길게 들어온다.
 	var dusk=clampf(1.-absf(game.hour-17.6)/1.7,0.,1.)*(1.-moisture)
 	if dusk>.02:
-		var a=Color(1.,.62,.3,.27*dusk)
+		var a=Color(1.,.6,.27,.35*dusk)
 		var b=Color(1.,.7,.5,.02*dusk)
 		draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(u,0),Vector2(u,v),Vector2(0,v)]),PackedColorArray([Color(a,a.a*.7),b,Color(b,.05*dusk),a]))
 		for i in 4:

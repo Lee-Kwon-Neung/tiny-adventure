@@ -119,6 +119,8 @@ var life=preload("res://life.gd").new()
 # 둘이 사는 집
 var nest=preload("res://nest.gd").new()
 var recorder=preload("res://recorder.gd").new()
+# 말하는 강아지 토비
+var toby=preload("res://toby.gd").new()
 const VILLA=Vector2(-1430,-683)     # 우리 집이 있는 빌라
 const PORCH=Vector2(-1430,-646)     # 빌라 문 앞. 건물 벽(y -669까지)에 닿지 않는다
 var pencil=ShaderMaterial.new()
@@ -136,7 +138,7 @@ func add_item(kind,x,y,data=[]):
 	if kind in ["shop","station","cart","boundary","car","thing","stairs","lamp","gate","myhome"]: o.material=lights
 	if kind=="tree" or (kind=="thing" and data[0] in LEAFY): o.material=leaf_mats[posmod(int(x/260.),leaf_mats.size())]
 	if kind=="water": o.material=tide
-	if kind in ["hero","walker","ladies","keeper","cat","npc","actor","worker"]: o.material=pencil
+	if kind in ["hero","walker","ladies","keeper","cat","npc","actor","worker","toby"]: o.material=pencil
 	if kind in ["thing","gate"]: life.things.append(o)
 	if furnishing: placed.append(o)
 	o.kind=kind
@@ -283,6 +285,7 @@ func _ready():
 	trip.game=self
 	life.setup(self)
 	nest.setup(self)
+	toby.setup(self)
 	recorder.setup(self)
 	audio.game=self
 	add_child(audio)
@@ -610,7 +613,7 @@ func choose(k):
 	mode="walk"
 	intro=3.0
 	feel(6,3.4)
-	notice("뭐든 톡톡 눌러 보세요!")
+	notice("우리 집에서 토비가 기다려요!")
 	audio.hit("sparkle")
 
 func feel(face_id,secs):
@@ -999,6 +1002,7 @@ func _process(dt):
 	skyline.position=Vector2(camera.x*.59,-1017)
 	update_light(dt)
 	life.update(dt)
+	toby.update_street(dt)
 	nest.update(dt)
 	recorder.update()
 	audio.update(dt)
@@ -1219,7 +1223,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.4.1",13,"ffda8c")
+		txt(0,264,"v2.5",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

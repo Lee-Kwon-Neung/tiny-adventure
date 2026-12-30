@@ -5,7 +5,7 @@
 화풍: TV 만화 셀화. 굵기가 변하는 붓펜 선, 음영 없는 밝은 단색, 큰 머리와 짧은 팔다리. 모두 자체 디자인이다.
 OS배로 크게 그린 뒤 줄여서 선이 매끈하다."""
 from PIL import Image, ImageDraw
-import numpy as np, os, math, cv2
+import numpy as np, os, sys, math, cv2
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'toon')
 INK = (62, 40, 48); SS = 1
 HD = 2               # 인물 원화 배율. ink.gd의 HD와 같아야 한다
@@ -744,4 +744,274 @@ def main():
         for i in range(12): c = Cel(BW*OS, BH*OS, 3.15*OS, (BW/2-MID*3.15)*OS, 9*OS); c.say = bool(say); host[say*BH:(say+1)*BH, i*BW:(i+1)*BW] = settle(npc2(c, i//2, i % 2))
     Image.fromarray(town).save(os.path.join(OUT, 'cast2.png')); Image.fromarray(host).save(os.path.join(OUT, 'bust2.png'))
     TONE = keep; print('cast', sheet.shape, 'bust', bust.shape)
-if __name__ == '__main__': main()
+
+def toby():
+    """토비(2.5) 굽기: python tools/cast.py toby
+    둘이 키우는 강아지 토비와 살림살이를 그려 game/toon/toby.png, 자리표 game/tobycells.gd에 저장한다.
+    처진 갈색 귀, 이마의 흰 줄, 까만 단추 눈, 흰 가슴털이 토비의 표시다. 칸은 TW×TH, 발바닥은 (MID, SOLE). PD는 toby.gd의 PD와 같아야 한다."""
+    TW, TH, MID, SOLE, PD, COLS = 80, 66, 38, 62, 3, 12
+    OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game')
+    FUR, CREAM, EAR, EAR2, CHEST, DEEP, MOUTH, TONGUE = 'e9a866', 'fbe3b8', 'b8733f', 'cf8a50', 'fffaf0', 'c98444', 'b8434a', 'f29a92'
+    COLLAR, TAG, COAT, COAT2 = '5f9bcb', 'ffd257', 'ffcf4d', 'f0b02f'
+
+    def new():
+        c = Cel(TW*PD*OS, TH*PD*OS, PD*OS); c.lw = max(1, round(c.s*.78)); c.px, c.py = MID, SOLE; return c
+
+    def curls(x, y, rx, ry, a0, a1, n, r):
+        """가장자리에 몽글몽글한 털 뭉치"""
+        return [E(x+rx*math.cos(math.radians(a0+(a1-a0)*i/(n-1))), y+ry*math.sin(math.radians(a0+(a1-a0)*i/(n-1))), r, r) for i in range(n)]
+
+    def ear(c, x, y, d, swing=0.0, up=0.0, size=1.0):
+        """처진 귀. swing 바깥으로 벌어짐, up 들림"""
+        p = [(x, y), (x+d*(3.4+swing*.5), y+4-up*3), (x+d*(4.6+swing), y+10-up*9)]
+        m = c.shape(EAR, L(8.6*size, *p), *[E(p[2][0]+q*2.6*size, p[2][1]+2.6-abs(q)*.6-up, 2.9*size, 2.9*size) for q in (-1, 0, 1)])
+        c.fill(m & c.mask(L(4.2*size, (p[0][0]+d*1, p[0][1]+1), (p[1][0]+d*1.4, p[1][1]), (p[2][0]+d*1.4, p[2][1]-2))), EAR2)
+        c.pen([(p[1][0]-d*1.4, p[1][1]+2), (p[2][0]-d*1.8, p[2][1]+1)], '8f552c', .8); c.pen([(p[1][0]+d*1.8, p[1][1]+4), (p[2][0]+d*1, p[2][1]+1.6)], '8f552c', .7)
+
+    def eye(c, x, y, e, s=1, k=1.0):
+        if e in ('base', 'talk', 'smile', 'lick', 'tilt'):
+            c.fill(c.mask(E(x, y, 2.9*k, 3.3*k)), (44, 30, 40)); c.fill(c.mask(E(x-.9*k, y-1.2*k, 1.1*k, 1.2*k)), 'ffffff'); c.fill(c.mask(E(x+1.1*k, y+1.4*k, .6*k, .6*k)), 'c9b3c4')
+        elif e == 'beg':                                           # 불쌍한 척: 촉촉하고 큰 눈
+            c.fill(c.mask(E(x, y, 4*k, 4.4*k)), (44, 30, 40)); c.fill(c.mask(E(x-1.2*k, y-1.7*k, 1.6*k, 1.7*k)), 'ffffff'); c.fill(c.mask(E(x+1.4*k, y+1.2*k, 1*k, 1*k)), 'ffffff'); c.arc(x, y+1.6*k, 2.9*k, 2.2*k, 20, 160, '9fd3ea', 1.3)
+        elif e == 'spark': c.fill(c.mask(E(x, y, 3.9*k, 4.2*k)), (44, 30, 40)); star(c, x, y, 3.3*k, 'ffe27a')
+        elif e == 'love': heart(c, x, y, 4.6*k)
+        elif e == 'shock': c.shape('ffffff', E(x, y, 3.9*k, 4.4*k)); c.fill(c.mask(E(x, y, 1.1*k, 1.3*k)), INK)
+        elif e == 'dizzy': swirl(c, x, y, 4.2*k, turn=x)
+        elif e in ('grin', 'eat'): c.arc(x, y+1.4*k, 3*k, 3*k, 200, 340, INK, 1.3)
+        elif e in ('blink', 'sleep', 'bliss'): c.arc(x, y-.8*k, 2.9*k, 1.9*k, 10, 170, INK, 1.2)
+        elif e == 'pout': c.fill(c.mask(E(x, y+.6, 2.1*k, 2.2*k)), (44, 30, 40)); c.pen([(x-3.4*k, y-2.2*k-s*1), (x+3.4*k, y-2.2*k+s*1)], INK, 1.3)
+        elif e == 'side': c.shape('ffffff', E(x, y, 3.2*k, 3.3*k)); c.fill(c.mask(E(x+1.5*k, y+.3, 1.6*k, 2*k)), INK)
+
+    def snout(c, x, y, e, k=1.0):
+        """코와 입. (x, y)는 코 중심"""
+        c.shape((58, 40, 48), E(x, y, 3.1*k, 2.3*k), line=False); c.fill(c.mask(E(x-.9*k, y-.8*k, 1*k, .6*k)), 'cdbcc6')
+        m = y+3.4*k
+        if e in ('talk', 'spark', 'shock', 'love'):
+            g = {'talk': 1.0, 'spark': 1.15, 'shock': .8, 'love': 1.0}[e]; q = c.shape(MOUTH, E(x, m+2.2*k*g, 3.4*k*g, 3.5*k*g)); c.fill(q & c.mask(E(x, m+4.2*k*g, 2.5*k*g, 2*k*g)), TONGUE)
+        elif e in ('smile', 'grin', 'tilt', 'bliss'):
+            for d in (-1, 1): c.arc(x+d*2.5*k, m-1.3*k, 2.5*k, 2.3*k, 10, 170, INK, 1.1)
+            if e != 'tilt':
+                q = c.shape(TONGUE, R(x-1.9*k, m+.6*k, 3.8*k, 5.4*k, 1.9*k)); c.pen([(x, m+1.8*k), (x, m+4*k)], 'd9736f', .8)
+        elif e == 'lick': c.arc(x, m-1.4*k, 4.4*k, 2.6*k, 15, 165, INK, 1.1); c.shape(TONGUE, P((x+1.2*k, m), (x+4.8*k, m-.6*k), (x+5.8*k, m-3.6*k), (x+3.4*k, m-3.4*k)))
+        elif e == 'eat': c.arc(x, m+.4*k, 2.2*k, 1.5*k, -100, 260, INK, 1.1)
+        elif e == 'pout': c.arc(x, m+2.6*k, 2.9*k, 2.2*k, 205, 335, INK, 1.2)
+        elif e == 'sleep': c.arc(x, m-1.2*k, 3*k, 1.8*k, 20, 160, INK, 1.1)
+        elif e == 'beg': c.pen([(x-2.8*k, m+1), (x-1.2*k, m-.1), (x, m+.9), (x+1.2*k, m-.1), (x+2.8*k, m+1)], INK, 1.1)
+        else:
+            for d in (-1, 1): c.arc(x+d*2.1*k, m-1.3*k, 2.1*k, 1.9*k, 10, 170, INK, 1.1)
+
+    def head(c, x, y, e='base', swing=0.0, up=0.0, tilt=0.0, wet=False, hood=False, cheek=True):
+        """앞에서 본 머리. tilt는 갸우뚱(도)"""
+        keep = (c.sq,); th = math.radians(tilt); old = c.pt; sq0 = c.sq
+        if tilt:
+            def turn(px, py): dx, dy = px-x, py-(y+8); return x+dx*math.cos(th)-dy*math.sin(th), y+8+dx*math.sin(th)+dy*math.cos(th)
+            c.sq = lambda px, py: sq0(*turn(px, py))
+        if hood: c.shape(COAT, E(x, y-1.5, 18.4, 17.2), *([] if wet else []))
+        top = [] if wet else [E(x+q*4.6, y-12.4+abs(q)*1.1, 3.6, 3.8) for q in (-1.4, -.4, .6, 1.5)]
+        m = c.shape(FUR, E(x, y-1, 15.6, 13.2), E(x, y+4, 14.6, 10.4), *top)
+        c.fill(m & c.mask(E(x-7.6, y-4.6, 6, 6.6), E(x+7.6, y-4.6, 6, 6.6)), 'f0bb7c')                         # 눈두덩의 밝은 털
+        c.fill(m & c.mask(P((x-2.2, y-17), (x+2.2, y-17), (x+1.7, y-6), (x, y-1.4), (x-1.7, y-6)), E(x, y-12.5, 3, 4)), CHEST)     # 이마의 흰 줄
+        c.fill(m & c.mask(E(x, y+7.2, 9.4, 6.8), E(x-6.6, y+8, 5, 4.6), E(x+6.6, y+8, 5, 4.6)), CREAM)
+        if e != 'shock':
+            for d in (-1, 1): c.fill(m & c.mask(E(x+d*7, y-6.4-(1.6 if e in ('spark', 'love') else 0), 1.9, 1.1)), CREAM)
+        for d, a in ((-1, (-9.6, -11)), (1, (9.6, -11))): c.pen([(x+a[0], y+a[1]), (x+a[0]+d*2.4, y+a[1]+2.6)], DEEP, .9)
+        if cheek and e not in ('shock',):
+            for d in (-1, 1): c.fill(m & c.mask(E(x+d*10.4, y+4.4, 2.9 if e != 'pout' else 3.6, 1.9 if e != 'pout' else 2.6)), 'f2958a')
+        for i, d in enumerate((-1, 1)): eye(c, x+d*6.7, y-.6, e, 1 if i == 0 else -1)
+        snout(c, x, y+4, e)
+        if e == 'beg':
+            for d in (-1, 1): c.pen([(x+d*4.2, y-8.6), (x+d*8.8, y-6.6)], DEEP, 1.2)
+        if e == 'shock': drop(c, x-17, y-3, .9)
+        for d in (-1, 1): ear(c, x+d*13.2, y-6.6, d, swing, up, .92 if wet else 1)
+        if hood: c.arc(x, y-1.5, 17.6, 16.4, 200, 340, COAT2, 1.6); [c.shape(COAT, E(x+d*11, y-15, 3.6, 3.4)) for d in (-1, 1)]
+        c.sq = sq0
+
+    def collar(c, x, y, w=8, tag=True):
+        c.shape(COLLAR, R(x-w, y-1.8, w*2, 3.7, 1.8))
+        if tag: c.shape(TAG, E(x, y+3.2, 2.2, 2.3))
+
+    def paw(c, x, y, k=1.0, col=CREAM):
+        c.shape(col, E(x, y, 3.9*k, 2.9*k)); [c.pen([(x+d*1.3*k, y+.4), (x+d*1.3*k, y+2*k)], 'c9a28a', .8) for d in (-1, 1)]
+
+    def tail(c, x, y, w, d=1, k=1.0):
+        """w -1~1로 살랑살랑"""
+        a, b = (x+d*(6+w*2)*k, y-4*k), (x+d*(9+w*5)*k, y-(11-abs(w)*2)*k)
+        c.shape(FUR, L(5.4*k, (x, y), a, b), E(b[0], b[1], 3.6*k, 3.8*k)); c.fill(c.mask(E(b[0]+d*.6, b[1]-1.4*k, 2*k, 2*k)), CREAM)
+
+    def sit(e='base', wag=0.0, bob=0.0, tilt=0.0, paws='down', swing=0.0, up=0.0, coat=False, wet=False, held=None):
+        c = new(); x, S = MID, SOLE; hy = 24+bob
+        if not wet: tail(c, x+11, S-7, wag)
+        for d in (-1, 1): c.shape(FUR, E(x+d*9.4, S-6, 6.4, 6.6)); paw(c, x+d*11.6, S-2.4, 1.02)
+        b = c.shape(COAT if coat else FUR, E(x, S-11, 10.6, 11.4)); c.wash(b, 5, 14, 5)
+        if not coat: c.fill(b & c.mask(E(x, S-13, 6.4, 9.4), *([] if wet else curls(x, S-13, 6, 9, 60, 120, 3, 2))), CHEST); [c.pen([(x+q, S-15+abs(q)), (x+q*.7, S-12+abs(q))], 'e3d3bf', .8) for q in (-2.4, 0, 2.4)]
+        else: c.pen([(x, S-20), (x, S-1)], COAT2, 1.4); [c.shape('fffaf0', E(x-2.6, S-q, 1.1, 1.1), line=False) for q in (15, 9)]
+        for d in (-1, 1):
+            if paws == 'up' and d == 1: continue
+            if paws == 'both': continue
+            c.shape(COAT if coat else FUR, L(5.4, (x+d*4.4, S-10), (x+d*4.6, S-4))); paw(c, x+d*4.7, S-2.2, .92)
+        if not wet: collar(c, x, S-20.4+bob*.6, 8.4, not coat)
+        head(c, x, hy, e, swing, up, tilt, wet, coat)
+        if paws == 'up': c.shape(FUR, L(5.4, (x+7, S-14), (x+13, S-19+bob))); paw(c, x+14.6, S-21+bob, .95)
+        if paws == 'both': [(c.shape(FUR, L(5.2, (x+d*5, S-13), (x+d*7, S-17+bob))), paw(c, x+d*7.4, S-18.4+bob, .9)) for d in (-1, 1)]
+        if held: held(c, x, hy+11)
+        return c
+
+    def side_head(c, x, y, e='base', lag=0.0, up=0.0, hood=False, wet=False):
+        """오른쪽을 보는 머리"""
+        if hood: c.shape(COAT, E(x-1.6, y-1.4, 15.4, 15))
+        top = [E(x+q*4.4-2, y-10.6+abs(q)*1, 3.4, 3.5) for q in (-1.3, -.3, .7, 1.5)]
+        m = c.shape(FUR, E(x, y, 13, 11.8), E(x+9, y+4.6, 8, 6), *top)
+        c.fill(m & c.mask(E(x+10.6, y+5.6, 8.4, 5.6), E(x+4, y+8, 6, 4)), CREAM); c.fill(m & c.mask(E(x+8.6, y-9.6, 3.6, 4.4), P((x+6, y-12), (x+12.4, y-9), (x+11.6, y-.6), (x+9.4, y-1))), CHEST)
+        c.fill(m & c.mask(E(x+3.8, y-6.6, 2, 1.1)), CREAM); c.fill(m & c.mask(E(x-.4, y+5, 3, 2)), 'f2958a')
+        eye(c, x+4.6, y-1, e if e != 'beg' else 'beg', 1, .95); nx = x+15.6; c.shape((58, 40, 48), E(nx, y+2, 2.7, 2.3), line=False); c.fill(c.mask(E(nx-.4, y+1.2, .9, .6)), 'cdbcc6')
+        if e in ('talk', 'spark', 'shock', 'love'): q = c.shape(MOUTH, P((x+6.4, y+7), (x+14.6, y+7.2), (x+11.4, y+12.4), (x+7.4, y+11))); c.fill(q & c.mask(E(x+9.6, y+11, 3, 1.8)), TONGUE)
+        elif e in ('smile', 'grin'): c.arc(x+9.8, y+5.4, 4.6, 3, 20, 165, INK, 1.1); c.shape(TONGUE, L(3.6, (x+10.6, y+8.6), (x+9.8-lag*.5, y+12.6)))
+        elif e == 'pout': c.arc(x+10.4, y+10, 3.4, 2.2, 200, 330, INK, 1.1)
+        else: c.arc(x+10.4, y+5.6, 4, 2.6, 25, 160, INK, 1.1)
+        if e == 'shock': drop(c, x-4, y-13, .9)
+        ex = x-6.4; p = [(ex, y-6), (ex-1.8-lag*.5, y-up*3), (ex-2-lag*1.4, y+6.6-up*9)]
+        q = c.shape(EAR, L(9.4, *p), *[E(p[2][0]+k*2.7, p[2][1]+2.6-abs(k)*.6, 3, 3) for k in (-1, 0, 1)]); c.fill(q & c.mask(L(4.4, (ex-1, y-5), (p[1][0]-1.4, p[1][1]), (p[2][0]-1.4, p[2][1]-2))), EAR2); c.pen([(p[1][0]+1.6, p[1][1]+2), (p[2][0]+1.6, p[2][1]+1)], '8f552c', .8)
+        if hood: c.shape(COAT, E(x-3, y-14.6, 3.6, 3.4))
+
+    def leg(c, x, y, fx, fy, back=False, coat=False):
+        c.shape('d4934f' if back else FUR, L(5.2, (x, y), ((x+fx)/2+(1.2 if back else .6), (y+fy)/2), (fx, fy-2.6))); c.shape('eccf9f' if back else CREAM, E(fx+1, fy-2, 3.7, 2.4))
+
+    def side(kind, i=0, e='base', coat=False, held=None, collar_=True):
+        """옆모습. walk 8장, run 6장, stand, sniff, bow, flop, pee, drag"""
+        c = new(); S = SOLE; x = 33
+        if kind == 'walk': ph = i*math.tau/8; a = [6.2*math.sin(ph), 6.2*math.sin(ph+math.pi), 6.2*math.sin(ph+math.pi*.55), 6.2*math.sin(ph+math.pi*1.55)]; l = [max(0, 3.4*math.cos(ph+q)) for q in (0, math.pi, math.pi*.55, math.pi*1.55)]; b = -1.2*abs(math.sin(ph)); lag = 1.6*math.sin(ph*2-.8); w = .6*math.sin(ph*2)
+        elif kind == 'run': ph = i*math.tau/6; g = 11*math.sin(ph); a = [-g, -g*.82, g, g*.82]; l = [max(0, 4.5*math.cos(ph+.4))]*2+[max(0, -4.5*math.cos(ph+.4))]*2; b = -4.2*abs(math.cos(ph)); lag = 5+2.4*math.sin(ph-.7); w = .2
+        else: a = [0]*4; l = [0]*4; b = 0; lag = 0; w = [0, .8, -.6][i % 3]
+        top = S-21+b; body = R(x-15, top, 33, 14.6, 7.2)
+        if kind == 'flop':                                         # 배 깔고 납작. 안 간다!
+            for d in (0, 1): c.shape('d4934f' if d == 0 else FUR, L(5, (x-10, S-5), (x-21+d*2, S-2.6-(1-d)*1.4)))
+            m = c.shape(FUR, R(x-17, S-13, 36, 12.4, 6)); c.fill(m & c.mask(R(x-14, S-4.6, 30, 6, 2)), CREAM); tail(c, x-15, S-9, [-.4, .5][i % 2], -1, .9)
+            c.shape(FUR, L(5, (x+12, S-3.4), (x+24, S-2.8))); paw(c, x+26, S-2.6, .9); collar(c, x+13, S-12, 4, False); side_head(c, x+18, S-12.6, e, -1); return c
+        if kind == 'bow':                                          # 놀자! 엉덩이만 번쩍
+            tail(c, x-13, S-19, [-.9, .9][i % 2], -1); [leg(c, x-10+d*3, S-14, x-11+d*4, S, d == 0) for d in (0, 1)]
+            m = c.shape(FUR, L(14, (x-8, S-14), (x+9, S-9))); c.fill(m & c.mask(L(4, (x-4, S-7.4), (x+12, S-3))), CREAM); [c.shape(FUR if d else 'd4934f', L(4.8, (x+11, S-5), (x+22+d*2, S-2.4))) for d in (0, 1)]; paw(c, x+25, S-2.4, .85); side_head(c, x+17, S-17, e, -2); return c
+        if kind == 'pee':                                          # 전봇대 앞에서 한쪽 다리 번쩍
+            leg(c, x-9, S-12, x-10, S, True); c.shape(FUR, L(5.6, (x-10, S-12), (x-19, S-10), (x-26, S-14))); paw(c, x-27, S-15, .9); c.shape(FUR, L(5.2, (x-12, S-20), (x-14, S-27), (x-11, S-33)), E(x-11, S-34, 3.4, 3.6))
+        else:
+            tail(c, x-13.5, top+4, w if kind != 'run' else -.7, -1)
+            leg(c, x-9.5, S-10+b, x-9.5+a[1], S-l[1], True); leg(c, x+11, S-10+b, x+11+a[3], S-l[3], True)
+        if kind == 'pee': leg(c, x+9, S-10, x+8, S, True)
+        m = c.shape(COAT if coat else FUR, body, *([] if coat else curls(x+1, top+13.4, 13, 1.6, 0, 180, 6, 2.1))); c.wash(m, 7, 15, 5)
+        if not coat: c.fill(m & c.mask(R(x-10, top+11.6, 24, 7, 3)), CREAM); c.fill(m & c.mask(E(x+17, top+8, 5.4, 8)), CHEST)
+        else: c.pen([(x-14, top+10.4), (x+17, top+10.4)], COAT2, 1.4); c.shape('fffaf0', E(x-5, top+5, 1.2, 1.2), line=False); c.shape('fffaf0', E(x+4, top+5, 1.2, 1.2), line=False)
+        if kind == 'pee': leg(c, x+12.4, S-10, x+12.6, S)
+        else: leg(c, x-7, S-10+b, x-7+a[0], S-l[0]); leg(c, x+13.4, S-10+b, x+13.4+a[2], S-l[2])
+        hx, hy = {'sniff': (x+22, S-15-[0, 1.5][i % 2])}.get(kind, (x+18, top-6.4+(.5*lag if kind == 'walk' else 0)))
+        if kind == 'sniff': c.shape(FUR, L(10, (x+13, top+5), (x+20, S-14)))
+        if collar_: collar(c, x+14.6, top+3.6 if kind != 'sniff' else top+5, 4.4, False); c.shape(TAG, E(x+16, top+7.6 if kind != 'sniff' else top+9, 2, 2.1))
+        side_head(c, hx, hy, e, lag, .35 if kind == 'run' else 0, coat)
+        if held: held(c, hx+13, hy+8)
+        return c
+
+    def back(i, stand=False, coat=False):
+        """뒷모습 걷기 4장"""
+        c = new(); x, S = MID, SOLE; ph = i*math.pi/2; s = 0 if stand else math.sin(ph); b = -1.4*abs(s)
+        for d in (-1, 1): c.shape(FUR, L(5.6, (x+d*5.4, S-9), (x+d*5.8, S-3-max(0, d*s)*3))); c.shape(CREAM, E(x+d*5.8, S-2.2-max(0, d*s)*3, 3.6, 2.4))
+        m = c.shape(EAR, *[L(8.6, (x+d*13, 18+b), (x+d*16.4, 23+b), (x+d*17, 30+b+s*d)) for d in (-1, 1)]); c.shape(FUR, E(x, 22+b, 15, 13), *[E(x+q*4.6, 10.6+b+abs(q), 3.6, 3.8) for q in (-1.4, -.4, .6, 1.5)]); c.fill(c.mask(E(x, 11+b, 2.4, 3.4)), CHEST)
+        if coat: c.shape(COAT, E(x, 20+b, 17, 15)); [c.shape(COAT, E(x+d*11, 7+b, 3.6, 3.4)) for d in (-1, 1)]
+        q = c.shape(COAT if coat else FUR, E(x, S-15+b, 11.4, 11.6)); c.wash(q, 9, 14, 5); collar(c, x, S-25+b, 7.6, False); a = math.sin(ph*1+.6)*6; c.shape(FUR, L(5.2, (x, S-13+b), (x+a*.6, S-19+b), (x+a, S-24+b)), E(x+a, S-25+b, 3.4, 3.6)); c.fill(c.mask(E(x+a, S-26+b, 2, 2)), CREAM); return c
+
+    def front(i, e='base', coat=False):
+        """앞모습 걷기 4장"""
+        c = new(); x, S = MID, SOLE; ph = i*math.pi/2; s = math.sin(ph); b = -1.6*abs(s); tail(c, x+7, S-14, s, 1, .8)
+        for d in (-1, 1): c.shape('d4934f', L(5, (x+d*6.4, S-10), (x+d*7, S-4-max(0, -d*s)*2)))
+        m = c.shape(COAT if coat else FUR, E(x, S-14+b, 10.4, 9.6)); 
+        if not coat: c.fill(m & c.mask(E(x, S-15+b, 6, 8.4)), CHEST)
+        for d in (-1, 1): f = S-2.2-max(0, d*s)*4; c.shape(COAT if coat else FUR, L(5.4, (x+d*4.6, S-10+b), (x+d*4.8, f-1.8))); paw(c, x+d*4.8, f, .92)
+        collar(c, x, S-22+b, 8, not coat); head(c, x+s*.8, 23.6+b, e, 1.2*abs(s), 0, s*3, False, coat); return c
+
+    def belly(i, e='bliss'):
+        """벌러덩 배 보이기"""
+        c = new(); x, S = 29, SOLE; k = [0, 1, -1][i % 3]; tail(c, x-15, S-8, k*.7, -1, .8)
+        m = c.shape(FUR, E(x-3, S-10, 19, 10)); c.fill(m & c.mask(E(x-3, S-13.4, 14.6, 6.8)), CHEST); [c.fill(c.mask(E(x+q, S-15, .9, .7)), 'f2b5a6') for q in (-9, -2)]
+        for q, d, r in ((-13, -1, 0), (-7, 1, 1), (5, -1, 1), (11, 1, 0)): f = (x+q+k*d*2.4, S-25+(2 if r else 0)-k*d*1.6); c.shape(FUR if r else 'd4934f', L(5, (x+q, S-14), f)); c.shape(CREAM, E(f[0], f[1]-1.4, 3.4, 3)); c.shape('ef9a94', E(f[0], f[1]-1.4, 1.4, 1.2), line=False)
+        collar(c, x+17, S-12, 3.8, False); head(c, x+24, S-16, e, .6, .2, 66+k*4); return c
+
+    def curl(i):
+        """동그랗게 말고 자기"""
+        c = new(); x, S = MID, SOLE; b = [0, -.9][i % 2]; m = c.shape(FUR, E(x-1, S-10+b*.5, 20, 10.4-b*.5), *curls(x-1, S-10, 17.6, 9, 200, 330, 7, 3.4)); c.wash(m, 11, 15, 5); c.fill(m & c.mask(E(x+3, S-4, 13, 3.4)), CREAM); c.pen([(x-15, S-6), (x-10, S-12), (x-3, S-14)], DEEP, 1)
+        c.shape(FUR, L(6, (x-17, S-5), (x-8, S-2.8), (x+3, S-3))); c.shape(CREAM, E(x+4, S-3.4, 4, 3)); head(c, x+9, S-14.6+b, 'sleep', .6, 0, 7); return c
+
+    def bath(i, e):
+        """대야 속 거품 토비(아래쪽은 대야가 가린다)"""
+        c = sit(e, 0, [0, 1][i % 2], 0, 'both', wet=True); x = MID
+        m = c.shape('ffffff', *[E(x+q, 11+abs(q)*.4, r, r*.9) for q, r in ((-7, 4.4), (0, 5.4), (7, 4.2))], E(x+1, 5.4, 3, 2.8)); c.fill(m & c.mask(E(x-2, 9.6, 2.2, 1.8), E(x+6, 10.6, 1.4, 1.2)), 'dff1f8'); m = c.shape('ffffff', *[E(x+q, SOLE-13+(k % 2)*3, 4.8, 4.6) for k, q in enumerate((-13, -7, 0, 7, 13))]); c.fill(m & c.mask(*[E(x+q, SOLE-14, 1.8, 1.5) for q in (-12, 1, 12)]), 'dff1f8'); return c
+
+    def shake(i):
+        c = new(); x, S = MID, SOLE; d = [-1, 1][i % 2]
+        for q in (-1, 1): c.shape(FUR, L(5.4, (x+q*6, S-9), (x+q*8, S-3))); paw(c, x+q*8, S-2.2, .9)
+        m = c.shape(FUR, E(x+d*1.6, S-15, 11.6, 10.6), *curls(x+d*1.6, S-15, 11, 10, 0, 330, 12, 2.4)); c.fill(m & c.mask(E(x+d*1.6, S-15, 6, 8)), CHEST); head(c, x-d*2, 24, 'dizzy' if i > 1 else 'blink', 7, .9, d*13); return c
+
+    def fluffy(i):
+        """빗질하고 나면 몽글몽글 솜뭉치"""
+        c = new(); x, S = MID, SOLE; tail(c, x+15, S-8, [-.6, .7][i % 2], 1, 1.1); m = c.shape(FUR, E(x, S-13, 15, 13), *curls(x, S-13, 15, 12, 0, 338, 16, 3.6)); c.fill(m & c.mask(E(x, S-12, 9, 10), *curls(x, S-12, 8, 9, 30, 150, 6, 2.6)), CHEST)
+        for d in (-1, 1): paw(c, x+d*5, S-2.2, 1)
+        c.shape(FUR, *curls(x, 23, 15.6, 13.4, 150, 390, 15, 3.8), E(x, 23, 15, 13)); head(c, x, 23, 'grin', 1.4, .1); star(c, x+20, 9, 3.4, 'ffe27a'); star(c, x-21, 15, 2.4, 'fffaf0'); return c
+
+    def sock(c, x, y): m = c.shape('e8566c', L(5.4, (x, y), (x+1, y+7), (x+6, y+9))); c.fill(m & c.mask(R(x-4, y-3, 9, 2.6)), 'fffaf0'); c.fill(m & c.mask(E(x+7, y+9.6, 2.6, 2.6)), 'fffaf0')
+    def ball(c, x, y): m = c.shape('c3e05a', E(x+1, y+2, 4.8, 4.8)); c.arc(x-3, y+2, 4.2, 4.6, -50, 50, 'fffaf0', 1.1); c.arc(x+5, y+2, 4.2, 4.6, 130, 230, 'fffaf0', 1.1)
+    def lead_(c, x, y): c.pen([(x-7, y+1), (x-10, y+9), (x-4, y+13), (x+4, y+12), (x+10, y+6), (x+7, y)], 'd9584e', 2.6); c.shape('d9584e', E(x+11, y+8, 3.4, 4.2)); c.fill(c.mask(E(x+11, y+8, 1.5, 2.2)), CREAM)
+    def fishy(c, x, y): c.shape('d98b3f', E(x+4, y, 7, 4.4), P((x-2, y), (x-7, y-4), (x-7, y+4))); c.fill(c.mask(E(x+5, y-1.4, 4.4, 1.6)), 'efb163'); c.fill(c.mask(E(x+8, y-.6, .9, .9)), INK)
+
+    FACES = ['base', 'smile', 'blink', 'love', 'spark', 'beg', 'talk', 'sleep', 'shock', 'pout', 'lick', 'grin']
+    def poses():
+        """이름: 그림들. toby.gd는 이름으로만 고른다"""
+        o = {'sit_'+e: [sit(e, w, 0, 0, 'down', .6 if e in ('shock', 'spark') else 0, .5 if e == 'shock' else 0) for w in ((-.8, .8) if e in ('smile', 'love', 'spark', 'grin', 'base', 'talk', 'lick') else (0,))] for e in FACES}
+        o['sit_pant'] = [sit('smile', w, b) for w, b in ((-.6, 0), (.6, .8))]; o['tilt'] = [sit('tilt', .2, 0, q, swing=1) for q in (-13, 13)]
+        o['paw'] = [sit(e, w, b, 0, 'up') for e, w, b in (('smile', -.8, 0), ('smile', .8, -1))]; o['stand2'] = [sit('spark', w, b, 0, 'both', 1) for w, b in ((-.9, 0), (.9, -2))]
+        o['walk'] = [side('walk', i, 'smile') for i in range(8)]; o['run'] = [side('run', i, 'grin') for i in range(6)]; o['stand'] = [side('stand', i, 'base') for i in range(3)]; o['stand_talk'] = [side('stand', i, 'talk') for i in (1, 2)]
+        o['back'] = [back(i) for i in range(4)]; o['front'] = [front(i, 'smile') for i in range(4)]
+        o['sniff'] = [side('sniff', i, 'blink') for i in range(2)]; o['bow'] = [side('bow', i, 'spark') for i in range(2)]; o['flop'] = [side('flop', i, e) for i, e in ((0, 'pout'), (1, 'pout'))]; o['flat'] = [side('flop', i, 'smile') for i in range(2)]; o['flop_talk'] = [side('flop', 0, 'talk')]; o['pee'] = [side('pee', 0, 'grin')]
+        o['belly'] = [belly(i, 'bliss') for i in range(3)]; o['curl'] = [curl(i) for i in range(2)]; o['bath'] = [bath(i, e) for i, e in ((0, 'pout'), (1, 'pout'), (0, 'bliss'), (1, 'bliss'))]; o['shake'] = [shake(i) for i in range(4)]; o['fluffy'] = [fluffy(i) for i in range(2)]
+        o['sock'] = [side('run', i, 'grin', held=sock) for i in (0, 1, 2, 3, 4, 5)]; o['ball'] = [side('walk', i, 'grin', held=ball) for i in range(0, 8, 2)]; o['leash'] = [sit('spark', w, 0, held=lead_) for w in (-.9, .9)]; o['fish'] = [side('walk', i, 'grin', held=fishy) for i in range(0, 8, 2)]
+        o['coat_sit'] = [sit('smile', 0, 0, 0, coat=True), sit('talk', 0, 0, 0, coat=True)]; o['coat_walk'] = [side('walk', i, 'smile', True) for i in range(8)]; o['coat_back'] = [back(i, False, True) for i in range(4)]; o['coat_front'] = [front(i, 'smile', True) for i in range(4)]
+        return o
+
+    def goods():
+        """토비 살림살이와 둘이 사는 흔적. 아래쪽 가운데가 자리"""
+        o = {}
+        def n(k, w, h): c = Cel(w*PD*OS, h*PD*OS, PD*OS); c.lw = max(1, round(c.s*.78)); o[k] = c; return c
+        c = n('bowl', 34, 18); c.shape('5f9bcb', P((4, 6), (28, 6), (31, 15), (1, 15))); c.shape('b98350', E(16, 6, 12, 3.4)); [c.fill(c.mask(E(q, 5.4+(q % 3)*.4, 1.6, 1.1)), 'd9a470') for q in (8, 12, 16, 20, 24)]; heart(c, 16, 11.4, 2.2, 'fffaf0')
+        c = n('bed', 74, 32); c.shape('e8877a', E(36, 19, 33, 11)); m = c.shape('fbeef0', E(36, 15, 25, 7)); c.fill(m & c.mask(E(30, 14, 13, 3.6)), 'fffaf0'); c.shape('f09a8c', P(*[(36+33*math.cos(a), 19+11*math.sin(a)) for a in np.linspace(math.pi, 0, 18)], *[(36+25*math.cos(a), 17+7*math.sin(a)) for a in np.linspace(0, math.pi, 18)])); [c.pen([(q, 25), (q+1, 28.6)], 'c96a60', .9) for q in (16, 28, 40, 52)]
+        c = n('ball', 13, 13); c.shape('c3e05a', E(6, 6.4, 5, 5)); c.arc(1.6, 6.4, 4.4, 4.8, -50, 50, 'fffaf0', 1.1); c.arc(10.4, 6.4, 4.4, 4.8, 130, 230, 'fffaf0', 1.1)
+        c = n('bone', 24, 12); c.shape('fff3dc', R(5, 3.6, 13, 4.4, 1), *[E(q, y, 2.7, 2.6) for q in (4.6, 18.4) for y in (3.6, 7.8)])
+        c = n('treat', 14, 14); c.shape('d9904a', R(2.6, 4.6, 8.6, 4.8, 2.2)); c.pen([(5.6, 5.6), (5, 8.4)], 'b5702f', .9); c.pen([(8.4, 5.6), (7.8, 8.4)], 'b5702f', .9)
+        c = n('sock', 16, 16); sock(c, 5, 4)
+        c = n('duck', 18, 17); c.shape('ffd64f', E(8.6, 11, 6.8, 4.6), E(11, 5.6, 3.8, 3.7)); c.shape('f2903e', P((14, 5), (17, 6.2), (14, 7.4))); c.fill(c.mask(E(11.8, 5, .8, .9)), INK)
+        c = n('shoes', 66, 15)
+        for i, (x, k, a) in enumerate(((3, 11, 'fffaf0'), (15, 11, 'fffaf0'), (30, 10, 'd9584e'), (41, 10, 'd9584e'))): m = c.shape(a, R(x, 5, k, 8, 3.6), R(x+1, 2.4, k*.62, 7, 2.4)); c.fill(m & c.mask(R(x-1, 10.6, k+2, 3)), 'b9c4d6' if i < 2 else 'fbf3e2'); c.pen([(x+3, 5), (x+6, 5.6)], 'b9a99a', .9)
+        [c.shape(COAT, R(q, 7.2, 5.4, 6, 2)) for q in (54, 60)]
+        c = n('scribble', 46, 34); c.pen([(6, 26), (6, 14), (9, 10), (13, 14), (13, 26)], 'e8877a', 1.1); c.arc(20, 19, 5, 5, 0, 360, 'dd7f3e', 1.2); [c.pen([(20+6*math.cos(a), 19+6*math.sin(a)), (20+8.4*math.cos(a), 19+8.4*math.sin(a))], 'dd7f3e', 1) for a in np.arange(0, 6.2, .7)]; c.arc(35, 21, 4.4, 4, 0, 360, '7fae90', 1.2); c.pen([(33, 17), (32.6, 9)], '7fae90', 1.2); c.pen([(37, 17), (37.4, 9)], '7fae90', 1.2); c.pen([(4, 30), (42, 30)], 'c9a97f', 1.1); heart(c, 28, 10, 2.4, 'ee7f92')
+        c = n('grow', 18, 60); c.pen([(5, 3), (5, 57)], 'b3835c', 1.3); [c.pen([(5, y), (12 if y % 2 else 10, y)], 'b3835c', 1.1) for y in range(6, 58, 5)]; c.pen([(3, 41), (15, 41)], 'e0524e', 1.4); heart(c, 14.4, 37, 1.8, 'e0524e')
+        c = n('magnet0', 9, 9); star(c, 4.4, 4.6, 3.8, 'ffd257'); c = n('magnet1', 9, 9); c.shape('d98b3f', E(3.8, 4.4, 3, 1.9), P((6, 4.4), (8, 2.6), (8, 6.2)))
+        c = n('photo', 15, 18); c.shape('fffdf6', R(1.6, 1.6, 11.4, 14, .6)); c.fill(c.mask(R(3, 3, 8.6, 8.4)), 'bfe0ee'); c.fill(c.mask(E(7.2, 8, 3.2, 3)), FUR); c.fill(c.mask(E(4.2, 8.6, 1.1, 2.2), E(10.2, 8.6, 1.1, 2.2)), EAR); [c.fill(c.mask(E(q, 7.4, .5, .6)), INK) for q in (6, 8.4)]; c.fill(c.mask(E(7.2, 9, .7, .5)), INK)
+        c = n('note', 13, 12); c.shape('ffe38a', R(1.6, 1.4, 9.6, 8.6, .4)); [c.pen([(3.4, y), (9.4-(y > 5)*2, y)], 'b98350', .8) for y in (3.8, 5.8, 7.8)]
+        c = n('mug', 14, 13); c.shape('e8877a', R(2, 3, 7.6, 8, 1.6)); c.arc(10, 6.6, 2.4, 2.4, -80, 80, INK, 1.1); c.fill(c.mask(E(5.8, 3.4, 3, .9)), '7d5a44')
+        c = n('hair', 15, 8); [c.arc(3+q*2.3, 5-(q % 2), 2, 2, 190+q*20, 330+q*20, 'd9a05f', .8) for q in range(5)]
+        c = n('steps', 14, 9); [c.fill(c.mask(E(x, y, 1.9, 1.6), *[E(x+d*1.7, y-2.3, .8, .9) for d in (-1, 0, 1)]), '9fb0cf') for x, y in ((3.6, 6.4), (10, 4.8))]
+        c = n('coat', 24, 28); c.shape(COAT, R(4, 8, 15, 17, 4), E(11.4, 7, 6, 5.4)); c.pen([(11.4, 11), (11.4, 24)], COAT2, 1.2); c.pen([(11.4, 2), (11.4, 0)], '8d959a', 1.6)
+        c = n('hand', 20, 14); c.shape('d9584e', E(9, 7, 6, 4.6)); c.fill(c.mask(E(9, 7, 3.2, 2)), '7d3a36')
+        c = n('comb', 22, 13); c.shape('8fc0a8', R(2, 2.4, 17, 4.4, 2)); [c.pen([(q, 7), (q, 10.4)], '8a6040', 1.1) for q in range(8, 19, 2)]
+        return o
+
+    def bake():
+        p = poses(); g = goods(); cells = [(k, i, c) for k, v in p.items() for i, c in enumerate(v)]; w, h = TW*PD, TH*PD; rows = math.ceil(len(cells)/COLS)
+        ims = {k: (lambda im: im.crop(im.getbbox()))(Image.fromarray(settle((c.finish(), c.a)[1], c.em))) for k, c in g.items()}
+        at = {}; x = 0; y = rows*h+4; tall = 0
+        for k, im in sorted(ims.items(), key=lambda q: -q[1].height):
+            if x+im.width+4 > w*COLS: x, y, tall = 0, y+tall+4, 0
+            at[k] = (x, y, im.width, im.height); x += im.width+4; tall = max(tall, im.height)
+        sheet = Image.new('RGBA', (w*COLS, y+tall+2)); go = {}
+        for n, (k, i, c) in enumerate(cells): sheet.paste(Image.fromarray(settle(c.finish())), (n % COLS*w, n//COLS*h)); go.setdefault(k, [n, 0])[1] += 1
+        for k, im in ims.items(): sheet.paste(im, at[k][:2])
+        sheet.save(os.path.join(OUT, 'toon', 'toby.png'), optimize=True)
+        with open(os.path.join(OUT, 'tobycells.gd'), 'w', encoding='utf8', newline='\n') as f:
+            f.write('# tools/cast.py toby가 만든다. 직접 고치지 않는다. GO는 [첫 칸, 장 수], AT은 살림살이 자리.\nconst COLS=%d\nconst GO={\n' % COLS+''.join(f'"{k}":[{a},{b}],\n' for k, (a, b) in go.items())+'}\nconst AT={\n'+''.join(f'"{k}":[{v[0]},{v[1]},{v[2]},{v[3]}],\n' for k, v in sorted(at.items()))+'}\n')
+        print('toby', sheet.size, len(cells), len(at))
+    bake()
+if __name__ == '__main__': toby() if sys.argv[1:] == ['toby'] else main()
