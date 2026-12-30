@@ -1002,7 +1002,6 @@ func update_street(dt):
 		return
 	var t=game.t
 	var p=game.state.pos
-	item.modulate=game.hero.modulate
 	if pos.distance_to(p)>460.: pos=p+Vector2(-40,6)
 	var gone=pos.distance_to(p)
 	if doing!="" and t>doing_until: finish()
@@ -1242,6 +1241,10 @@ func draw_street(on):
 	var sq=Vector2.ONE+(Vector2(.14,-.14)*exp(-4.*a)*cos(a*20) if a<1. else Vector2.ZERO)
 	sq+=Vector2(-.008,.014)*sin(game.t*4.4)
 	leash(on,k)
+	if on.SHADE>.02:
+		var go=Cell.GO[dressed(shown())]
+		var n_=go[0]+posmod(frame_of(dressed(shown()),go[1]),go[1])
+		on.drape(PIC,Rect2((-MID if face>0 else MID-TW)*k*SIZE,(-SOLE-hop)*k*SIZE,TW*k*SIZE,TH*k*SIZE),Rect2(n_%Cell.COLS*TW*PD,int(n_/Cell.COLS)*TH*PD,TW*PD,TH*PD),(TH-SOLE)*k*SIZE-2.,1.,1.,face<0)
 	var n=dressed(shown())
 	if hop>0.: on.t=game.t
 	paint(on,Vector2(0,-hop)*k,k,n,0,0.,Color.WHITE,sq,-1 if n!="coat_walk" or anim in ["walk","run"] else 0)

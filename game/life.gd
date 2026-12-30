@@ -350,7 +350,6 @@ func update(dt):
 		run_dance(dt)
 	bounce()
 	game.hero.sq=squash()
-	game.hero.modulate*=Color(1,1,1,1)
 	var full=int(glow*30)
 	if bloom.powder!=full or bloom.season!=game.weather.season:
 		bloom.powder=full
@@ -397,7 +396,6 @@ func walk_together(dt):
 		buddy.dash=false
 		buddy.umbrella=game.hero.umbrella
 		buddy.cold=game.hero.cold
-		buddy.modulate=game.hero.modulate
 		buddy.mood=-1
 		buddy.mirror=false
 		buddy.gaze=-1
@@ -434,7 +432,6 @@ func walk_together(dt):
 	buddy.t=t
 	buddy.cold=game.hero.cold
 	buddy.umbrella=game.hero.umbrella
-	buddy.modulate=game.hero.modulate
 	buddy.sq=Vector2.ONE
 	if t>buddy_until: buddy.mood=-1
 	# 주인공이 크게 놀라면 짝꿍은 한 박자 늦게 반응한다.

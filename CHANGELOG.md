@@ -193,3 +193,13 @@
 - street.gd: wetland 세 층, hang_mats, hang_on(). town.gd: laundry(), swing(). ink.gd: breeze_at(), steamy().
 - tools/scene.py: 음식 다시 그림(`python tools/scene.py food`), 앞쪽 가지(`… near`) → game/toon/near.png.
 - tests/route.gd: 우비, 웅덩이 남기, 느린 기기에서 꺼짐, 눈 발자국, 다시 마르기, 콩이 수다.
+
+## 2.7 빛, 하늘, 젖은 도로, 계절 옷 (2026-12-30)
+
+- 이유: 소유자가 그래픽 디테일 완전 업그레이드 14가지를 모두 승인했다. 이 버전은 1~5, 9, 11번.
+- ink.gd: drape() 모양 그대로의 그림자(SUN, SHADE는 street.gd update_light가 정한다), heaven() 하늘, dress_step() 계절 옷 판 바꾸기. CAST, MOVE, BUST, CAST2는 이제 상수가 아니라 지금 입은 한 벌만 담는 변수다.
+- weather.gd: TONES와 GRADE 시간별 색(맑은 날은 plain, 젖은 날은 floor_pass), 젖은 도로, light_people() 밤 불빛. street.gd의 pencil 셰이더에 테두리 빛.
+- 젖은 도로와 웅덩이는 바닥 층이 화면 투명도를 낮춰 표시한다(wetroad .8, puddles .35). 예전의 차·인물 가림 계산(mask_actors, dress)은 없앴다.
+- tools/cast.py: SEASON, straw, muffler, quilt, strokes. `python tools/cast.py all`이 세 벌을 모두 굽는다(약 2분). tools/scene.py sky.
+- 새 그림: cast_s/_w, move_s/_w, bust_s/_w, cast2_s/_w, sky.png.
+- tests/route.gd: 계절 옷과 집 안 옷, 판 크기 확인.

@@ -41,7 +41,11 @@ func detail(id,x,y,h):
 func prop(id,x,y,h):
 	sized("prop%d"%id,x,y,h)
 
+const CASTERS=["tree","npc","walker","actor","ladies","keeper","worker","thing","lamp","cart","detail","car","hero","toby","stairs","cat","post","sign"]
+# 주인공 그림자는 animal()이 따로 그린다
+func kind_casts(): return kind!="hero"
 func _draw():
+	casts=kind in CASTERS and not hall
 	match kind:
 		"sky":
 			for i in range(-2,3):
@@ -148,6 +152,7 @@ func _draw():
 			else: strip(8+int(t*.8)%2,10,72)
 		"cat":
 			oval(0,0,18,4,"493b533d")
+			drape(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2(4*CW*HD,13*CH*HD,48*HD,40*HD))
 			var nap=fposmod(t,5.)
 			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+({"belly":3,"startle":4}.get(act,5) if act_until>t else (2 if nap>4.7 else int(t*2)%2)))*CW*HD,13*CH*HD,48*HD,40*HD))
 		"actor":
@@ -187,6 +192,7 @@ func _draw():
 		"bird": bird()
 		"tracks": data[0].draw_tracks(self)
 		"puddles": data[0].draw_puddles(self)
+		"wetroad": draw_rect(Rect2(-2205,-112-position.y,4410,224),Color(1,1,1,.8))
 		"snowfield": draw_rect(Rect2(-2205,-24,4410,2730),Color.WHITE)
 		"laundry": laundry(data[0])
 		"swing": swing(data[0])
@@ -602,7 +608,8 @@ func shop(_title,j):
 	var h=f[3]
 	var a=w*.46
 	var dx=sun*78
-	poly([-a,0,a,0,a+dx,26,-a+dx,26],"64576b32")
+	var low=18.+46.*SUN.y
+	poly([-a,0,a,0,a+dx,low,-a+dx,low],Color(.17,.11,.27,.06+SHADE*.8).to_html())
 	oval(0,0,a,8,"59465435")
 	cell("shop%d"%j,0,0)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
@@ -687,7 +694,9 @@ func station(n):
 const LEAF=[["ffc9d6","cdeb9f"],["a5d68c","92c99a"],["ffe07a","ffb978"],["ffffff","ffffff"]]
 func leafy(id,x,y,h,tint):
 	var r=Cells.AT["%s_%d"%[id,h]]
-	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]),c(tint))
+	var to=Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE)
+	if casts: drape(ATLAS,to,Rect2(r[0],r[1],r[2],r[3]),0.,1.,.8)
+	draw_texture_rect_region(ATLAS,to,Rect2(r[0],r[1],r[2],r[3]),c(tint))
 
 func street_tree(x,y,h,k):
 	if season==3 or powder>.6:
@@ -698,7 +707,7 @@ func street_tree(x,y,h,k):
 	leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k])
 
 func tree():
-	oval(sun*51,0,84,16,"50465a33")
+	oval(0,0,26,7,"50465a33")
 	street_tree(0,0,211,data[0] if data.size() else int(absf(position.x+position.y))%2)
 	if season!=3: cell("bed",14,8)
 

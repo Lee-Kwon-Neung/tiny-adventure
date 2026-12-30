@@ -234,6 +234,7 @@ func toby(a):
 	if n.on: fail("toby should refuse once")
 	wait(a,8.)
 	if not n.on or b.out: fail("toby home again")
+	if a.worn!="": fail("indoor clothes")
 	wait(a,4.)
 	# 비, 눈, 더위와 콩이 수다
 	n.tapped("out")
@@ -258,10 +259,13 @@ func toby(a):
 		a.attempt(Vector2(-3 if i%90<45 else 3,0))
 		a._process(.05)
 	if a.weather.cover<.8 or a.weather.prints.size()<6 or not a.weather.prints.any(func(q): return q[2]==1): fail("snow prints")
+	# 겨울에는 겨울옷, 여름에는 여름옷으로 갈아입고 그림 크기는 같아야 한다
+	if a.worn!="_w" or a.CAST.get_size()!=load("res://toon/cast.png").get_size() or a.MOVE.get_size()!=load("res://toon/move.png").get_size() or a.BUST.get_size()!=load("res://toon/bust.png").get_size(): fail("winter clothes")
 	a.weather_pick=0
 	a.season_pick=1
 	wait(a,60.)
-	if a.weather.cover>0. or a.weather.soak>0. or a.scene_pixels.transparent_bg or a.view.material!=null: fail("dry again")
+	if a.worn!="_s": fail("summer clothes")
+	if a.weather.cover>0. or a.weather.soak>0. or a.scene_pixels.transparent_bg or a.view.material!=a.weather.plain: fail("dry again")
 	for f in a.obstacles:
 		if f.kind=="npc" and f.data[0]==5:
 			a.state.pos=f.position+Vector2(-70,20)
@@ -448,11 +452,11 @@ func run():
 				error=true
 		for sheet in 2:
 			if a.FRAMES[sheet].size()!=30: error=true
-			var atlas=a.ACTORS[sheet].get_image()
+			var atlas=a.CAST.get_image()
 			for cell in a.FRAMES[sheet]:
 				var area=Rect2(cell[0]*a.HD,cell[1]*a.HD,cell[2]*a.HD,cell[3]*a.HD)
 				if atlas.get_region(Rect2i(area)).is_invisible(): error=true
-				if not Rect2(Vector2.ZERO,a.ACTORS[sheet].get_size()).encloses(area): error=true
+				if not Rect2(Vector2.ZERO,a.CAST.get_size()).encloses(area): error=true
 		# 표정과 생활 동작 19컷, 주인공과 가게 주인 컷인이 비어 있지 않은지
 		var poses=a.CAST.get_image()
 		for i in 19:

@@ -83,7 +83,7 @@ func brush(a,fill="",width=2.5,ink=K):
 
 const Pixel=preload("res://pixel.gd")
 const Cells=preload("res://cells.gd")
-const CAST=preload("res://toon/cast.png")
+static var CAST
 const ATLAS=preload("res://toon/atlas.png")
 # 월드 1 단위를 화면 도트 6/7개로 고정해 원화 도트와 화면 도트를 1:1로 맞춘다.
 const GRID=6.0/7.0
@@ -96,10 +96,10 @@ const BW=225.0
 const BH=228.0
 const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
-const BUST=preload("res://toon/bust.png")
-const MOVE=preload("res://toon/move.png")
+static var BUST
+static var MOVE
 const RIDE=preload("res://toon/ride.png")
-const CAST2=preload("res://toon/cast2.png")
+static var CAST2
 const BUST2=preload("res://toon/bust2.png")
 const ROOM=[ROOMS,preload("res://toon/rooms2.png")]
 const MEAL=[FOOD,preload("res://toon/food2.png")]
@@ -107,6 +107,10 @@ static var FRAMES=[]
 static var ACTORS=[]
 static var DISC
 static var HALO
+# 햇빛 그림자. SUN은 키 1만큼에 그림자가 뻗는 방향, SHADE는 진하기. street.gd가 시간과 날씨로 정한다.
+static var SUN=Vector2(.3,.34)
+static var SHADE=0.
+var casts=false
 var idle=0.0
 var cold=false
 var stride=0.0
@@ -131,12 +135,34 @@ var tiny=1.0
 var crop=999.0
 var dim=0.0
 
+# 계절 옷. 판은 지금 입은 한 벌만 기억에 둔다. 거리에서는 한 장씩 나눠 읽어 끊기지 않게 하고, 다 읽으면 한꺼번에 갈아입는다.
+static var worn="?"
+static var closet=[]
+static var trying="?"
+static func dress_step(tag):
+	if tag==worn: return
+	if trying!=tag:
+		trying=tag
+		closet=[]
+	closet.append(load("res://toon/%s%s.png"%[["cast","move","bust","cast2"][closet.size()],tag]))
+	if closet.size()<4: return
+	CAST=closet[0]
+	MOVE=closet[1]
+	BUST=closet[2]
+	CAST2=closet[3]
+	worn=tag
+	trying="?"
+	closet=[]
+static func dress_now(tag):
+	while worn!=tag: dress_step(tag)
+
 func make_cels():
+	if worn=="?": dress_now("")
 	if ACTORS.size()>0: return
 	DISC=Pixel.disc()
 	HALO=Pixel.halo()
 	for k in 2:
-		ACTORS.append(CAST)
+		ACTORS.append(k)
 		var cells=[]
 		for row in 3:
 			for col in 10: cells.append([col*CW,(k*5+row)*CH,CW,CH])
@@ -145,7 +171,83 @@ func make_cels():
 # 원화 한 도트가 화면 한 도트가 되는 크기로만 그린다. (x, y)는 바닥 중앙.
 func cell(id,x,y):
 	var r=Cells.AT[id]
-	draw_texture_rect_region(ATLAS,Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE),Rect2(r[0],r[1],r[2],r[3]))
+	var to=Rect2(x-floor(r[2]*.5)/FINE,y-(r[3]-2)/FINE,r[2]/FINE,r[3]/FINE)
+	if casts and y>-7. and y<24.: drape(ATLAS,to,Rect2(r[0],r[1],r[2],r[3]))
+	draw_texture_rect_region(ATLAS,to,Rect2(r[0],r[1],r[2],r[3]))
+
+# 그림 모양 그대로 바닥에 눕힌 그림자. 발은 붙어 있고 머리 쪽이 해 반대로 뻗는다.
+func drape(tex,to,from,base=0.,flip=1.,power=1.,mirrored=false):
+	if SHADE<.02: return
+	var size=Vector2(tex.get_size())
+	var y=to.end.y-base-2.5
+	var h=to.size.y
+	var s=Vector2(SUN.x*h*flip,SUN.y*h)
+	var a=to.position.x
+	var b=to.end.x
+	var u=from.position/size
+	var v=from.end/size
+	if mirrored:
+		var w=u.x
+		u.x=v.x
+		v.x=w
+	# 끝으로 갈수록 옅어진다
+	var near_=Color(.17,.11,.27,SHADE*power)
+	var far_=Color(.17,.11,.27,SHADE*power*.55)
+	draw_primitive(PackedVector2Array([Vector2(a,y),Vector2(b,y),Vector2(b,y)+s,Vector2(a,y)+s]),PackedColorArray([near_,near_,far_,far_]),PackedVector2Array([Vector2(u.x,v.y),v,Vector2(v.x,u.y),u]),tex)
+
+# 하늘: 시간마다 다른 색 띠, 뭉게구름, 노을 구름, 별과 달. 집 밖과 창밖에 쓴다.
+const HEAVEN=preload("res://toon/sky.png")
+const SKIES=[[0.,"232c5c","3a4480","5a6098","7a86b8"],[4.8,"2f3a70","5a609c","a08cb4","8f94c4"],[6.3,"7f9fd4","d9b4cc","ffd9b8","ffdcd2"],[8.5,"86c4ee","bfe2f4","fff0d6","fffaf2"],[12.,"5fb2ea","a4d8f6","e2f3f8","ffffff"],[15.5,"74bce8","bfe0f0","fdeccb","fff6e6"],[17.2,"7f9fd6","f2b6a8","ffd08a","ffd9b4"],[18.4,"6a6cb4","e2858e","ffb070","ff9f8c"],[19.6,"3c4688","8a68a4","e08a8a","b07ab0"],[21.5,"232c5c","3a4480","5a6098","7a86b8"],[24.,"232c5c","3a4480","5a6098","7a86b8"]]
+func sky_colors(hour):
+	hour=fposmod(hour,24.)
+	var i=0
+	while i<SKIES.size()-2 and hour>SKIES[i+1][0]: i+=1
+	var k=smoothstep(SKIES[i][0],SKIES[i+1][0],hour)
+	var out=[]
+	for j in [1,2,3,4]: out.append(Color(SKIES[i][j]).lerp(Color(SKIES[i+1][j]),k))
+	return out
+func heaven(r,hour,gray=0.,many=5,k=1.):
+	var a=sky_colors(hour)
+	var dull=Color("aab4c4").darkened(.0 if hour>6. and hour<18. else .45)
+	for i in 4: a[i]=a[i].lerp(dull.lightened(.06*i),gray*.78)
+	var mid=r.position.y+r.size.y*.48
+	for q in [[r.position.y,mid,a[0],a[1]],[mid,r.end.y,a[1],a[2]]]:
+		draw_polygon(PackedVector2Array([Vector2(r.position.x,q[0]),Vector2(r.end.x,q[0]),Vector2(r.end.x,q[1]),Vector2(r.position.x,q[1])]),PackedColorArray([q[2],q[2],q[3],q[3]]))
+	var h=fposmod(hour,24.)
+	var night=clampf(maxf((h-18.8)/1.4,(6.-h)/1.2),0.,1.)*(1.-gray)
+	if night>.02:
+		for i in int(r.size.x*r.size.y/5200.)+6:
+			var p=r.position+Vector2(fposmod(i*137.7,r.size.x),pow(fposmod(i*.6180,1.),1.4)*r.size.y*.86)
+			var s=(1.+(i%3)*.55+.5*sin(t*(1.2+i%4*.5)+i*2.1))*k
+			if s>.3: draw_texture_rect(DISC,Rect2(p-Vector2.ONE*s,Vector2.ONE*s*2.),false,Color(1,.97,.84,night*(.55+.4*sin(t*1.7+i))))
+		var fly=fposmod(t,19.)
+		if fly<.7:
+			var p=r.position+Vector2(r.size.x*(.15+fly*.5),r.size.y*(.08+fly*.16))
+			draw_polygon(PackedVector2Array([p,p+Vector2(-60,-20)*k,p+Vector2(-58,-23)*k]),PackedColorArray([Color(1,1,.9,.9*night),Color(1,1,.9,0),Color(1,1,.9,0)]))
+	# 해와 달은 하루 동안 동쪽에서 서쪽으로 넘어간다
+	var day=(h-5.8)/12.8
+	if day>0. and day<1. and gray<.6:
+		var p=r.position+Vector2(r.size.x*(.06+.88*day),r.size.y*(.72-.62*sin(PI*day)))
+		var warm=Color("fff6d0").lerp(Color("ffb27a"),pow(absf(day*2.-1.),3.))
+		halo(p.x,p.y,74*k,Color(warm,.55*(1.-gray)))
+		draw_texture_rect(DISC,Rect2(p-Vector2.ONE*17*k,Vector2.ONE*34*k),false,Color(warm.lightened(.35),1.-gray))
+	if night>.02:
+		var m=fposmod(h-18.5,24.)/12.
+		var p=r.position+Vector2(r.size.x*(.92-.8*(1.-m)*.5-.2*m),r.size.y*(.5-.36*sin(PI*clampf(m,0.,1.))))
+		halo(p.x,p.y,70*k,Color(.8,.86,1.,.4*night))
+		draw_texture_rect_region(HEAVEN,Rect2(p-Vector2.ONE*24*k,Vector2.ONE*48*k),Rect2(832,320,160,160),Color(1,1,1,night))
+	var bank=[Rect2(0,0,420,200),Rect2(430,0,360,200),Rect2(800,0,224,150),Rect2(0,210,400,140),Rect2(410,210,400,100),Rect2(0,360,480,110)]
+	for i in many:
+		var deep=fposmod(i*.382+.15,1.)
+		var q=bank[(i*5)%6 if absf(h-18.)>1.6 else 3+i%3]
+		var w=q.size.x*(.34+.5*deep)*k
+		var x=r.position.x+fposmod(i*r.size.x*.41+t*(3.+5.*deep),r.size.x+w*2.)-w
+		var y=r.position.y+r.size.y*(.05+.5*(1.-deep)*fposmod(i*.71,1.)+.08*i/many)
+		var lo=maxf(x,r.position.x)
+		var hi=minf(x+w,r.end.x)
+		if hi-lo<2.: continue
+		var tall_=w*q.size.y/q.size.x
+		draw_texture_rect_region(HEAVEN,Rect2(lo,y,hi-lo,tall_),Rect2(q.position.x+(lo-x)/w*q.size.x,q.position.y,(hi-lo)/w*q.size.x,q.size.y),Color(a[3],(.72+.28*deep)*(1.-.45*night)))
 
 func sized(id,x,y,h):
 	var best=0
@@ -223,6 +325,7 @@ func blinking(k):
 	var p=fposmod(q,1.)*3.4-.5-a*2.
 	return (p>0. and p<.13) or (a>.62 and p>.25 and p<.36)
 
+func kind_casts(): return true
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 	if crop<900. and h>crop:
 		# 위쪽을 잘라 낸다.
@@ -230,6 +333,7 @@ func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
 		area=[area[0],area[1]+area[3]*cut,area[2],area[3]*(1.-cut)]
 		h*=1.-cut
 	if dim>0.: shade=shade.darkened(dim)
+	if casts and shade.a>.9 and kind_casts(): drape(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0]*HD,area[1]*HD,area[2]*HD,area[3]*HD))
 	draw_texture_rect_region(tex,Rect2(x-w/2,y-h,w,h),Rect2(area[0]*HD,area[1]*HD,area[2]*HD,area[3]*HD),shade)
 
 # 걷기 0~7, 서기 8, 눈 감기 9가 앞·옆·뒤 세 줄, 그 아래 두 줄이 표정과 동작이다.
@@ -290,10 +394,11 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	elif blinking(k): cut=[15,4]
 	else: cut=[int(fposmod(t/2.3+k*.37,1.)*12.),4]
 	if tex==MOVE: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
-	oval(x,y-1,px*(21 if ghost else 18),px*4,"40294361")
+	oval(x,y-1,px*(21 if ghost else 18)*(1.-.25*float(casts)),px*4,"40294361")
 	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq*(snap() if pose>=0 else Vector2.ONE))
 	var hop=absf(sin(t*9))*4*px if pose in [1,6,16,22] else 0.
 	var shake=sin(t*40)*1.4*px if pose in [2,14,15,38] else 0.
+	if casts and lift<=0.: drape(tex,Rect2(-CW*px*.5,3*px-CH*px,CW*px,CH*px),Rect2(cut[0]*HD,cut[1]*HD,cut[2]*HD,cut[3]*HD),0.,flip)
 	if ghost:
 		image_cell(tex,cut,-24*px,3*px,CW*px,CH*px,Color(1,1,1,.16))
 		image_cell(tex,cut,-12*px,3*px,CW*px,CH*px,Color(1,1,1,.3))

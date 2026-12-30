@@ -310,10 +310,33 @@ def near():
         q = rng.random(); x, y = ((q*210, 6+q*44) if i % 3 else (60+q*62, 22+q*64)); a = rng.random()*6.28; r = 9+rng.random()*7; x += rng.normal()*9; y += rng.normal()*9+4; g = ('f4f4f4', 'dcdcdc', 'c4c4c4')[i % 3]
         c.fill(c.mask(P((x-r*math.cos(a), y-r*math.sin(a)), (x-r*.5*math.sin(a), y+r*.5*math.cos(a)), (x+r*math.cos(a), y+r*math.sin(a)), (x+r*.5*math.sin(a), y-r*.5*math.cos(a))), E(x, y, r*.62, r*.5)), g)
     im = c.image(False).convert('RGBa').resize((480, 240), Image.LANCZOS); big = Image.new('RGBa', (520, 280)); big.paste(im, (0, 0)); big.filter(ImageFilter.GaussianBlur(4)).convert('RGBA').save(os.path.join(art.ROOT, 'toon', 'near.png'))
+def sky():
+    """구름 여섯과 달을 흰 바탕 세 단계로 굽는다. 색은 ink.gd heaven()이 시간에 맞춰 곱한다: python tools/scene.py sky"""
+    k = 2; im = np.zeros((480*k, 1024*k, 4), np.float32); yy, xx = np.mgrid[0:480*k, 0:1024*k]/k; rng = np.random.default_rng(31)
+    def puff(x0, y0, w, h, n, seed):
+        """아래는 평평하고 위는 몽글몽글한 뭉게구름. 빛은 왼쪽 위"""
+        r = np.random.default_rng(seed); base = y0+h*.86; blobs = []
+        for i in range(n):
+            u = (i+.5)/n; peak = math.sin(math.pi*u)**.75; rad = h*(.13+.2*peak*(.7+.6*r.random())); blobs.append((x0+w*(.09+.82*u), base-rad*.62-h*.36*peak*r.random(), rad))
+        for i in range(n//2): u = .25+.5*r.random(); blobs.append((x0+w*u, base-h*(.34+.3*r.random()*math.sin(math.pi*u)), h*(.16+.1*r.random())))
+        body = np.zeros(im.shape[:2], bool); lit = body.copy(); core = body.copy()
+        for x, y, q in blobs:
+            body |= ((xx-x)**2+(yy-y)**2 < q*q) & (yy < base); lit |= ((xx-x+q*.2)**2+(yy-y+q*.24)**2 < (q*.84)**2) & (yy < base-h*.08); core |= ((xx-x+q*.34)**2+(yy-y+q*.42)**2 < (q*.5)**2)
+        for m, v in ((body, (206, 214, 236)), (body & lit, (238, 241, 250)), (body & core, (255, 255, 255))): im[m] = (*v, 255)
+    puff(6, 6, 408, 190, 9, 3); puff(436, 6, 348, 190, 7, 8); puff(806, 6, 212, 140, 5, 5)
+    def streak(x0, y0, w, h, n, seed):
+        """노을에 어울리는 얇은 붓 자국 구름"""
+        r = np.random.default_rng(seed)
+        for i in range(n):
+            cx = x0+w*(.2+.6*r.random()); cy = y0+h*(.12+.76*(i+.5)/n); a = w*(.16+.24*r.random()); b = h*(.035+.05*r.random()); a = min(a, cx-x0-3, x0+w-cx-3)
+            d = ((xx-cx)/a)**2+((yy-cy-4*np.sin((xx-cx)/a*2.4+i))/(b*(1.15-.5*(xx-cx)/a)))**2; im[d < 1] = (236, 236, 246, 235); im[d < .42] = (255, 255, 255, 255)
+    streak(4, 212, 392, 136, 9, 2); streak(414, 212, 392, 96, 6, 4); streak(4, 362, 472, 106, 7, 6)
+    d = np.hypot(xx-912, yy-400); im[d < 66] = (255, 246, 214, 255); [im.__setitem__((np.hypot(xx-912-a, yy-400-b) < q) & (d < 66), (240, 224, 184, 255)) for a, b, q in ((-22, -16, 15), (20, 8, 20), (-14, 28, 10), (26, -30, 8), (-36, 10, 6))]; im[(np.hypot(xx-912-30, yy-400+10) > 74) & (d < 66)] = (255, 252, 232, 255)
+    a = im[..., 3:]/255; im[..., :3] *= a; out = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8), 'RGBa').resize((1024, 480), Image.LANCZOS).convert('RGBA'); out.save(os.path.join(art.ROOT, 'toon', 'sky.png'))
 def main():
     out = os.path.join(art.ROOT, 'toon'); D = cast.HD; rooms = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((subway, bungeo, snack, store, paper, park, hill, tracks)): c = f(); c.wobble(i+70, 1); rooms.paste(c.image(False).convert('RGB'), (0, i*H*D))
     rooms.save(os.path.join(out, 'rooms.png')); r2 = Image.new('RGB', (W*D, H*8*D))
     for i, f in enumerate((line7, pearshop, mandushop, inkroom, rosestreet, stream, tunnel, lambda: line7(False))): c = f(); c.wobble(i+90, 1); r2.paste(c.image(False).convert('RGB'), (0, i*H*D))
-    r2.save(os.path.join(out, 'rooms2.png')); print('rooms', rooms.size); meals(); near(); nest()
-if __name__ == '__main__': {'nest': nest, 'food': meals, 'near': near}.get(''.join(sys.argv[1:2]), main)()
+    r2.save(os.path.join(out, 'rooms2.png')); print('rooms', rooms.size); meals(); near(); sky(); nest()
+if __name__ == '__main__': {'nest': nest, 'food': meals, 'near': near, 'sky': sky}.get(''.join(sys.argv[1:2]), main)()

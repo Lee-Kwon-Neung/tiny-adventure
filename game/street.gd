@@ -67,7 +67,7 @@ var hue=Color.WHITE
 var hour=11.0
 var breeze=0.0
 const HOURS=[2,7,11,15,17,19,22,26]
-const LIGHT=["5a66a6","ffe6d6","ffffff","fffefa","fff6ea","fbdacd","6a76b4","5a66a6"]
+const LIGHT=["5a66a6","f6e2e4","ffffff","fffdf6","ffeed2","efc6c6","6a74b4","5a66a6"]
 const NIGHT=[1.0,.08,0.0,0.0,.15,.51,.82,1.0]
 const ANGLES=[.2,1.0,.23,-.5,-1.0,-.7,-.24,.2]
 # 불빛은 더하기 합성으로 따로 그려 밤에도 맑게 보인다.
@@ -213,12 +213,20 @@ func _ready():
 	var hand=Shader.new()
 	hand.code="""shader_type canvas_item;
 	varying vec4 tint;
+	instance uniform vec4 rim=vec4(1.,1.,1.,0.);
+	instance uniform vec2 toward=vec2(-1.,-.8);
 	void vertex(){tint=COLOR;}
 	void fragment(){
 		vec2 px=UV/TEXTURE_PIXEL_SIZE;
 		float beat=floor(TIME*5.)*2.4;
 		vec2 o=vec2(sin(px.y*.21+beat),sin(px.x*.19+beat*1.7));
-		COLOR=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*o*.85)*tint;
+		vec4 src=texture(TEXTURE,UV+TEXTURE_PIXEL_SIZE*o*.85);
+		// 빛이 오는 쪽 가장자리가 물든다. 그림자처럼 어두운 칠에는 넣지 않는다.
+		vec2 step_=TEXTURE_PIXEL_SIZE*toward;
+		float edge=1.-min(texture(TEXTURE,UV+step_*5.).a,texture(TEXTURE,UV+step_*8.).a);
+		float inner=smoothstep(.16,.5,max(src.r,max(src.g,src.b)));
+		src.rgb=mix(src.rgb,src.rgb*.5+rim.rgb*.62,edge*rim.a*mix(.35,.85,inner)*step(.5,tint.g));
+		COLOR=src*tint;
 	}"""
 	pencil.shader=hand
 	# 주아체에 없는 기호(… ♪ — → 등)를 보태는 글꼴. 없으면 글자가 네모로 깨진다.
@@ -291,8 +299,8 @@ func _ready():
 	carpet.material=film
 	layer.add_child(carpet)
 	# 눈, 발자국, 물웅덩이는 바닥 바로 위, 사람과 건물 아래에 깐다.
-	for i in 3:
-		var o=add_item(["snowfield","tracks","puddles"][i],0,-1000+i)
+	for i in 4:
+		var o=add_item(["snowfield","tracks","puddles","wetroad"][i],0,-1000+i)
 		o.z_index=-5
 		o.visible=false
 		wetland.append(o)
@@ -359,8 +367,8 @@ func furnish():
 	for i in 6:
 		traffic[i].data=[here.cars[i]]
 	for o in traffic+birds+greens+[skyline,border]: o.visible=not indoor
-	weather.dress()
 	weather.wet_spots()
+	weather.collect_glows()
 	base_floor.visible=indoor or fine==2
 	base_copy.visible=fine==1 and not indoor
 	for o in [ground,base_floor,base_copy,border]+greens: o.queue_redraw()
@@ -1040,7 +1048,7 @@ func _process(dt):
 	nest.update(dt)
 	recorder.update()
 	audio.update(dt)
-	weather.mask_actors()
+	if Engine.get_process_frames()%3==0: weather.light_people([hero,life.buddy,toby.item]+folks+obstacles.filter(func(o): return o.kind in ["npc","ladies","keeper","worker","cat"]))
 	queue_redraw()
 
 # 주민은 멈추지 않는다. 간 거리만큼 다리가 움직이고, 앞에 주인공이 있으면 옆으로 비켜 간다.
@@ -1100,14 +1108,19 @@ func update_light(dt):
 	var k=min(1.0,dt*4)
 	var target=Color(LIGHT[i]).lerp(Color(LIGHT[i+1]),blend)
 	hue=hue.lerp(target,k)
-	var filters=[Color("fff8fa"),Color("fafffa"),Color("fffdf8"),Color("f2f7ff")]
+	var filters=[Color("fff8fa"),Color("fffefa"),Color("fffdf8"),Color("f2f7ff")]
 	if indoor:
 		hue=Color(1,.995,.97)
 		night=0.
 	layer.modulate=hue*(Color.WHITE if indoor else filters[weather.season])*Color(1.+.05*life.glow,1.+.025*life.glow,1.-.02*life.glow)
 	if not indoor: night=lerpf(night,lerpf(NIGHT[i],NIGHT[i+1],blend),k)
 	breeze=lerpf(breeze,lerpf(ANGLES[i],ANGLES[i+1],blend),k)
-	hero.modulate=Color.WHITE.lerp(Color(2.0,1.9,1.62),night)
+	# 해 그림자: 아침저녁에는 길고 옆으로, 한낮에는 짧게. 비와 눈이 오면 흐려진다. 밤에는 달빛 그림자만 옅게.
+	var turn=clampf(breeze,-1.,1.)
+	Town.SUN=Vector2(turn*.95,.24+.13*absf(turn))
+	Town.SHADE=0. if indoor else maxf(.29*(1.-smoothstep(.3,.68,night)),.09*night)*(1.-.8*weather.moisture)*(1.-.5*weather.snow)
+	# 집에서는 겉옷과 모자를 벗는다
+	if mode!="select" and not nest.on and int(t*7.)!=int((t-dt)*7.): dress_step(["","_s","","_w"][weather.season])
 	var tick=int(t*6)
 	if tick==lighting_tick: return
 	lighting_tick=tick
@@ -1257,7 +1270,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.6",13,"ffda8c")
+		txt(0,264,"v2.7",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

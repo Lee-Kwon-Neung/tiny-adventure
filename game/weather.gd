@@ -8,6 +8,51 @@ var snow=0.0
 var glowing=false
 var floor_pass=ShaderMaterial.new()
 
+var plain=ShaderMaterial.new()
+# 시간마다 다른 색: 채도와 대비, 그림자 쪽 색, 밝은 쪽 색, 구름 그림자. [시, 채도, 대비, 그림자 색, 밝은 색, 구름 그림자]
+const TONES=[[0.,1.04,1.02,"16205a","20180a",0.],[4.6,.94,.97,"202a5c","1c2034",0.],[6.4,.96,.96,"2a3060","341a14",.2],[8.5,1.05,1.0,"14203a","201808",.6],[12.,1.13,1.05,"060c1c","0e0c04",1.],[15.,1.11,1.04,"0c0c20","181004",.9],[16.8,1.14,1.03,"24123a","331a02",.6],[18.,1.2,1.03,"341444","3c1400",.2],[19.3,1.12,1.01,"281650","2c0c14",0.],[21.5,1.04,1.02,"16205a","20180a",0.],[24.,1.04,1.02,"16205a","20180a",0.]]
+const GRADE="""
+	uniform vec2 origin;
+	uniform vec2 span;
+	uniform float sat=1.;
+	uniform float con=1.;
+	uniform vec3 low;
+	uniform vec3 high;
+	uniform float clouds;
+	uniform float drift;
+	float hash(vec2 v){return fract(sin(dot(v,vec2(41.3,289.1)))*4575.85);}
+	float noise(vec2 v){vec2 i=floor(v);vec2 f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+	vec3 grade(vec3 c,vec2 p){
+		// 구름 그림자가 동네 위로 천천히 지나간다
+		if(clouds>.01){
+			float n=noise(p*vec2(.0021,.0034)+vec2(-drift,drift*.2))*.7+noise(p*vec2(.006,.0095)+vec2(-drift*2.4,0.))*.3;
+			c*=mix(vec3(1.),vec3(.86,.89,.97),smoothstep(.56,.66,n)*clouds);
+		}
+		float l=dot(c,vec3(.3,.59,.11));
+		c=mix(vec3(l),c,sat);
+		c=(c-.55)*con+.55;
+		return c+low*(1.-l)*(1.-l)+high*l*l*(1.-l)*2.2;
+	}"""
+func tone(hour):
+	hour=fposmod(hour,24.)
+	var i=0
+	while i<TONES.size()-2 and hour>TONES[i+1][0]: i+=1
+	var a=TONES[i]
+	var b=TONES[i+1]
+	var k=smoothstep(a[0],b[0],hour)
+	var calm=1.-.8*maxf(moisture,snow)
+	var low=Color(a[3]).lerp(Color(b[3]),k)
+	var high=Color(a[4]).lerp(Color(b[4]),k)
+	for m in [plain,floor_pass]:
+		m.set_shader_parameter("origin",game.base_px/game.world_scale)
+		m.set_shader_parameter("span",Vector2(game.scene_pixels.size)/game.layer.scale)
+		m.set_shader_parameter("sat",lerpf(a[1],b[1],k)-.1*moisture)
+		m.set_shader_parameter("con",lerpf(a[2],b[2],k))
+		m.set_shader_parameter("low",Vector3(low.r,low.g,low.b)*.55)
+		m.set_shader_parameter("high",Vector3(high.r,high.g,high.b)*calm)
+		m.set_shader_parameter("clouds",lerpf(a[5],b[5],k)*calm*.8)
+		m.set_shader_parameter("drift",t*.012)
+
 static func shader_for(mat,code):
 	var shader=Shader.new()
 	shader.code="shader_type canvas_item;\n"+code
@@ -15,46 +60,55 @@ static func shader_for(mat,code):
 
 func setup(host):
 	game=host
-	shader_for(floor_pass,"""
-	uniform vec2 origin;
-	uniform vec2 span;
-	uniform vec2 hero;
-	uniform vec2 cars[6];
-	uniform vec4 regions[6];
-	uniform vec2 dims[6];
-	uniform sampler2D vehicles : filter_nearest;
+	shader_for(plain,GRADE+"""
+	void fragment(){
+		vec2 p=UV*span-origin;
+		COLOR=vec4(grade(texture(TEXTURE,UV).rgb,p),1.);
+	}""")
+	shader_for(floor_pass,GRADE+"""
 	uniform float wet;
 	uniform float clock;
-	uniform float snow;
 	uniform vec4 pools[10];
 	void fragment(){
 		vec2 p=UV*span-origin;
-		vec3 src=texture(TEXTURE,UV).rgb;
-		float asphalt=1.-smoothstep(110.,114.,abs(p.y));
-		float lane=max(asphalt,1.-smoothstep(118.,132.,abs(p.x)));
-		float stone=1.-smoothstep(.1,.23,abs(src.r-src.b));
-		if(wet+snow>.01 && lane>.0){
-			stone*=smoothstep(.86,1.1,length((p-hero+vec2(0.,29.))/vec2(27.,35.)));
+		vec4 here=texture(TEXTURE,UV);
+		vec3 src=here.rgb;
+		float a=here.a;
+		float road=1.-smoothstep(110.,115.,abs(p.y));
+		if(a<.985 && road>.0){
+			// 젖은 아스팔트: 어둡게 가라앉고, 건너편 간판과 불빛이 세로로 길게 번진다.
+			float show=clamp((1.-a)*5.,0.,1.)*wet*road;
+			float rough=noise(p*vec2(.05,.16)+vec2(0.,clock*.05));
+			float film=smoothstep(.2,.78,noise(p*vec2(.011,.034)+3.7)*.7+rough*.3);
+			float bend=(noise(vec2(p.x*.035,p.y*.3-clock*.8))-.5)*(6.+(p.y+114.)*.05);
+			vec3 sum=vec3(0.);
+			float all=0.;
+			float deep=(p.y+114.);
 			for(int i=0;i<6;i++){
-				vec2 car_uv=(p-cars[i]-vec2(0.,2.2))/dims[i]+vec2(.5,1.);
-				if(all(greaterThanEqual(car_uv,vec2(0.))) && all(lessThan(car_uv,vec2(1.)))){
-					vec4 r=regions[i];
-					stone*=1.-texture(vehicles,r.xy+r.zw*car_uv).a;
-				}
+				float k=float(i);
+				vec2 m=vec2(p.x+bend*(.6+k*.22),-150.-deep*.62-k*(9.+deep*.10));
+				vec3 q=texture(TEXTURE,clamp((m+origin)/span,vec2(.002),vec2(.998))).rgb;
+				float hot=.35+2.2*max(0.,max(q.r,q.g)-.52);
+				sum+=q*hot;
+				all+=hot;
 			}
-		}
-		if(wet>.01 && asphalt>.0){
-			float rip=sin(p.y*.51+clock*4.)+sin(p.x*.13+p.y*1.5-clock);
-			vec2 refl=vec2(p.x+1.6*rip,-156.-(p.y+114.)*.95);
-			vec2 uv=(refl+origin)/span;
-			float pool=smoothstep(-.55,.48,sin(p.x*.029+p.y*.093)+sin(p.y*.28)+rip*.22);
-			vec3 reflected=texture(TEXTURE,clamp(uv,vec2(.002),vec2(.998))).rgb;
-			float mask=asphalt*wet*stone*smoothstep(.0,.04,uv.y);
-			src=mix(src,src*vec3(.70,.77,.90)+reflected*(.08+.24*pool),mask*.9);
+			vec3 up=sum/all;
+			up=mix(vec3(dot(up,vec3(.3,.59,.11))),up,1.5);
+			vec3 dark_=src*vec3(.60,.64,.74);
+			float line=smoothstep(.72,.86,min(src.r,src.g));
+			vec3 mirror=dark_+up*(.10+.46*film)*(1.-.85*dot(dark_,vec3(.33)));
+			mirror+=vec3(.07,.08,.10)*smoothstep(.66,.8,rough)*film;
+			src=mix(src,mix(mirror,src*.86,line*.6),show*.94);
+			// 빗방울이 만드는 동그란 물결
+			vec2 cell=floor(p/vec2(38.,20.));
+			float born=hash(cell+floor(clock*1.3+hash(cell)*7.));
+			vec2 c=(fract(p/vec2(38.,20.))-.5)*vec2(38.,20.)-vec2(born-.5,hash(cell+4.)-.5)*vec2(20.,8.);
+			float life_=fract(clock*1.3+hash(cell)*7.);
+			float ring=abs(length(c*vec2(1.,2.1))-life_*12.);
+			src+=vec3(.20,.22,.26)*(1.-smoothstep(.0,1.3,ring))*(1.-life_)*step(.45,born)*show;
 		}
 		// 물웅덩이: 바닥 층(draw_puddles)이 투명도를 낮춰 표시해 둔 곳에만 비친다. 위에 선 사람은 가려지지 않는다.
-		float a=texture(TEXTURE,UV).a;
-		if(a<.9){
+		if(a<.9 && road<.5){
 			for(int i=0;i<10;i++){
 				vec4 q=pools[i];
 				vec2 d=(p-q.xy)/max(q.zw,vec2(1.));
@@ -70,22 +124,9 @@ func setup(host):
 				}
 			}
 		}
-		COLOR=vec4(src,1.);
+		COLOR=vec4(grade(src,p),1.);
 	}""")
-	floor_pass.set_shader_parameter("vehicles",ATLAS)
-	game.view.material=floor_pass
-
-# 마을마다 다니는 차가 다르다.
-func dress():
-	var dims=PackedVector2Array()
-	var regions=PackedVector4Array()
-	var sheet=ATLAS.get_size()
-	for i in 6:
-		var r=Cells.AT["car%d"%game.here.cars[i]]
-		dims.append(Vector2(r[2]*(1 if i%2==0 else -1),r[3])/FINE)
-		regions.append(Vector4(r[0]/sheet.x,r[1]/sheet.y,r[2]/sheet.x,r[3]/sheet.y))
-	floor_pass.set_shader_parameter("regions",regions)
-	floor_pass.set_shader_parameter("dims",dims)
+	game.view.material=plain
 
 func update_scene(dt):
 	t=game.t
@@ -98,14 +139,12 @@ func update_scene(dt):
 	snow=move_toward(snow,1.0 if weather==3 else 0.,dt*.7)
 	if previous>0.0 and moisture==0.0 and weather==1: afterglow=9.
 	afterglow=max(0.,afterglow-dt) if weather==1 else 0.
-	floor_pass.set_shader_parameter("origin",game.base_px/game.world_scale)
-	floor_pass.set_shader_parameter("span",Vector2(game.scene_pixels.size)/game.layer.scale)
+	tone(game.hour)
 	floor_pass.set_shader_parameter("wet",moisture)
 	floor_pass.set_shader_parameter("clock",t)
-	floor_pass.set_shader_parameter("snow",snow)
 	wetten(dt)
-	# 맑은 날에는 화면 전체 처리를 건너뛰어 가볍게 한다.
-	game.view.material=floor_pass if (moisture>.01 or wetland[2].visible) and not game.indoor else null
+	# 맑은 날에는 색만 만지는 가벼운 쪽을 쓴다.
+	game.view.material=null if game.indoor or game.mode=="select" else (floor_pass if moisture>.01 or wetland[2].visible else plain)
 	queue_redraw()
 	if game.night>.05 or glowing:
 		glowing=game.night>.05
@@ -119,6 +158,7 @@ var puddles=[]      # [가운데, 가로, 세로]
 var prints=[]       # [자리, 기울기, 0 신발 1 강아지, 남긴 때]
 var steps={}        # 누가 마지막으로 어디를 밟았나
 var tracks_at=0.0
+# 찻길은 색을 그대로 두고 투명도만 .8로 곱한다(wetroad). 위에 그린 차와 사람은 다시 불투명해진다.
 const POOL="""shader_type canvas_item;
 render_mode blend_disabled;
 uniform vec3 tone;
@@ -159,6 +199,9 @@ func lay_ground(list):
 		shader.code=SNOWY if i==0 else POOL
 		m.shader=shader
 		list[i].material=m
+	var film=CanvasItemMaterial.new()
+	film.blend_mode=CanvasItemMaterial.BLEND_MODE_MUL
+	list[3].material=film
 	for o in list: o.data=[self]
 
 # 웅덩이 자리: 마을마다 정해진 곳에 고인다. 건물과 찻길은 피한다.
@@ -188,10 +231,11 @@ func wetten(dt):
 	wetland[0].visible=cover>.01 and not game.indoor
 	wetland[1].visible=cover>.12 and not game.indoor
 	var wet=soak>.02 and rich
-	if wet!=wetland[2].visible:
-		wetland[2].visible=wet
-		game.scene_pixels.transparent_bg=wet
-		# 돌려놓지 않으면 맑은 날에도 화면 뒤가 비친다.
+	wetland[2].visible=wet
+	wetland[3].visible=moisture>.01 and not game.indoor
+	# 투명도를 '여기는 물' 표시로 쓴다. 돌려놓지 않으면 맑은 날에도 화면 뒤가 비친다.
+	var marked=wet or wetland[3].visible
+	if marked!=game.scene_pixels.transparent_bg: game.scene_pixels.transparent_bg=marked
 	if wetland[0].visible: wetland[0].material.set_shader_parameter("cover",cover)
 	if wet:
 		var near_=puddles.duplicate()
@@ -250,13 +294,6 @@ func draw_puddles(on):
 		var k=Vector2(q[1],q[2])*size/.92
 		on.draw_texture_rect(DISC,Rect2(q[0]-on.position-k,k*2.),false,Color(fposmod(q[0].x*.013,1.),0,0,1))
 
-func mask_actors():
-	if moisture+snow<.01: return
-	var cars=PackedVector2Array()
-	for car in game.traffic: cars.append(car.position)
-	floor_pass.set_shader_parameter("cars",cars)
-	floor_pass.set_shader_parameter("hero",game.state.pos)
-
 func star(x,y,z,col): piece("b_spark",x,y,z*8,c(col))
 
 func _draw():
@@ -278,7 +315,7 @@ func _draw():
 	# 해 질 녘에는 한쪽에서 주황빛이 길게 들어온다.
 	var dusk=clampf(1.-absf(game.hour-17.6)/1.7,0.,1.)*(1.-moisture)
 	if dusk>.02:
-		var a=Color(1.,.6,.27,.35*dusk)
+		var a=Color(1.,.55,.25,.2*dusk)
 		var b=Color(1.,.7,.5,.02*dusk)
 		draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(u,0),Vector2(u,v),Vector2(0,v)]),PackedColorArray([Color(a,a.a*.7),b,Color(b,.05*dusk),a]))
 		for i in 4:
@@ -350,14 +387,15 @@ func draw_lamps(on):
 						# 가게 불빛이 길바닥까지 번진다.
 						var pool=p+Vector2(-14,30)*world_scale
 						var glow=night*o.modulate.a*(1.-o.late*.8)
-						on.draw_texture_rect(HALO,Rect2(pool.x-150*world_scale,pool.y-44*world_scale,300*world_scale,88*world_scale),false,Color(1,.7,.32,.2*glow))
+						on.draw_texture_rect(HALO,Rect2(pool.x-150*world_scale,pool.y-44*world_scale,300*world_scale,88*world_scale),false,Color(1,.66,.28,.46*glow))
+						on.draw_texture_rect(HALO,Rect2(pool.x-86*world_scale,pool.y-30*world_scale,172*world_scale,60*world_scale),false,Color(1,.8,.45,.3*glow))
 					if j==18: lamps=[[-61,-140,52],[4,-140,52],[84,-140,52],[0,-50,150]]
 			for lamp in lamps:
 				var at=p+Vector2(lamp[0],lamp[1])*world_scale
 				var energy=min(1.0,night*1.25)*o.modulate.a
 				if o.kind=="shop" and o.data[1]!=9: energy*=1-o.late
 				var r=lamp[2]*world_scale
-				on.draw_texture_rect(HALO,Rect2(at.x-r,at.y-r,r*2,r*2),false,Color(1,.62,.25,energy*(.1 if o.kind=="shop" else .22)))
+				on.draw_texture_rect(HALO,Rect2(at.x-r,at.y-r,r*2,r*2),false,Color(1,.62,.25,energy*(.14 if o.kind=="shop" else .3)))
 
 # 거리감: 화면 위쪽 먼 곳은 공기 색으로 옅어지고, 카메라 바로 앞으로는 흐린 가지가 스친다. 느린 기기에서는 가지를 뺀다.
 const NEAR=preload("res://toon/near.png")
@@ -379,3 +417,49 @@ func depth(u,v,base,k):
 		draw_set_transform((Vector2(x+(w if low else 0.),y+(w*.54 if low else 0.)))*game.factor,gust*.035,flip*game.factor)
 		draw_texture_rect(NEAR,Rect2(0,0,w,w*.54),false,Color(tint,.82))
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
+
+# ------------------------------------------------ 밤 불빛이 사람에게 물든다
+var glows=[]
+func collect_glows():
+	glows.clear()
+	for o in game.obstacles+game.life.things:
+		match o.kind:
+			"shop":
+				if o.data[1]<15 or o.data[1] in [18,21,22,23,24,25,27,33,34]: glows.append([o.position+Vector2(0,22),165.,Color("ffc27a"),o])
+			"cart": glows.append([o.position+Vector2(0,20),150.,Color("ffb060"),o])
+			"lamp": glows.append([o.position+Vector2(0,6),130.,Color("ffd79a"),o])
+			"post","pole": glows.append([o.position+Vector2(20,6),140.,Color("ffcf90"),o])
+			"station": glows.append([o.position+Vector2(0,20),130.,Color("ffe0a0"),o])
+# 낮에는 해가, 밤에는 가까운 불빛이 테두리와 몸을 물들인다.
+func light_people(list):
+	var day=(1.-smoothstep(.3,.68,game.night))*(1.-.8*moisture)
+	var from=Vector2(-signf(game.Town.SUN.x+.001),-.8)
+	var sunny=Color("fff4d2").lerp(Color("ff9a52"),clampf(1.-absf(game.hour-17.8)/2.6,0.,1.))
+	for o in list:
+		if not is_instance_valid(o) or absf(o.position.x-game.camera.x)>950.: continue
+		var sum=Vector3.ZERO
+		var dir=Vector2.ZERO
+		var all=0.
+		if game.night>.04:
+			for g in glows:
+				var d=g[0]-o.position
+				if absf(d.x)>g[1] or absf(d.y)>g[1]: continue
+				var k=1.-Vector2(d.x,d.y*1.25).length()/g[1]
+				if k<=0.: continue
+				k*=1.-(g[3].late if g[3].kind=="shop" else 0.)
+				sum+=Vector3(g[2].r,g[2].g,g[2].b)*k
+				dir+=d.normalized()*k
+				all+=k
+		var n=clampf(all*1.25,0.,1.)*game.night
+		var tint=Color.WHITE
+		if n>.01:
+			var q=sum/maxf(all,.01)
+			tint=Color.WHITE.lerp(Color(q.x*2.35,q.y*2.05,q.z*1.6),n*.9)
+		if o==game.hero or o==game.life.buddy or o==game.toby.item: tint=tint.lerp(Color(1.95,1.8,1.6),game.night*.55*(1.-n))
+		o.modulate=Color(tint,o.modulate.a)
+		var rim=sunny.lerp(Color(tint.r*.5,tint.g*.5,tint.b*.5).lerp(Color("ffc27a"),.8),n)
+		var power=maxf(day*.5,n)
+		rim=Color(rim.r*(1.+1.9*n),rim.g*(1.+1.5*n),rim.b*(1.+.8*n))
+		if dir.length()>.01: from=from.lerp(dir.normalized(),n)
+		o.set_instance_shader_parameter("rim",Vector4(rim.r,rim.g,rim.b,power))
+		o.set_instance_shader_parameter("toward",from)

@@ -159,6 +159,7 @@ func enter():
 			g.y=3.
 			g.dim=.7
 		opened[0]=clock+1.6
+		game.dress_now("")
 		game.toby.arrive()
 		arrive(token))
 
@@ -1441,6 +1442,9 @@ func icon(id,x,y,size,shade=Color.WHITE):
 func lit(id): return using.has(id)
 
 # 노을은 크림색을 거쳐 살구색으로 물든다. 하늘색에서 바로 섞으면 잿빛이 된다.
+# 불을 끄면 언제든 밤하늘이 된다
+func sky_hour(): return lerpf(fposmod(game.hour,24.),22.5,eve) if dark and game.hour>6. and game.hour<22.5 else game.hour
+
 func dusk_sky():
 	var e=clampf(1.-absf(game.hour-18.)/2.4,0.,1.)
 	return Color("bfe6f4").lerp(Color("ffe6cb"),minf(1.,e*2.)).lerp(Color("fbb890"),maxf(0.,e*2.-1.))
@@ -1456,16 +1460,8 @@ func house():
 	var v=game.screen.y
 	var night_=eve
 	# 하늘과 마당
-	draw_rect(Rect2(0,0,u,v),dusk_sky().lerp(Color("39406f"),night_))
-	if night_>.4:
-		for i in 40:
-			if sin(t*1.7+i*2.1)>-.5: draw_rect(Rect2(fposmod(i*137.,u),fposmod(i*71.,v*.7),2.4,2.4),Color(1,.97,.8,night_*.9))
-		oval(u-52,54,20,20,"fff0c0")
-		oval(u-44,49,17,17,"39406f")
-	for i in 4:
-		var x=fposmod(i*260.+t*(6+i*2),u+220)-110
-		var y=36+i*v*.13
-		for e in [[-26,6,22,14],[0,-3,28,20],[28,6,22,14]]: draw_texture_rect(DISC,Rect2(x+e[0]-e[2],y+e[1]-e[3],e[2]*2,e[3]*2),false,Color(1,1,1,.8-.6*night_))
+	draw_rect(Rect2(0,0,u,v),sky_colors(sky_hour())[2])
+	heaven(Rect2(0,0,u,org[0].y+(60. if not tall else 90.)*hs),sky_hour(),maxf(game.weather.moisture,game.weather.snow*.7),7)
 	var bottom=org[0].y+(WH+FD+9)*hs
 	# 빌라 앞 골목
 	draw_rect(Rect2(0,bottom-6,u,v-bottom+6),Color("e9dcc4").lerp(Color("55557e"),night_))
@@ -1627,12 +1623,7 @@ func view_out(r):
 	var x=org[r].x+GLASS_AT[r]*hs
 	var y=org[r].y+66*hs
 	var a=Rect2(x-37*hs,y-30*hs,74*hs,58*hs)
-	draw_rect(a,dusk_sky().lerp(Color("333a68"),eve))
-	if eve>.5:
-		for i in 7: draw_rect(Rect2(a.position+Vector2(fposmod(i*23.7,70),fposmod(i*13.1,34)+3)*hs,Vector2.ONE*2*hs),Color(1,.95,.75,.6+.4*sin(t*2+i)))
-	else:
-		var s=fposmod(t*3,110)-18
-		if s<62: draw_texture_rect(DISC,Rect2(a.position+Vector2(maxf(0.,s),9)*hs,Vector2(minf(24.,74-maxf(0.,s)),11)*hs),false,Color(1,1,1,.85))
+	heaven(a,sky_hour(),maxf(game.weather.moisture,game.weather.snow*.7),2,hs*.42)
 	for i in 4:
 		var h=[16,24,12,20][i]
 		draw_rect(Rect2(a.position.x+i*18.5*hs,a.end.y-h*hs,18.5*hs,h*hs),Color(["d9a68e","c9b8a4","e0c9a4","b9a9b4"][i]).lerp(Color("454a72"),eve*.85))
