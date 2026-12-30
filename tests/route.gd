@@ -265,6 +265,11 @@ func toby(a):
 	a.season_pick=1
 	wait(a,60.)
 	if a.worn!="_s": fail("summer clothes")
+	# 가게마다 유리창 자리가 건물 안에 있다
+	for j in a.Cells.PANES:
+		var p=a.Cells.PANES[j]
+		var s=a.Cells.AT["shop%d"%j]
+		if p[2]<60. or p[3]<30. or absf(p[0])*2.>s[2]/a.FINE+4. or -p[1]>s[3]/a.FINE: fail("pane %d"%j)
 	if a.weather.cover>0. or a.weather.soak>0. or a.scene_pixels.transparent_bg or a.view.material!=a.weather.plain: fail("dry again")
 	for f in a.obstacles:
 		if f.kind=="npc" and f.data[0]==5:

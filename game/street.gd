@@ -299,8 +299,8 @@ func _ready():
 	carpet.material=film
 	layer.add_child(carpet)
 	# 눈, 발자국, 물웅덩이는 바닥 바로 위, 사람과 건물 아래에 깐다.
-	for i in 4:
-		var o=add_item(["snowfield","tracks","puddles","wetroad"][i],0,-1000+i)
+	for i in 5:
+		var o=add_item(["snowfield","tracks","puddles","wetroad","litter"][i],0,-1000+i)
 		o.z_index=-5
 		o.visible=false
 		wetland.append(o)
@@ -1118,7 +1118,7 @@ func update_light(dt):
 	# 해 그림자: 아침저녁에는 길고 옆으로, 한낮에는 짧게. 비와 눈이 오면 흐려진다. 밤에는 달빛 그림자만 옅게.
 	var turn=clampf(breeze,-1.,1.)
 	Town.SUN=Vector2(turn*.95,.24+.13*absf(turn))
-	Town.SHADE=0. if indoor else maxf(.29*(1.-smoothstep(.3,.68,night)),.09*night)*(1.-.8*weather.moisture)*(1.-.5*weather.snow)
+	Town.SHADE=0. if indoor or fine==1 else maxf(.29*(1.-smoothstep(.3,.68,night)),.09*night)*(1.-.8*weather.moisture)*(1.-.5*weather.snow)
 	# 집에서는 겉옷과 모자를 벗는다
 	if mode!="select" and not nest.on and int(t*7.)!=int((t-dt)*7.): dress_step(["","_s","","_w"][weather.season])
 	var tick=int(t*6)
@@ -1270,7 +1270,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v2.7",13,"ffda8c")
+		txt(0,264,"v2.8",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

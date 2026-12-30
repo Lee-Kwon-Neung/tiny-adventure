@@ -50,7 +50,7 @@ func tone(hour):
 		m.set_shader_parameter("con",lerpf(a[2],b[2],k))
 		m.set_shader_parameter("low",Vector3(low.r,low.g,low.b)*.55)
 		m.set_shader_parameter("high",Vector3(high.r,high.g,high.b)*calm)
-		m.set_shader_parameter("clouds",lerpf(a[5],b[5],k)*calm*.8)
+		m.set_shader_parameter("clouds",lerpf(a[5],b[5],k)*calm*.8*float(game.fine!=1))
 		m.set_shader_parameter("drift",t*.012)
 
 static func shader_for(mat,code):
@@ -230,6 +230,12 @@ func wetten(dt):
 	cover=move_toward(cover,1. if snow>.4 else 0.,dt*(.075 if snow>.4 else .04))
 	wetland[0].visible=cover>.01 and not game.indoor
 	wetland[1].visible=cover>.12 and not game.indoor
+	var litter=wetland[4]
+	litter.visible=cover<.35 and not game.indoor
+	litter.modulate.a=1.-cover*2.6
+	if littered!=season*10+game.town:
+		littered=season*10+game.town
+		litter.queue_redraw()
 	var wet=soak>.02 and rich
 	wetland[2].visible=wet
 	wetland[3].visible=moisture>.01 and not game.indoor
@@ -258,6 +264,25 @@ func wetten(dt):
 			tracks_at=t+.16
 			prints=prints.filter(func(q): return t-q[3]<48.)
 			wetland[1].queue_redraw()
+
+# 계절마다 길에 쌓이는 것: 봄 꽃잎, 가을 낙엽. 턱과 건물 밑에 모이고, 비와 눈에는 가라앉는다.
+var littered=-1
+func draw_litter(on):
+	if season not in [0,2]: return
+	var dice=RandomNumberGenerator.new()
+	dice.seed=5+season
+	var down=-on.position.y
+	for n in 46:
+		var y=[-119.,121.,-206.,-524.,-640.,632.,196.][n%7]
+		var x=dice.randf_range(-1560.,1560.)
+		if absf(x)<175.: continue
+		var wide=dice.randf_range(26.,70.)
+		var many=int(wide*.3)
+		for i in many:
+			var k=dice.randf_range(-1.,1.)
+			var p=Vector2(x+k*wide,y+down+dice.randf_range(-6.,6.)*(1.2-absf(k)))
+			if season==0: on.oval(p.x,p.y,3.1,1.9,["ffc9d6","ffdfe6","f9b0c4","fff0f3"][i%4])
+			else: on.piece("b_leaf",p.x,p.y,9.+i%3*2.,c(["ffd257","f0a83c","e8925a","d9774a"][i%4]),[.9,-.8,.6,-1.][i%4])
 
 func step_on(who,p,kind):
 	var last=steps.get(who)

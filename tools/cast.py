@@ -135,7 +135,7 @@ def mouth(c, x, y, e, k=1.0):
         g = {LAUGH: 1.0, SPARK: .72, HUGE: 1.75, LOVE: .85}[e]; y -= 3*k if e == HUGE else 0
         m = c.mask(P(*[(x+7.5*k*g*math.cos(math.radians(a)), y-2.5*k+9*k*g*math.sin(math.radians(a))) for a in range(0, 181, 12)]))
         c.fill(c.grow(m, c.lw) & ~m, INK); c.fill(m, 'b8434a')
-        c.fill(m & c.mask(E(x, y+6*k*g, 5*k*g, 3.6*k*g)), 'f29a92'); c.fill(m & c.mask(R(x-9*k, y-3*k, 18*k, 2.6*k*g)), 'fffaf0')
+        c.fill(m & c.mask(E(x, y-1*k, 9*k*g, 4.4*k*g)), '8f2f3a'); c.fill(m & c.mask(E(x, y+6*k*g, 5*k*g, 3.6*k*g)), 'f29a92'); c.fill(m & c.mask(E(x-1*k, y+4.6*k*g, 2.4*k*g, .9*k*g)), 'fbc4bc'); c.fill(m & c.mask(R(x-9*k, y-3*k, 18*k, 2.6*k*g)), 'fffaf0')
     if e == BLANK: c.pen([(x-2.4*k, y+1*k), (x+2.4*k, y+1*k)], w=1.5)
     if e == SMIRK: c.arc(x+1*k, y-3*k, 7*k, 5*k, 20, 130, w=1.5); c.arc(x+8*k, y-1.4*k, 1.6*k, 2*k, 100, 260)
     if e == DIZZY: c.shape('b8434a', P(*[(x-8*k+i*1.6*k, y+1.5*k+(1.9 if i % 2 else -1.9)*k) for i in range(11)], *[(x+8*k-i*1.6*k, y+5*k+(1.9 if i % 2 else -1.9)*k) for i in range(11)]))
@@ -151,7 +151,7 @@ def mouth(c, x, y, e, k=1.0):
     if e == EAT: c.arc(x, y-1.6*k, 2.4*k, 1.9*k, -90, 90); c.arc(x, y+2*k, 2.4*k, 1.9*k, -90, 90)
 
 def cheeks(c, xs, y, e):
-    for x in xs: c.fill(c.mask(E(x, y, 3.6 if e not in (POUT, EAT) else 4.4, 2.3 if e not in (POUT, EAT) else 3.2)), 'f2958a' if e != POUT else 'ea7a70')
+    for x in xs: c.fill(c.mask(E(x, y, 3.6 if e not in (POUT, EAT) else 4.4, 2.3 if e not in (POUT, EAT) else 3.2)), 'f2958a' if e != POUT else 'ea7a70'); c.fill(c.mask(E(x, y+.3, 2.1, 1.2)), 'ee7f78' if e != POUT else 'dd625c'); [c.pen([(x+q+.7, y-1.1), (x+q-.5, y+1)], 'fbd0c6', .7) for q in (-1.4, .5)]
 
 MANE, FUR, FUR2 = 'dd7f3e', 'f7cd6b', 'fbe0a0'
 def lion_head0(c, x, y, view, e, lag=0):
@@ -189,7 +189,7 @@ def lion_head0(c, x, y, view, e, lag=0):
         elif e == LOVE: c.shape((46, 36, 54), E(lx+lw/2, gy, 6.2, 5.6), line=False); heart(c, lx+lw/2, gy+.2, 4.4, 'ff7f98')
         elif e == DIZZY: c.shape('fffaf0', E(lx+lw/2, gy+.4, 5.6, 5.6)); swirl(c, lx+lw/2, gy+.4, 5, turn=lx)
         elif e == SMIRK: c.fill(c.mask(R(lx, gy-3.6, lw, 3.2, 1)), FUR); c.pen([(lx-.5, gy-.4), (lx+lw+.5, gy-.4)], INK, 1.5); c.pen([(lx+3, gy+2.4), (lx+5, gy+1)], 'b9c7dd', 1.1)
-        else: c.pen([(lx+2.2, gy+.6), (lx+4.2, gy-1.6)], 'b9c7dd', 1.1)
+        else: c.fill(c.mask(R(lx+.9, gy+.7, lw-1.8, 2, 1)), '55567c'); c.pen([(lx+2.2, gy+.8), (lx+4.4, gy-1.8)], 'dbe6f6', 1.3); c.pen([(lx+4.2, gy+1), (lx+5.6, gy-.7)], '9fb0d0', .8)
     if e in (POUT, SWEAT, LAUGH, HUGE):
         for i, (lx, lw) in enumerate(lens):
             q = (1 if i == 0 else -1)*{POUT: 1.8, SWEAT: -1.8}.get(e, 0)
@@ -200,7 +200,7 @@ def lion_head0(c, x, y, view, e, lag=0):
     if e == ROAR:
         for i, q in enumerate((gx-7.5, gx+7.5)): s = 1 if i == 0 else -1; c.shape('ffffff', P((q-5, y-7.5+s*-1.8), (q+5, y-7.5+s*1.8), (q+4, y+.5), (q-4, y+.5))); c.fill(c.mask(E(q+s*1, y-2.4, 1.2, 1.4)), INK); c.pen([(q-6, y-9-s*2.4), (q+6, y-9+s*2.4)], INK, 2.2)
         vein(c, fx+12, y-13, 1.2)
-    c.shape('8a4a3c', E(gx, y+4, 2.1, 1.4), line=False)
+    c.shape('8a4a3c', E(gx, y+4, 2.2, 1.5), line=False); c.fill(c.mask(E(gx-.6, y+3.5, .7, .45)), 'e0a898')
     if e != PALE: cheeks(c, (fx-10.5, fx+10.5) if view == 0 else (fx-6,), y+6, e)
     mouth(c, gx, y+8.2, e, .8)
     if e == SWEAT: drop(c, fx-15, y-3, 1.1)
@@ -226,7 +226,7 @@ def bunny_head0(c, x, y, view, e, lag=0):
     k = fx+(5 if view else 0); ex = (k-9.5, k+9.5) if view == 0 else (k-5, k+8.5)
     for i, q in enumerate(ex):
         s = 1 if i == 0 else -1; yy = y-1
-        if e == BASE: c.fill(c.mask(E(q+c.look[0], yy+c.look[1], 1.7, 2.5)), INK)
+        if e == BASE: u, v = q+c.look[0], yy+c.look[1]; c.fill(c.mask(E(u, v, 1.95, 2.75)), INK); c.fill(c.mask(E(u+.35, v+1.15, 1.15, 1)), '8a5a5e'); c.fill(c.mask(E(u-.6, v-1, .72, .85)), 'ffffff')
         if e == BLINK: c.arc(q, yy-.6, 2.6, 1.6, 10, 170, INK, 1.2)
         if e in (LAUGH, EAT, HUGE): c.arc(q, yy+(1.6 if e != HUGE else -2), 3.4, 3.4, 200, 340, INK, 1.3)
         if e == SHOCK: c.shape('ffffff', E(q, yy-.5, 4, 5)); c.fill(c.mask(E(q, yy, 1.2, 1.4)), INK)
@@ -245,7 +245,7 @@ def bunny_head0(c, x, y, view, e, lag=0):
             lift = {BASE: 0, LAUGH: 1.4, SHOCK: 3, SWEAT: .8, SPARK: 1.6}[e]; q2 = s*1.3 if e == SWEAT else 0
             c.pen([(q-2.6, yy-6.2-lift+q2), (q+2.6, yy-6.2-lift-q2)], '9a736c')
     if e != PALE: cheeks(c, (fx-14, fx+14) if view == 0 else (k-9,), y+5, e)
-    c.shape('e8776f', E(k, y+3.4, 1.6, 1.1), line=False)
+    c.shape('e8776f', E(k, y+3.4, 1.7, 1.2), line=False); c.fill(c.mask(E(k-.5, y+3, .55, .35)), 'fbd0c6')
     if e in (BASE, BLINK) and c.say: c.shape('b8434a', E(k, y+8, 3.6, 3.6)); c.shape('ffffff', R(k-1.7, y+5, 3.6, 2.6, .5))
     elif e in (BASE, BLINK):
         c.arc(k-2.3, y+4.6, 2.3, 2.2, 10, 170); c.arc(k+2.3, y+4.6, 2.3, 2.2, 10, 170); c.shape('ffffff', R(k-1.7, y+7.4, 3.6, 2.8, .5))
@@ -954,7 +954,7 @@ def toby():
         c = new(); S = SOLE; x = 33
         if kind == 'walk': ph = i*math.tau/8; a = [6.2*math.sin(ph), 6.2*math.sin(ph+math.pi), 6.2*math.sin(ph+math.pi*.55), 6.2*math.sin(ph+math.pi*1.55)]; l = [max(0, 3.4*math.cos(ph+q)) for q in (0, math.pi, math.pi*.55, math.pi*1.55)]; b = -1.2*abs(math.sin(ph)); lag = 1.6*math.sin(ph*2-.8); w = .6*math.sin(ph*2)
         elif kind == 'run': ph = i*math.tau/6; g = 11*math.sin(ph); a = [-g, -g*.82, g, g*.82]; l = [max(0, 4.5*math.cos(ph+.4))]*2+[max(0, -4.5*math.cos(ph+.4))]*2; b = -4.2*abs(math.cos(ph)); lag = 5+2.4*math.sin(ph-.7); w = .2
-        else: a = [0]*4; l = [0]*4; b = 0; lag = 0; w = [0, .8, -.6][i % 3]
+        else: a = [0]*4; l = [0]*4; b = 0; lag = 0; w = [0, .8, -.6][int(i) % 3]
         top = S-21+b; body = R(x-15, top, 33, 14.6, 7.2)
         if kind == 'flop':                                         # 배 깔고 납작. 안 간다!
             for d in (0, 1): c.shape('d4934f' if d == 0 else FUR, L(5, (x-10, S-5), (x-21+d*2, S-2.6-(1-d)*1.4)))
@@ -974,7 +974,7 @@ def toby():
         else: c.pen([(x-14, top+10.4), (x+17, top+10.4)], COAT2, 1.4); c.shape('fffaf0', E(x-5, top+5, 1.2, 1.2), line=False); c.shape('fffaf0', E(x+4, top+5, 1.2, 1.2), line=False)
         if kind == 'pee': leg(c, x+12.4, S-10, x+12.6, S)
         else: leg(c, x-7, S-10+b, x-7+a[0], S-l[0]); leg(c, x+13.4, S-10+b, x+13.4+a[2], S-l[2])
-        hx, hy = {'sniff': (x+22, S-15-[0, 1.5][i % 2])}.get(kind, (x+18, top-6.4+(.5*lag if kind == 'walk' else 0)))
+        hx, hy = {'sniff': (x+22, S-15-[0, 1.5][int(i) % 2])}.get(kind, (x+18, top-6.4+(.5*lag if kind == 'walk' else 0)))
         if kind == 'sniff': c.shape(FUR, L(10, (x+13, top+5), (x+20, S-14)))
         if collar_: collar(c, x+14.6, top+3.6 if kind != 'sniff' else top+5, 4.4, False); c.shape(TAG, E(x+16, top+7.6 if kind != 'sniff' else top+9, 2, 2.1))
         side_head(c, hx, hy, e, lag, .35 if kind == 'run' else 0, coat)
@@ -1034,15 +1034,15 @@ def toby():
     FACES = ['base', 'smile', 'blink', 'love', 'spark', 'beg', 'talk', 'sleep', 'shock', 'pout', 'lick', 'grin']
     def poses():
         """이름: 그림들. toby.gd는 이름으로만 고른다"""
-        o = {'sit_'+e: [sit(e, w, 0, 0, 'down', .6 if e in ('shock', 'spark') else 0, .5 if e == 'shock' else 0) for w in ((-.8, .8) if e in ('smile', 'love', 'spark', 'grin', 'base', 'talk', 'lick') else (0,))] for e in FACES}
+        o = {'sit_'+e: [sit(e, w, 0, 0, 'down', .6 if e in ('shock', 'spark') else 0, .5 if e == 'shock' else 0) for w in ((-.9, 0, .9) if e in ('smile', 'love', 'spark', 'grin', 'base', 'talk', 'lick') else (0,))] for e in FACES}
         o['sit_pant'] = [sit('smile', w, b) for w, b in ((-.6, 0), (.6, .8))]; o['tilt'] = [sit('tilt', .2, 0, q, swing=1) for q in (-13, 13)]
         o['paw'] = [sit(e, w, b, 0, 'up') for e, w, b in (('smile', -.8, 0), ('smile', .8, -1))]; o['stand2'] = [sit('spark', w, b, 0, 'both', 1) for w, b in ((-.9, 0), (.9, -2))]
-        o['walk'] = [side('walk', i, 'smile') for i in range(8)]; o['run'] = [side('run', i, 'grin') for i in range(6)]; o['stand'] = [side('stand', i, 'base') for i in range(3)]; o['stand_talk'] = [side('stand', i, 'talk') for i in (1, 2)]
-        o['back'] = [back(i) for i in range(4)]; o['front'] = [front(i, 'smile') for i in range(4)]
+        o['walk'] = [side('walk', i*.5, 'smile') for i in range(16)]; o['run'] = [side('run', i*.5, 'grin') for i in range(12)]; o['stand'] = [side('stand', i, 'base') for i in range(3)]; o['stand_talk'] = [side('stand', i, 'talk') for i in (1, 2)]
+        o['back'] = [back(i*.5) for i in range(8)]; o['front'] = [front(i*.5, 'smile') for i in range(8)]
         o['sniff'] = [side('sniff', i, 'blink') for i in range(2)]; o['bow'] = [side('bow', i, 'spark') for i in range(2)]; o['flop'] = [side('flop', i, e) for i, e in ((0, 'pout'), (1, 'pout'))]; o['flat'] = [side('flop', i, 'smile') for i in range(2)]; o['flop_talk'] = [side('flop', 0, 'talk')]; o['pee'] = [side('pee', 0, 'grin')]
         o['belly'] = [belly(i, 'bliss') for i in range(3)]; o['curl'] = [curl(i) for i in range(2)]; o['bath'] = [bath(i, e) for i, e in ((0, 'pout'), (1, 'pout'), (0, 'bliss'), (1, 'bliss'))]; o['shake'] = [shake(i) for i in range(4)]; o['fluffy'] = [fluffy(i) for i in range(2)]
-        o['sock'] = [side('run', i, 'grin', held=sock) for i in (0, 1, 2, 3, 4, 5)]; o['ball'] = [side('walk', i, 'grin', held=ball) for i in range(0, 8, 2)]; o['leash'] = [sit('spark', w, 0, held=lead_) for w in (-.9, .9)]; o['fish'] = [side('walk', i, 'grin', held=fishy) for i in range(0, 8, 2)]
-        o['coat_sit'] = [sit('smile', 0, 0, 0, coat=True), sit('talk', 0, 0, 0, coat=True)]; o['coat_walk'] = [side('walk', i, 'smile', True) for i in range(8)]; o['coat_back'] = [back(i, False, True) for i in range(4)]; o['coat_front'] = [front(i, 'smile', True) for i in range(4)]
+        o['sock'] = [side('run', i, 'grin', held=sock) for i in np.arange(0, 6, .5)]; o['ball'] = [side('walk', i, 'grin', held=ball) for i in range(8)]; o['leash'] = [sit('spark', w, 0, held=lead_) for w in (-.9, .9)]; o['fish'] = [side('walk', i, 'grin', held=fishy) for i in range(8)]
+        o['coat_sit'] = [sit('smile', 0, 0, 0, coat=True), sit('talk', 0, 0, 0, coat=True)]; o['coat_walk'] = [side('walk', i*.5, 'smile', True) for i in range(16)]; o['coat_back'] = [back(i*.5, False, True) for i in range(8)]; o['coat_front'] = [front(i*.5, 'smile', True) for i in range(8)]
         return o
 
     def goods():

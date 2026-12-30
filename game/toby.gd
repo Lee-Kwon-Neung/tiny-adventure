@@ -159,6 +159,7 @@ func frame_of(name_,many):
 		"bath": return int(t*2.4)%2+(2 if foam>5 else 0)
 		"flop","flat","sniff": return int(t*3)
 		"coat_sit": return 1 if t-spoke<1.2 and int(t*8)%2 else 0
+	if many==3 and name_.begins_with("sit"): return [0,1,2,1][int(t*(13. if name_ in ["sit_spark","sit_love"] else 7.))%4]
 	return int(t*(6. if name_ in ["sit_spark","leash","stand2","sit_love","bow"] else 3.4))
 
 func good(on,id,at,k,rot=0.0,shade=Color.WHITE,mid=false):

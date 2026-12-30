@@ -194,6 +194,7 @@ func _draw():
 		"puddles": data[0].draw_puddles(self)
 		"wetroad": draw_rect(Rect2(-2205,-112-position.y,4410,224),Color(1,1,1,.8))
 		"snowfield": draw_rect(Rect2(-2205,-24,4410,2730),Color.WHITE)
+		"litter": data[0].draw_litter(self)
 		"laundry": laundry(data[0])
 		"swing": swing(data[0])
 		"toby": data[0].draw_street(self)
@@ -612,6 +613,8 @@ func shop(_title,j):
 	poly([-a,0,a,0,a+dx,low,-a+dx,low],Color(.17,.11,.27,.06+SHADE*.8).to_html())
 	oval(0,0,a,8,"59465435")
 	cell("shop%d"%j,0,0)
+	if Cells.PANES.has(j): inside(j)
+	if season==3 or powder>.3: icicles(j,a,h)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19,23,29]:
 		var tint=["c6e6a4","a0cc92","c9da92"][season]
@@ -684,6 +687,43 @@ func swing(j):
 	box(-15,7,30,24,["f6dfae","ffe9c4","e8c998"][j%3],2,6,"5a4450")
 	piece(["b_heart","b_star","b_fish","b_bread","b_note","b_leaf"][j%6],0,19,15,Color.WHITE)
 
+# 유리창 너머 손님: 천천히 거닐다가 멈춰 고르고, 계산대로 간다. 밤 늦게는 아무도 없다.
+func inside(j):
+	if late>.6: return
+	var p=Cells.PANES[j]
+	var tall=minf(p[3]*.62,46.)
+	for i in (2 if p[2]>150. else 1):
+		var q=t*.085*(1.+.3*fposmod(j*.37+i*.61,1.))+j*1.7+i*3.1
+		var k=sin(q)*.5+sin(q*2.3)*.5
+		var going=absf(cos(q)*.5+cos(q*2.3)*1.15)
+		var x=p[0]+p[2]*(.5+.36*k)
+		var y=p[1]+p[3]-1.
+		var bob=absf(sin(t*6.+i))*1.6*minf(1.,going)
+		var s=tall/46.
+		var coat=["d98a7a","7fa3bf","8fb58a","c9a0c4","e0b060"][(j+i*2)%5]
+		var hair=["5a4038","3f3840","8a5540","b9b0b4"][(j*3+i)%4]
+		box(x-9*s,y-26*s-bob,18*s,26*s+bob,coat+"c8",0,int(7*s))
+		oval(x,y-33*s-bob,8.4*s,8.6*s,"f0cba4d8")
+		var way=signf(cos(q)*.5+cos(q*2.3)*1.15)
+		oval(x-way*1.6*s,y-37*s-bob,8.8*s,6*s,hair+"d8")
+		if going>.5: oval(x+way*4*s,y-32*s-bob,1.1*s,1.4*s,"4a3a40c8")
+		else:
+			for d in [-2.6,2.6]: oval(x+d*s,y-32*s,1*s,1.4*s,"4a3a40c8")
+		# 산 물건을 든 손
+		if (j+i)%2==0: box(x+way*9*s-4*s,y-16*s-bob,9*s,10*s,"f3e2bcd8",0,2)
+
+# 처마 고드름: 해가 들면 물방울이 똑똑 떨어진다
+func icicles(j,a,h):
+	var roof=-h*(.985 if j in [15,17,19,26,28,29,30,31] else .92)
+	for i in 15:
+		var x=-a+12+i*(2.*a-24.)/14.
+		var long=5.+9.*fposmod(sin(i*12.7+j*3.1)*43.7,1.)
+		draw_colored_polygon(PackedVector2Array([Vector2(x-2.6,roof),Vector2(x+2.6,roof),Vector2(x+.3,roof+long)]),Color(.86,.94,1.,.92))
+		draw_line(Vector2(x-.8,roof+1),Vector2(x-.1,roof+long*.7),Color(1,1,1,.9),1.1)
+		if dark<.3 and i%4==1:
+			var q=fposmod(t*.7+i*.31,1.)
+			if q<.6: oval(x,roof+long+q*q*120.,1.3,2.,"d8ecffe0")
+
 func station(n):
 	oval(0,-1,98,8,"56465243")
 	cell("exit7" if place==1 else "exit6",0,0)
@@ -708,6 +748,24 @@ func street_tree(x,y,h,k):
 
 func tree():
 	oval(0,0,26,7,"50465a33")
+	var turn=data[0] if data.size() else int(absf(position.x+position.y))%2
+	if season==1 and rain<.2 and SHADE>.05:
+		# 한여름 나무 그늘: 짙은 그늘 사이로 햇빛이 동그랗게 샌다
+		var mid=Vector2(SUN.x*120.,20+SUN.y*90.)
+		for i in 5: oval(mid.x+[-46,0,46,-22,26][i],mid.y+[0,-8,2,12,11][i],44,15,"2a2350%02x"%int(SHADE*120.))
+		for i in 13:
+			var w=.6+.4*sin(t*.9+i*1.9)
+			oval(mid.x+sin(i*2.4)*66,mid.y+cos(i*3.7)*17,(3.+i%3*1.6)*w,(1.7+i%3*.8)*w,"fff3c0b0")
+	if powder<.4 and rain<.9:
+		if season==2 or season==0:
+			# 나무 밑에 쌓인 낙엽 더미와 꽃잎
+			for i in 34:
+				var r=sqrt(fposmod(i*.618,1.))
+				var g=i*2.4
+				var p=Vector2(cos(g)*r*62.,5+sin(g)*r*12.-(1.-r)*9.*float(season==2))
+				var col=(["ffd257","f0a83c","ffe08a","e8925a"] if turn==0 else ["f08a4a","d9684a","ffb978","c9573f"])[i%4] if season==2 else ["ffc9d6","ffdfe6","f9b0c4","fff0f3"][i%4]
+				if season==2: piece("b_leaf",p.x,p.y,9+i%3*2,c(col).lerp(Color.WHITE,.1),[.9,-.8,.6,-1.][i%4])
+				else: oval(p.x,p.y,3.2,1.9,col)
 	street_tree(0,0,211,data[0] if data.size() else int(absf(position.x+position.y))%2)
 	if season!=3: cell("bed",14,8)
 
@@ -746,10 +804,15 @@ func car(index):
 func strip(col,row,w):
 	image_cell(CAST,[col*CW,row*CH,w,CH],0,3/GRID,w/GRID,CH/GRID)
 
+# 이웃도 머리와 옷자락이 걸음보다 늦게 흔들린다
 func walker(index):
 	oval(0,0,20 if index<8 else 25,5,"493b533d")
-	if index<6: image_cell(CAST,[CW*step,CH*(10+index if index<3 else 12+index),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
-	else: image_cell(CAST2,[CW*step,CH*(index-6),CW,CH],0,3/GRID,CW/GRID,CH/GRID)
+	var area=[CW*int(step),CH*(10+index if index<3 else 12+index),CW,CH] if index<6 else [CW*int(step),CH*(index-6),CW,CH]
+	var sheet=CAST if index<6 else CAST2
+	drape(sheet,Rect2(-CW/GRID*.5,(3-CH)/GRID,CW/GRID,CH/GRID),Rect2(area[0]*HD,area[1]*HD,CW*HD,CH*HD))
+	casts=false
+	supple(sheet,area,0,3/GRID,CW/GRID,CH/GRID,2.1*sin(step*PI*.5-1.1))
+	casts=true
 
 	if rain>.1:
 		draw_texture_rect_region(CAST,Rect2(-26/GRID,-100/GRID,84/GRID,78/GRID),Rect2(((index+2)%3)*144*HD,CH*14*HD,84*HD,78*HD))

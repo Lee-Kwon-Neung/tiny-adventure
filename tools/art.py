@@ -23,13 +23,60 @@ def text(c, x, y, t, col, size=22, gap=None, face='Jua', mid=True, glow=False):
     for i, s in enumerate(t if gap else [t]): d.text((x*k-(f.getlength(s)/2 if mid else 0), (y+i*(gap or 0))*k), s, fill=1, font=f)
     m = np.asarray(im); c.late.append(lambda: (c.glow if glow else c.fill)(m, col))
 
+def paint_mul(c, m, k):
+    """고른 칸의 색만 k배. k는 숫자나 화면 크기의 표"""
+    q = k[m][:, None] if isinstance(k, np.ndarray) else k; c.a[m, :3] = np.clip(c.a[m, :3]*np.stack([q[:, 0]**.8, q[:, 0], q[:, 0]**1.12], 1) if isinstance(q, np.ndarray) else c.a[m, :3]*q, 0, 255).astype(np.uint8)
+def grid(c): yy, xx = np.mgrid[0:c.h, 0:c.w]; return xx/c.s, yy/c.s
+def rnd(a, b, seed): v = np.sin(a*127.1+b*311.7+seed*17.3)*43758.5; return v-np.floor(v)
 def bricks(c, m, col, seed, n=12, w=13):
-    """벽돌은 다 그리지 않고 몇 장만"""
-    rng = np.random.default_rng(seed); k = int(c.s); m = m[::k, ::k]; ys, xs = np.where(m)
-    for i in rng.integers(0, len(ys), n):
-        x, y = xs[i], ys[i]-ys[i] % 6
-        for a, b in ((0, 0), (w//2, 6)):
-            if x+a+w < m.shape[1] and y+b+1 < m.shape[0] and m[y+b, x+a] and m[y+b, x+a+w]: c.pen([(x+a, y+b), (x+a+w-3, y+b)], col)
+    """벽돌 한 장 한 장: 장마다 색이 조금씩 다르고, 줄눈은 옅게, 몇 장은 모서리가 깨졌다. 멀리서는 벽 색으로 보이게 약하게 한다"""
+    if not m.any(): return
+    x, y = grid(c); w = min(w, 13)
+    r = np.floor(y/6); u = x+(r % 2)*w/2; q = np.floor(u/w); fx, fy = u-q*w, y-r*6; h = rnd(q, r, seed); k = 1+(np.round(h*3)/3-.5)*.13
+    k = np.where(h > .93, k*.9, k); k = np.where((fy < 1.2) & (fx > 1.4), k*1.05, k); gap = (fx < .8) | (fy > 5.25)
+    k = np.where(gap, 1.09, k); k = np.where((h < .05) & (fx < 3.2) & (fy > 3), 1.13, k); paint_mul(c, m, k)
+def tiles(c, m, seed, n=8.0):
+    """네모 타일: 몇 장은 반짝이고 몇 장은 갈아 끼워 색이 다르다"""
+    x, y = grid(c); q, r = np.floor(x/n), np.floor(y/n); fx, fy = x-q*n, y-r*n; h = rnd(q, r, seed); k = 1+(h-.5)*.055; k = np.where(h > .95, .91, k); k = np.where((h > .55) & (fx+fy < 5.4) & (fx+fy > 3.4), k*1.06, k); k = np.where((fx < .7) | (fy < .7), .925, k); paint_mul(c, m, k)
+def planks(c, m, seed, n=11.0):
+    """나무 판자: 결과 옹이, 못 자국"""
+    x, y = grid(c); r = np.floor(y/n); fy = y-r*n; h = rnd(r, 3, seed); k = 1+(h-.5)*.12; wave = np.sin(x*.09+h*20+np.sin(x*.021+h*9)*3)*1.7; g = np.abs((fy+wave) % 3.6-1.8); k = np.where(g < .34, k*.93, k)
+    for i in range(7): cx, cy = rnd(i, 1, seed)*c.w/c.s, (np.floor(rnd(i, 2, seed)*c.h/c.s/n)+.5)*n; d = np.hypot((x-cx)/1.7, y-cy); k = np.where(d < 2.6, k*.9, k); k = np.where(d < 1.1, k*.84, k)
+    k = np.where(fy < 1, .8, k); k = np.where((fy > 1) & (fy < 2), k*1.05, k); paint_mul(c, m, k)
+def stucco(c, m, seed):
+    """회벽: 가는 금, 덧칠 자국, 아래쪽 물때"""
+    x, y = grid(c); ys = np.where(m.any(1))[0]; y0, y1 = ys[0]/c.s, ys[-1]/c.s; n = np.asarray(Image.fromarray(np.random.default_rng(seed).random((c.h//int(5*c.s)+3, c.w//int(5*c.s)+3)).astype(np.float32)).resize((c.w, c.h), Image.BICUBIC))
+    k = np.where(n > .82, 1.045, np.where(n < .2, .965, 1.0)); k = k*np.where(y > y1-9-5*n, .93, 1.0); paint_mul(c, m, k); rng = np.random.default_rng(seed+5); keep = c.a.copy(); dk = tuple(int(v*.8) for v in c.a[m][0][:3])
+    xs = np.where(m.any(0))[0]/c.s
+    for _ in range(3):
+        px, py = rng.uniform(xs[0]+10, xs[-1]-10), rng.uniform(y0+6, y0+40); pts = [(px, py)]
+        for _ in range(5): px += rng.uniform(-5, 5); py += rng.uniform(3, 7); pts.append((px, py))
+        c.pen(pts, dk, .9)
+    c.a[~m] = keep[~m]
+def drips(c, m, spots, col='8a6a50', seed=1):
+    """창틀, 실외기, 간판 못에서 흘러내린 녹물과 물때"""
+    keep = c.a.copy(); rng = np.random.default_rng(seed)
+    for x, y, n in spots:
+        for i in range(3): q = x+rng.uniform(-2.5, 2.5); k = n*rng.uniform(.4, 1); t = c.mask(P((q-1.1, y), (q+1.1, y), (q+.3, y+k), (q-.3, y+k))); c.a[t, :3] = (c.a[t, :3]*.8+np.array(cast.rgb(col))*.2).astype(np.uint8)
+    c.a[~m] = keep[~m]
+def worn_cloth(c, m, x, y, w, h):
+    """햇볕에 바랜 천막: 위쪽이 옅고 주름과 얼룩이 있다"""
+    xx, yy = grid(c); t = np.clip((yy-y)/h, 0, 1); k = 1.13-.17*t+np.where(np.abs((xx-x) % 8.4-4.2) < .5, -.06, 0); q = c.a[m, :3].astype(float); f = (.20*(1-t))[m][:, None]; c.a[m, :3] = np.clip(q*(1-f)*k[m][:, None]+np.array((250, 240, 222))*f, 0, 255).astype(np.uint8)
+def shutter(c, x, y, w, h, col='b9b3a6', seed=1):
+    """말아 올린 셔터와 녹"""
+    m = c.shape(col, R(x, y, w, h, 1)); [c.pen([(x+1, y+q), (x+w-1, y+q)], '918a7e', .9) for q in np.arange(2.4, h, 2.6)]; drips(c, m, [(x+w*q, y, h*1.3) for q in (.08, .32, .7, .94)], 'a0522d', seed)
+PANES = {}
+def depth(c, x, y, w, h, seed):
+    """가게 안쪽: 뒷벽과 바닥, 멀리 있는 선반, 천장 등"""
+    m = c.mask(R(x, y, w, h)); c.glow(m, 'ffe9b4'); c.glow(m & c.mask(R(x, y+h*.72, w, h)), 'f0cd90'); c.glow(m & c.mask(P((x, y), (x+w*.1, y+h*.1), (x+w*.1, y+h*.72), (x, y+h))), 'f6d89c'); c.glow(m & c.mask(P((x+w, y), (x+w*.9, y+h*.1), (x+w*.9, y+h*.72), (x+w, y+h))), 'f6d89c')
+    for i in range(int(w//15)): k = 6+(i*7+seed) % 9; c.glow(m & c.mask(R(x+w*.12+i*14, y+h*.72-k-6, 9, k, 1)), ('f0d09a', 'eec7a0', 'dfd3a6')[(i+seed) % 3])
+    c.glow(m & c.mask(R(x+w*.1, y+h*.72-6, w*.8, 1.4)), 'd9b57c')
+    for q in (.3, .72): c.glow(m & c.mask(P((x+w*q-4, y+8), (x+w*q+4, y+8), (x+w*q+17, y+h*.8), (x+w*q-17, y+h*.8))), 'fff3cc'); c.pen([(x+w*q, y), (x+w*q, y+5)], '8a7a66', .9); c.glow(m & c.mask(E(x+w*q, y+7, 5, 3)), 'fffbe6')
+    c.em |= m
+def sheen(c, x, y, w, h):
+    """유리에 비친 비스듬한 하늘빛"""
+    m = c.mask(R(x, y, w, h))
+    for a, b in ((.12, .1), (.27, .04)): t = m & c.mask(P((x+w*a+h*.35, y), (x+w*(a+b)+h*.35, y), (x+w*(a+b)-h*.1, y+h), (x+w*a-h*.1, y+h))); c.a[t, :3] = (c.a[t, :3]*.72+np.array((255, 255, 255))*.28).astype(np.uint8)
 
 def window(c, x, y, w, h, on=True, curtain=None, frame=CREAM):
     c.shape(frame, R(x-3, y-3, w+6, h+6, 1)); m = c.lit(LIT, R(x, y, w, h)) if on else c.shape(GLASS, R(x, y, w, h))
@@ -134,8 +181,10 @@ def shop(j, w, h):
     rt = 20 if roof == 'flat' else 30; m = c.shape(wall, R(x, rt, bw, base-rt)); dk = tuple(max(0, q-24) for q in cast.rgb(wall))
     c.wash(m, j, 30, 7)
     if kind == 'brick': bricks(c, m & c.mask(R(x, rt, bw, 74)), dk, j, 16)
-    if kind == 'tile': [c.pen([(x+q, rt+4), (x+q, rt+18)], dk) for q in range(14, bw, 34)]; bricks(c, m, dk, j+3, 7, 20)
-    if kind == 'wood': [c.pen([(x+2, q), (x+bw-3, q)], dk) for q in range(rt+8, rt+74, 11)]
+    if kind == 'tile': tiles(c, m, j+3)
+    if kind == 'wood': planks(c, m, j+1)
+    if kind == 'stucco': stucco(c, m, j+2)
+    drips(c, m, [(x+20, rt+56, 20), (x+58, rt+56, 14), (x+bw-60, rt+56, 18), (x+bw/2, rt+38, 26), (x+bw/2+9, rt+38, 18)], '8a6a50', j)
     if roof == 'flat':
         c.shape(CREAM, R(x-3, rt-5, bw+6, 8, 1)); [c.pen([(q, rt-14), (q, rt-6)], w=1.4) for q in range(x+6, x+bw, 13)]; c.pen([(x+4, rt-14), (x+bw-4, rt-14)], w=1.6)
         if j % 2: c.shape('7fa3bf', R(x+16, 1, 32, 15, 4)); c.pen([(x+18, 8), (x+45, 8)], '6187a4')
@@ -149,12 +198,18 @@ def shop(j, w, h):
     ac(c, x+bw/2-12, wy+18)
     sy = wy+56; fy = sy+31
     c.lit(sign[1], R(x-2, sy, bw+4, 31, 2)); text(c, x+bw/2, sy+2, sign[0], sign[2], 26 if len(sign[0]) < 6 else 24, glow=True); c.wash(c.mask(R(x-2, sy, bw+4, 31, 2)), j+9, 22, 5)
-    if awn: awning(c, x-5, fy, bw+10, 15, *awn); fy += 18
+    # 간판: 테두리와 못, 위에서 비추는 작은 등
+    c.arc(x+4, sy+4, .8, .8, 0, 360, '6a5a58', 1); c.arc(x+bw-4, sy+4, .8, .8, 0, 360, '6a5a58', 1); c.fill(c.mask(R(x-1, sy+.6, bw+2, 1.6)), 'fffaf0') if j % 2 else None
+    if j in (1, 5, 8, 13, 22, 23, 27): [(c.pen([(q, sy-1), (q, sy-6), (q+5, sy-7)], '4a3f44', 1.4), c.shape('4a3f44', P((q+2, sy-7), (q+9, sy-7), (q+11, sy-3), (q, sy-3))), c.lit('fff3c0', E(q+5.5, sy-2.4, 3, 1.3))) for q in (x+bw*.22, x+bw*.72)]
+    if awn:
+        awning(c, x-5, fy, bw+10, 15, *awn); worn_cloth(c, c.mask(P((x, fy), (x+bw, fy), (x+bw+5, fy+15), (x-5, fy+15)), *[E(x-5+(bw+10)/max(5, round((bw+10)/17))*(i+.5), fy+15, (bw+10)/max(5, round((bw+10)/17))/2-1, 3.4) for i in range(max(5, round((bw+10)/17)))]) & (np.abs(c.a[..., :3].astype(int)-np.array(INK)).sum(2) > 60), x, fy, bw, 19); fy += 18
     fy += 5; fh = base-fy; dw = 40; gx, gw = x+8, bw-dw-24
-    c.shape(dk, R(x+3, fy-3, bw-6, fh+3)); c.shape(CREAM, R(gx-3, fy, gw+6, fh-10, 1)); c.lit(LIT, R(gx, fy+3, gw, fh-17)); keep = c.a.copy(); em = c.em.copy()
+    c.shape(dk, R(x+3, fy-3, bw-6, fh+3)); c.shape(CREAM, R(gx-3, fy, gw+6, fh-10, 1)); c.lit(LIT, R(gx, fy+3, gw, fh-17)); depth(c, gx, fy+3, gw, fh-17, j); PANES[j] = (gx, fy+3, gw, fh-17, w, h); keep = c.a.copy(); em = c.em.copy()
     off = (gw-(66 if disp is d_barber else 84))/2 if disp in (d_laundry, d_snack, d_photo, d_barber) else 0; disp(c, gx+max(0, off-3), fy+3, gw-2*max(0, off-3) if off else gw, fh-17); inside = c.mask(R(gx-1, fy+2, gw+2, fh-15)); c.a[~inside] = keep[~inside]; c.em[~inside] = em[~inside]; c.em |= c.mask(R(gx, fy+3, gw, fh-17))
+    sheen(c, gx, fy+3, gw, fh-17)
+    if j in (0, 3, 4, 6, 10, 21, 25): shutter(c, gx-3, fy-2, gw+6, 6.5, 'b9b3a6' if j % 2 else 'a9b4b0', j)
     if gw > 100: c.pen([(gx+gw/2, fy+3), (gx+gw/2, fy+fh-15)], w=2)
-    door(c, gx+gw+9, fy+1, dw, fh-2, dcol); c.shape('cfc6b6', R(x+1, base-5, bw-2, 5))
+    door(c, gx+gw+9, fy+1, dw, fh-2, dcol); planks(c, c.mask(R(gx+gw+9, fy+fh*.56, dw, fh*.42)), j+30, 60) if kind == 'wood' else None; c.shape('cfc6b6', R(x+1, base-5, bw-2, 5))
     if j not in (2, 9): pot(c, x+4, base, bloom=('e8877a', 'f2cd72', 'd9a0c4')[j % 3]); 
     if j == 6:
         q = x+bw+3; c.shape('d8d8d4', R(q-1, fy-6, 11, 5, 2), R(q-1, fy+35, 11, 5, 2)); p = c.shape('fbf6ea', R(q, fy, 9, 36)); [c.fill(p & c.mask(P((q, fy+k), (q+9, fy+k-7), (q+9, fy+k-2), (q, fy+k+5))), ('d9584e', '6f93b5')[i % 2]) for i, k in enumerate(range(4, 46, 9))]
@@ -658,7 +713,11 @@ def title(parts):
     c.fill(c.mask(E(368, 118, 21, 21)), 'fff0c0')
     for q in ((60, 60, 34, 9), (88, 54, 24, 10), (262, 44, 30, 8), (288, 38, 22, 10), (470, 72, 36, 9), (505, 66, 24, 10), (330, 92, 26, 6)): c.fill(c.mask(E(*q), E(q[0]+q[2]*.6, q[1]+3, q[2]*.8, q[3]*.7)), 'fbdcc8')
     c.fill(c.mask(P((0, 214), (120, 176), (215, 188), (286, 150), (330, 142), (390, 168), (470, 190), (560, 170), (630, 200), (630, 260), (0, 260))), 'a98fae'); c.fill(c.mask(R(322, 108, 4, 40), E(324, 112, 6, 5), R(323, 92, 2, 20)), '8d779a')
-    sheet = c.image(False).convert('RGBA'); sheet.putalpha(255)
+    sheet = c.image(False).convert('RGBA'); sheet.putalpha(255); f = os.path.join(ROOT, 'toon', 'sky.png')
+    if os.path.exists(f):                                      # 노을 구름을 겹겹이
+        sky = Image.open(f).convert('RGBA')
+        for box, u, v, k, t in (((0, 0, 420, 200), 560, 96, 1.1, (255, 196, 176)), ((430, 0, 790, 200), 250, 150, .8, (255, 206, 178)), ((0, 210, 400, 350), 420, 20, 1.2, (246, 170, 176)), ((410, 210, 810, 310), 700, 200, .9, (255, 214, 170)), ((0, 360, 480, 470), 60, 60, 1.1, (236, 164, 186))):
+            q = sky.crop(box); q = q.resize((int(q.width*k), int(q.height*k)), Image.LANCZOS); a = np.asarray(q).copy(); a[..., :3] = (a[..., :3]*(np.array(t)/255)).astype(np.uint8); a[..., 3] = (a[..., 3]*.9).astype(np.uint8); sheet.alpha_composite(Image.fromarray(a), (u, v))
     def put(n, x, base, flip=False): im = P_[n]; im = im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im; a = np.asarray(im).copy(); a[a[..., 3] > 0, 3] = 255; im = Image.fromarray(a); sheet.alpha_composite(im, (max(0, x)*HD, base*HD-im.height), (max(0, -x)*HD, 0))
     for n, x in (('tower1', 196), ('tower0', 262), ('tower2', 344), ('tower1', 400)): put(n, x, G-6)
     g = Cel(W0, H0); m = g.mask(R(0, G-8, W0, H0)); g.fill(m, 'd8cdb9'); g.wash(m, 4, 46, 7); road = g.mask(P((270, G-8), (360, G-8), (470, H0), (160, H0))); g.fill(road, 'a9a2a0'); g.wash(road, 5, 40, 6)
@@ -693,6 +752,13 @@ def extra_font():
     use = {'ellipsis': (0x2026, 700), 'emdash': (0x2014, 760), 'middot': (0xB7, 300), 'note': (0x266A, 620), 'heart': (0x2665, 760), 'right': (0x2192, 800), 'left': (0x2190, 800), 'times': (0xD7, 780)}; order = ['.notdef', 'space']+list(use)
     b = FontBuilder(1000, isTTF=True); b.setupGlyphOrder(order); b.setupCharacterMap({32: 'space', **{v[0]: k for k, v in use.items()}}); b.setupGlyf({n: make(n) for n in order}); b.setupHorizontalMetrics({n: (use[n][1] if n in use else 300, 0) for n in order}); b.setupHorizontalHeader(ascent=800, descent=-200); b.setupNameTable({'familyName': 'TinyExtra', 'styleName': 'Regular'}); b.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200); b.setupPost(); b.save(os.path.join(ROOT, 'fonts', 'Extra.ttf'))
 
+def retitle():
+    """시작 화면만 다시: python tools/art.py title (atlas.png에서 조각을 꺼내 쓴다)"""
+    import re
+    a = Image.open(os.path.join(ROOT, 'toon', 'atlas.png')); at = {m[0]: a.crop((int(m[1]), int(m[2]), int(m[1])+int(m[3]), int(m[2])+int(m[4]))) for m in re.findall(r'"(\w+)":\[(\d+),(\d+),(\d+),(\d+)\]', open(os.path.join(ROOT, 'cells.gd'), encoding='utf8').read())}; title(list(at.items()))
+def shopfronts():
+    """가게 몇 채만 미리 보기: python tools/art.py peek"""
+    W = lambda v: round(v*Q); ims = [shop(j, W(FACADES[j][2]), W(FACADES[j][3])) for j in (0, 1, 2, 4, 5, 6, 8, 13)]; o = Image.new('RGB', (max(i.width for i in ims)*4, max(i.height for i in ims)*2), (205, 212, 205)); [o.paste(i, (k % 4*o.width//4, k//4*o.height//2), i) for k, i in enumerate(ims)]; o.save('/tmp/peek.png')
 def main():
     extra_font(); os.makedirs(os.path.join(ROOT, 'toon'), exist_ok=True)
     W = lambda v: round(v*Q); parts = []
@@ -720,8 +786,8 @@ def main():
     for n in at:
         if '_' in n and n.rsplit('_', 1)[1].isdigit(): a, b = n.rsplit('_', 1); sizes.setdefault(a, []).append(int(b))
     with open(os.path.join(ROOT, 'cells.gd'), 'w', encoding='utf8', newline='\n') as f:
-        f.write('# tools/art.py가 만든다. 직접 고치지 않는다.\nconst AT={\n'+''.join(f'"{n}":[{at[n][0]},{at[n][1]},{at[n][2]},{at[n][3]}],\n' for n in sorted(at))+'}\nconst HEIGHTS={\n'+''.join(f'"{k}":{sorted(v)},\n' for k, v in sorted(sizes.items()))+'}\n')
+        f.write('# tools/art.py가 만든다. 직접 고치지 않는다.\nconst AT={\n'+''.join(f'"{n}":[{at[n][0]},{at[n][1]},{at[n][2]},{at[n][3]}],\n' for n in sorted(at))+'}\nconst HEIGHTS={\n'+''.join(f'"{k}":{sorted(v)},\n' for k, v in sorted(sizes.items()))+'}\n# 가게 유리창: 바닥 가운데에서 본 [x, y, 폭, 높이]. 안에서 손님이 움직인다\nconst PANES={\n'+''.join(f'{j}:[{(a-w/2)/Q:.1f},{(b-h)/Q:.1f},{q/Q:.1f},{z/Q:.1f}],\n' for j, (a, b, q, z, w, h) in sorted(PANES.items()))+'}\n')
     print('atlas', sheet.size, len(at), 'cells')
-    cast.INK = (52, 34, 42); cast.main(); cast.INK = INK
+    cast.INK = (52, 34, 42); cast.main(); cast.wear(); cast.INK = INK
     import scene; scene.main()
-if __name__ == '__main__': main()
+if __name__ == '__main__': {'peek': shopfronts, 'title': retitle}.get(''.join(sys.argv[1:2]), main)()

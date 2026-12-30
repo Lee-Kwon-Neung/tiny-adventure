@@ -126,6 +126,7 @@ var start_at=-9.0
 var gaze=-1
 var pop_at=-9.0
 var last_mood=-1
+var turn_face=-9.      # 표정이 바뀌기 시작한 때. 사이에 눈을 질끈 감는 그림을 한 장 넣는다
 # 몸 개그용 늘이기와 좌우 뒤집기
 var sq=Vector2.ONE
 var mirror=false
@@ -177,7 +178,7 @@ func cell(id,x,y):
 
 # 그림 모양 그대로 바닥에 눕힌 그림자. 발은 붙어 있고 머리 쪽이 해 반대로 뻗는다.
 func drape(tex,to,from,base=0.,flip=1.,power=1.,mirrored=false):
-	if SHADE<.02: return
+	if SHADE<.02 or absf(rotation)>.2: return
 	var size=Vector2(tex.get_size())
 	var y=to.end.y-base-2.5
 	var h=to.size.y
@@ -359,6 +360,7 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	var pose=-1
 	if mood!=last_mood:
 		if mood>=0 and mood not in [27,28,30,31,32,33]: pop_at=t
+		if last_mood>=0 or mood>=0: turn_face=t
 		last_mood=mood
 	if mood>=0 and not back: pose=mood
 	elif not run and not back:
@@ -393,7 +395,11 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	elif gaze>=0: cut=[12+gaze,4]
 	elif blinking(k): cut=[15,4]
 	else: cut=[int(fposmod(t/2.3+k*.37,1.)*12.),4]
-	if tex==MOVE: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
+	if t-turn_face<.075 and t>=turn_face and not run and not back and not side:
+		tex=MOVE
+		cut=[15,4]
+		flip=1
+	if tex==MOVE and cut.size()==2: cut=[cut[0]*CW,(k*7+cut[1])*CH,CW,CH]
 	oval(x,y-1,px*(21 if ghost else 18)*(1.-.25*float(casts)),px*4,"40294361")
 	draw_set_transform(offset+pivot*ratio,0,Vector2(flip,1)*ratio*sq*(snap() if pose>=0 else Vector2.ONE))
 	var hop=absf(sin(t*9))*4*px if pose in [1,6,16,22] else 0.

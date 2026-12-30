@@ -203,3 +203,12 @@
 - tools/cast.py: SEASON, straw, muffler, quilt, strokes. `python tools/cast.py all`이 세 벌을 모두 굽는다(약 2분). tools/scene.py sky.
 - 새 그림: cast_s/_w, move_s/_w, bust_s/_w, cast2_s/_w, sky.png.
 - tests/route.gd: 계절 옷과 집 안 옷, 판 크기 확인.
+
+## 2.8 재질, 가게 안, 계절 길, 얼굴, 움직임, 집 불빛 (2026-12-30)
+
+- 이유: 승인받은 그래픽 14가지 가운데 남은 6, 7, 8, 10, 12, 13, 14번.
+- tools/art.py: bricks, tiles, planks, stucco, drips, worn_cloth, shutter, depth(가게 안), sheen. cells.gd에 PANES(유리창 자리)가 생겼다. `python tools/art.py peek`은 가게 몇 채 미리 보기, `… title`은 시작 화면만.
+- tools/cast.py: 눈빛, 선글라스, 볼, 입 안. 토비 그림 113칸 → 172칸.
+- town.gd: inside() 손님, icicles(), 나무 그늘과 낙엽 더미, 주민 흔들림(supple). weather.gd: draw_litter(). ink.gd: 표정 사이 그림(turn_face).
+- nest.gd: 저녁 불빛(cozy, glow_in), 텔레비전 빛, alley() 골목.
+- street.gd watch_speed: 구운 바닥이 준비된 뒤 살아 있는 바닥을 끈다(2.6).

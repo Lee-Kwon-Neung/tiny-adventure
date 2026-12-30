@@ -1469,8 +1469,6 @@ func house():
 	for i in int(u/62)+2:
 		for k in 5: draw_line(Vector2(i*62.-(31 if k%2 else 0),bottom+16+k*22),Vector2(i*62.-(31 if k%2 else 0),bottom+38+k*22),Color("d6c5a8").lerp(Color("494a72"),night_),1.5)
 	for k in 6: draw_line(Vector2(0,bottom+16+k*22),Vector2(u,bottom+16+k*22),Color("d6c5a8").lerp(Color("494a72"),night_),1.5)
-	yard("det1_74",u-34,bottom+66,60)
-	yard("bike",48,bottom+62,46)
 	# 빌라 바깥벽. 옆집 창문은 저마다 켜졌다 꺼진다.
 	var w=(RW if tall else RW*2+10)*hs
 	var x0=minf(org[0].x,org[1].x)
@@ -1517,12 +1515,63 @@ func house():
 	box(far_l-6,roof,far_r-far_l+12,9*hs,"fbf6ea",3,3)
 	for r in 2: box(org[r].x-e*.6,org[r].y-e*.6,RW*hs+e*1.2,(WH+FD)*hs+e*1.2,"fbf0d6",3,4)
 	for r in 2: room(r)
+	alley(u,v,bottom)
 	if deco: tools_()
 	elif idle_for<6. and not game.recorder.on: menu()
 	if game.until>t:
 		var half=FONT.get_string_size(game.bubble,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x/2+18
 		box(u/2-half,64,half*2,38,"fff6db",3,14)
 		txt(u/2,90,game.bubble,17)
+
+# 방 밖으로 새지 않는 둥근 빛
+func glow_in(full,at,rad,col):
+	var a=Rect2(at-Vector2.ONE*rad,Vector2.ONE*rad*2.)
+	var b=a.intersection(full)
+	if b.size.x<=0. or b.size.y<=0.: return
+	var s=Vector2(HALO.get_size())
+	draw_texture_rect_region(HALO,b,Rect2((b.position-a.position)/a.size*s,b.size/a.size*s),col)
+
+# 빌라 앞 골목: 화단, 평상, 화분, 재활용통, 오토바이, 길고양이, 지나가는 이웃. 단추가 있는 가운데 줄은 비워 둔다.
+func alley(u,v,bottom):
+	var room_=v-bottom
+	if room_<34.: return
+	var k=clampf(room_/150.,.55,1.15)
+	var base=bottom+minf(56.*k,room_-4.)
+	var tone=Color.WHITE.lerp(Color(.52,.56,.82),eve*.75)
+	var night_=eve
+	# 벽 밑 화단
+	for i in int(u/(118.*k))+1: yard("bed",(i+.5)*118.*k,bottom+27.*k,24.*k)
+	if night_>.3:
+		for x in [u*.13,u*.87]: draw_texture_rect(HALO,Rect2(x-120*k,base-120*k,240*k,190*k),false,Color(1,.76,.4,.42*night_))
+	# 지나가는 이웃 둘
+	for i in 2:
+		var way=1. if i==0 else -1.
+		var span=u+900.
+		var x=fposmod(t*(30.+i*9.)*way+i*span*.55,span)-450.
+		var kind=[0,5,1,3,6,2][int(t/40.+i*2.)%6]
+		var s=k*.92
+		var at=Vector2(x,base+10*k)
+		oval(x,at.y-1,17*s,3.4*s,"40294340")
+		draw_set_transform(at*game.factor,0,Vector2(way,1)*game.factor*s)
+		draw_texture_rect_region(CAST2,Rect2(-CW*.5,3-CH,CW,CH),Rect2(CW*HD*(int(t*(5.4+i))%8),CH*HD*kind,CW*HD,CH*HD),tone)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*game.factor)
+	yard("bike",48*k,base+4*k,46*k)
+	yard("det20_47",92*k,base,34*k)
+	yard("lamp",u*.13+34*k,base+2*k,78*k)
+	yard("det1_74",u-34*k,base+6*k,60*k)
+	yard("det8_43",u-92*k,base,31*k)
+	if u>760.:
+		yard("bench",u*.24,base+4*k,34*k)
+		yard("prop4_53",u*.31,base,34*k)
+		yard("prop5_53",u*.76,base+6*k,46*k)
+		yard("det9_43",u*.70,base,30*k)
+	# 길고양이: 화분 옆에서 졸다가 꼬리를 친다
+	var nap=fposmod(t,7.)
+	var cx=(u*.24 if u>760. else 128.*k)
+	var up_=30.*k if u>760. else 0.
+	draw_texture_rect_region(CAST,Rect2(cx-20*k,base-34*k-up_+3*k,40*k,33*k),Rect2((4+(2 if nap>6.4 else int(t*2)%2))*CW*HD,13*CH*HD,48*HD,40*HD),tone)
+	if night_>.4:
+		for i in 5: oval(u*.13+34*k+sin(t*1.3+i*2.)*16*k,base-70*k+cos(t*1.7+i)*7*k,1.4,1.4,"fff0b0")
 
 func room(r):
 	var o=org[r]
@@ -1558,11 +1607,38 @@ func room(r):
 		if room_at(p*hs)==r: pic("fishpillow",p.x*hs,p.y*hs,hs*.8,Color.WHITE,k*TAU,Vector2.ONE,true)
 	# 불 끈 밤: 어둠을 덮고, 빛나는 물건 둘레만 밝힌다.
 	var party_=lit("disco") and owned["disco"]!=null and owned["disco"][0]==r
+	# 저녁에 불을 켜 둔 방: 모서리는 어둑하고, 천장등과 스탠드에서 둥근 빛이 번진다.
+	var cozy=0. if dark or party_ else smoothstep(.35,.95,maxf(game.night,eve))
+	if cozy>.02:
+		var full=Rect2(o,Vector2(RW,WH+FD)*hs)
+		var mid=o+Vector2(210,118)*hs
+		var dusk=Color(.24,.10,.30,.34*cozy)
+		var clear=Color(.30,.15,.10,.03*cozy)
+		for q in [[full.position,Vector2(full.end.x,full.position.y)],[Vector2(full.end.x,full.position.y),full.end],[full.end,Vector2(full.position.x,full.end.y)],[Vector2(full.position.x,full.end.y),full.position]]:
+			draw_polygon(PackedVector2Array([q[0],q[1],mid]),PackedColorArray([dusk,dusk,clear]))
+		var flick=1.+.012*sin(t*9.+r*2.)
+		glow_in(full,mid+Vector2(0,-88)*hs,150*hs*flick,Color(1,.80,.42,.40*cozy))
+		glow_in(full,mid+Vector2(0,92)*hs,190*hs*flick,Color(1,.76,.38,.30*cozy))
+		# 천장등
+		line(mid.x,o.y,mid.x,o.y+15*hs,"5a4450",2)
+		draw_colored_polygon(PackedVector2Array([Vector2(mid.x-9*hs,o.y+15*hs),Vector2(mid.x+9*hs,o.y+15*hs),Vector2(mid.x+19*hs,o.y+27*hs),Vector2(mid.x-19*hs,o.y+27*hs)]),Color("e8877a"))
+		draw_polyline(PackedVector2Array([Vector2(mid.x-9*hs,o.y+15*hs),Vector2(mid.x+9*hs,o.y+15*hs),Vector2(mid.x+19*hs,o.y+27*hs),Vector2(mid.x-19*hs,o.y+27*hs),Vector2(mid.x-9*hs,o.y+15*hs)]),c(K),2.,true)
+		oval(mid.x,o.y+28*hs,11*hs,4.6*hs,"fff6cf")
 	if dark or party_: draw_rect(Rect2(o,Vector2(RW,WH+FD)*hs),Color(.1,.09,.28,.62 if dark else .34))
 	for id in ["stand","garland","tv","fridge","disco"]:
 		var p=owned.get(id)
 		if p==null or p[0]!=r or id==drag: continue
 		var q=at_item(id)*hs
+		if id=="stand" and cozy>.02: glow_in(Rect2(o,Vector2(RW,WH+FD)*hs),q+Vector2(0,-78)*hs,110*hs,Color(1,.84,.5,.5*cozy))
+		if id=="tv" and lit(id):
+			# 텔레비전 빛: 장면이 바뀔 때마다 색이 튀고, 앞에 앉은 얼굴에 비친다
+			var cut=floorf(t*1.7)
+			var tone=Color(["8fc8ff","ffd9a0","b9f0c8","ffb0c8","d8c8ff"][int(cut)%5])
+			var power=(.34 if dark else .12+.2*cozy)*(.82+.18*sin(t*13.)*sin(t*5.3))
+			glow_in(Rect2(o,Vector2(RW,WH+FD)*hs),q+Vector2(0,-6)*hs,104*hs,Color(tone,power))
+			for g in two:
+				if g.r==r and absf(g.x-p[1])<120. and g.y>p[2]-8.: halo(o.x+g.x*hs-signf(g.x-p[1])*7*hs,o.y+(WH+g.y-g.up-48)*hs,21*hs,Color(tone,power*1.25))
+			if game.toby.r==r and absf(game.toby.x-p[1])<110.: halo(o.x+game.toby.x*hs,o.y+(WH+game.toby.y-28)*hs,16*hs,Color(tone,power))
 		if id=="stand" and dark:
 			halo(q.x,q.y-80*hs,150*hs,Color(1,.86,.5,.55))
 			pic(id,q.x,q.y,hs)
