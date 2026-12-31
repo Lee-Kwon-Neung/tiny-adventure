@@ -1,4 +1,5 @@
 extends "res://ink.gd"
+const StreetArt=preload("res://street_art.gd")
 const Climb=preload("res://climb.gd")
 
 const ROAD=preload("res://toon/road.png")
@@ -163,10 +164,13 @@ func _draw():
 		"keeper":
 			oval(0,0,24,6,"493b533d")
 			if act_until>t: strip(6 if act=="wake" else 7,14,72)
-			else: strip(8+int(t*.8)%2,10,72)
+			else:
+				strip(8+int(t*.8)%2,10,72)
+				if season!=3 and fposmod(t+2.7,8.)<5.6: StreetArt.hand_fan(self)
 		"cat":
 			oval(0,0,18,4,"493b533d")
 			drape(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2(4*CW*HD,13*CH*HD,48*HD,40*HD))
+			if act_until<=t and StreetArt.nap(self): return
 			var nap=fposmod(t,5.)
 			draw_texture_rect_region(CAST,Rect2(-24/GRID,-38/GRID,48/GRID,40/GRID),Rect2((4+({"belly":3,"startle":4}.get(act,5) if act_until>t else (2 if nap>4.7 else int(t*2)%2)))*CW*HD,13*CH*HD,48*HD,40*HD))
 		"actor":
@@ -688,6 +692,9 @@ func shop(_title,j):
 	if Cells.PANES.has(j):
 		inside(j)
 		if not lite: glass(j)
+		StreetArt.storefront(self,j,Cells.PANES[j],h)
+	if Cells.PANES.has(j) or j in [15,17,18,19,28,29,30]:
+		StreetArt.doorway(self,j,a,h)
 	if season==3 or powder>.3: icicles(j,a,h)
 	# 담쟁이는 계절을 따라 색이 바뀌고 겨울에는 진다.
 	if season!=3 and j in [2,5,7,8,11,12,16,19,23,29]:
@@ -705,12 +712,12 @@ func shop(_title,j):
 	if rain>.1:
 		for i in 4: box(i*64-104,-112+fposmod(t*130+i*77+position.x,105),2,7,"a2d5e5b6")
 	# 이층 창 안에서 움직이는 사람 그림자
-	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j!=7 and j!=12 and dark>.2 and j%3!=1:
+	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j not in [4,6,7,12] and dark>.2 and j%3!=1:
 		var nx=-a+48+sin(t*.7+j)*10
 		oval(nx,-h*.79,5,6,"6a4a4a70")
 		oval(nx,-h*.74,8,6,"6a4a4a70")
 	# 밤에는 창문마다 다른 저녁: 밥 먹는 가족, 춤추는 아이
-	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j!=7 and j!=12 and dark>.2 and j%3==1:
+	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j not in [4,6,7,12] and dark>.2 and j%3==1:
 		var nx=a-54
 		var b=absf(sin(t*5+j))*4 if j%2 else 0.
 		for q in ([-9,0,9] if j%2==0 else [0]):
@@ -740,6 +747,9 @@ func laundry(j):
 	var w=[96,120,82][j%3]
 	for x in [-w/2,w/2]: line(x,-5,x,24,"8a7a70",3)
 	line(-w/2,0,w/2,0,"6a5a58",1.6)
+	if j in [4,8,10,22,24]:
+		StreetArt.paint(self,StreetArt.BEDDING,StreetArt.frame_at(self,4.1),0,36,w+10)
+		return
 	var n=[4,5,3][j%3]
 	for i in n:
 		var x=-w/2+w*(i+.7)/(n+.4)
@@ -766,7 +776,8 @@ func inside(j):
 	if late>.6: return
 	var p=Cells.PANES[j]
 	var tall=minf(p[3]*.62,46.)
-	for i in (2 if p[2]>150. else 1):
+	var working=StreetArt.working(self,j,p)
+	for i in (0 if working else (2 if p[2]>150. else 1)):
 		var q=t*.085*(1.+.3*fposmod(j*.37+i*.61,1.))+j*1.7+i*3.1
 		var k=sin(q)*.5+sin(q*2.3)*.5
 		var going=absf(cos(q)*.5+cos(q*2.3)*1.15)
@@ -853,13 +864,27 @@ func tree():
 				var col=(["ffd257","f0a83c","ffe08a","e8925a"] if turn==0 else ["f08a4a","d9684a","ffb978","c9573f"])[i%4] if season==2 else ["ffc9d6","ffdfe6","f9b0c4","fff0f3"][i%4]
 				if season==2: piece("b_leaf",p.x,p.y,9+i%3*2,c(col).lerp(Color.WHITE,.1),[.9,-.8,.6,-1.][i%4])
 				else: oval(p.x,p.y,3.2,1.9,col)
+	if SHADE>.05 and season!=3 and not lite:
+		var mid=Vector2(SUN.x*102.,9.+SUN.y*68.)
+		for i in 3: oval(mid.x+(i-1)*33,mid.y+cos(i*5.)*6,39,11,"7d482e%02x"%int(SHADE*79.))
+		for i in 12:
+			var d=Vector2(sin(i*2.47)*56.+sin(t*1.4+i)*4,cos(i*8.)*10.)
+			var q=.5+.5*sin(t+i*3.)
+			oval(mid.x+d.x,mid.y+d.y,2.+5.*q,1.5+1.7*q,"fff1ad%02x"%int(SHADE*(152.+270.*q)))
 	street_tree(0,0,211,data[0] if data.size() else int(absf(position.x+position.y))%2)
 	if season!=3: cell("bed",14,8)
+	# 전경 나무 옆 가판. 출입구와 상호작용 지점은 그대로 둔다.
+	if (place==0 and position==Vector2(980,-163)) or (place==1 and position==Vector2(520,-163)):
+		oval(37,12,56,8,"5b352938")
+		StreetArt.paint(self,StreetArt.STALL,season+8,75,12,105)
+		StreetArt.paint(self,StreetArt.STALL,season,26,15,85)
+		if season==1: StreetArt.paint(self,StreetArt.FAN,StreetArt.frame_at(self,1.6),-13,9,72)
 
 func cart():
 	oval(0,0,106,11,"47394a3d")
 	oval(0,0,70,5,"3f294443")
 	prop(1,0,0,158)
+	StreetArt.fish_press(self)
 	# 틀 위의 김과 처마 끝 전구. 손님 얼굴 위로 올라가지 않도록 수레 안쪽에서만 피운다.
 	for i in 3:
 		var u=fposmod(t*.55+i*.3333,1.)
@@ -872,6 +897,11 @@ func cart():
 	sized("det14",-100,4,56)
 
 func pole():
+	if dark>.04 and not lite:
+		var glow=Color(1.,.86,.54,.13*dark)
+		draw_polygon(PackedVector2Array([Vector2(31,-167),Vector2(57,-167),Vector2(98,9),Vector2(-10,9)]),PackedColorArray([glow,glow,Color(glow,.012),Color(glow,.012)]))
+		oval(44,9,55,14,"ffe4a0%02x"%int(dark*63))
+		oval(44,9,40,10,"ffdd81%02x"%int(dark*41))
 	box(-6,-213,12,215,"92877a",3)
 	for i in 4: line(-5,-17-i*12,5,-29-i*12,"ffbc48",5)
 	box(-32,-201,67,6,"755852",2)
@@ -879,11 +909,12 @@ func pole():
 		var pts=[]
 		for k in 25:
 			pts.append(k*24)
-			pts.append(-201+sin(PI*k/24)*(42+i*11)+i*8)
+			pts.append(-201+sin(PI*k/24)*(42+i*11+sin(t*1.65+i)*1.65)+i*8)
 		path(pts,"443c43",2)
 	line(0,-178,45,-178,K,6)
 	box(28,-179,34,13,"fff0ac",3,6)
 
+	StreetArt.paint(self,StreetArt.OBJECT,7,0,-89,39)
 	box(-6,-89,12,24,"f9eddb",1)
 	for i in 4: line(-4,-86+i*5,4,-86+i*5,"a94e35" if i==0 else "918270",1)
 func car(index):

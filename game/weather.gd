@@ -22,6 +22,7 @@ const GRADE="""
 	uniform float drift;
 	uniform float lens;
 	uniform float amber;
+	uniform float mirage;
 	float hash(vec2 v){return fract(sin(dot(v,vec2(41.3,289.1)))*4575.85);}
 	float noise(vec2 v){vec2 i=floor(v);vec2 f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 	vec3 grade(vec3 c,vec2 p){
@@ -54,6 +55,8 @@ func tone(hour):
 		m.set_shader_parameter("high",Vector3(high.r,high.g,high.b)*calm)
 		m.set_shader_parameter("clouds",lerpf(a[5],b[5],k)*calm*.8*float(game.fine!=1))
 		m.set_shader_parameter("drift",t*.012)
+		var heat=clampf(1.-absf(hour-13.)/5.,0.,1.) if season==1 and game.fine!=1 else 0.
+		m.set_shader_parameter("mirage",heat*maxf(0.,1.-moisture-snow))
 		m.set_shader_parameter("lens",float(game.fine!=1))
 		m.set_shader_parameter("amber",maxf(game.night,clampf(1.-absf(hour-17.5)/3.,0.,1.))*calm)
 
@@ -79,7 +82,13 @@ func setup(host):
 	shader_for(plain,GRADE+"""
 	void fragment(){
 		vec2 p=UV*span-origin;
-		vec3 src=texture(TEXTURE,UV).rgb;
+		vec2 asphalt=UV;
+		if(mirage>.01 && abs(p.y)<103.){
+			float strength=(1.-smoothstep(66.,103.,abs(p.y)))*mirage;
+			float w=sin(p.y*.24+TIME*4.+sin(p.x*.048))+sin(p.x*.062+TIME*3.);
+			asphalt.x+=TEXTURE_PIXEL_SIZE.x*w*.74*strength;
+		}
+		vec3 src=texture(TEXTURE,asphalt).rgb;
 	"""+FINISH)
 	shader_for(floor_pass,GRADE+"""
 	uniform float wet;
@@ -339,6 +348,7 @@ func depth_at(p):
 
 func on_coat(actor,dt):
 	var outside=not game.indoor and game.mode=="walk"
+	actor.litter=season if outside and season in [0,2] and moisture+snow<.1 and absf(actor.position.y)>112. and game.fine!=1 else -1
 	actor.hot_day=outside and season==1 and game.hour>=10. and game.hour<17.5 and moisture+snow<.1
 	actor.damp_fur=move_toward(actor.damp_fur,moisture if outside else 0.,dt*(1. if outside else 6.))
 	actor.snow_cap=move_toward(actor.snow_cap,snow if outside else 0.,dt*(.52 if outside else 6.))
@@ -402,6 +412,13 @@ func _draw():
 			if game.night>.15: draw_circle(Vector2(x,v*.5+sin(t*.6+i)*v*.31),2.,Color(1.,1.,.56,.5+.5*sin(t*2+i)))
 		elif season!=3:
 			piece("b_petal" if season==0 else "b_leaf",x,y,14,c("ffc9d8" if season==0 else ("ffc77a" if i%2 else "ffe08a")),maxf(.3,absf(cos(t*2.4+i))))
+	if season==0 and game.fine!=1 and snow<.1 and moisture<.25:
+		for i in 13:
+			var phase=t*1.8+i*2.396
+			var q=fposmod(i*.618+t*.151,1.)
+			var x=u*fposmod(.19+t*.062,1.)+cos(phase)*(22.+125.*q)
+			var y=v*(.77-q*.57)+sin(phase)*24.
+			piece("b_petal",x,y,11.,Color(1.,.72,.8,sin(PI*q)),.44+.55*absf(cos(phase)))
 	if season==2:
 		for i in 8:
 			var x=fposmod(t*42+i*175,u)
@@ -430,7 +447,7 @@ func draw_lamps(on):
 				"stairs": lamps=[[78,-250,60],[-52,-290,40],[60,-296,40]]
 				"lamp": lamps=[[0,-106,58],[0,-20,190]]
 				"post": lamps=[[0,-205,64]]
-				"pole": lamps=[[44,-169,86]]
+				"pole": lamps=[[44,-169,86],[38,11,94]]
 				"myhome": lamps=[[0,-39,46],[0,-14,90],[0,-196,120]]
 				"cart": lamps=[[-41,-92,46],[41,-92,46]]
 				"station": lamps=[[0,-66,43]]
@@ -506,7 +523,8 @@ func collect_glows():
 				if o.data[1]<15 or o.data[1] in [18,21,22,23,24,25,27,33,34]: glows.append([o.position+Vector2(0,22),165.,Color("ffc27a"),o])
 			"cart": glows.append([o.position+Vector2(0,20),150.,Color("ffb060"),o])
 			"lamp": glows.append([o.position+Vector2(0,6),130.,Color("ffd79a"),o])
-			"post","pole": glows.append([o.position+Vector2(20,6),140.,Color("ffcf90"),o])
+			"pole": glows.append([o.position+Vector2(44,9),107.,Color("ffe4ad"),o])
+			"post": glows.append([o.position+Vector2(20,6),140.,Color("ffcf90"),o])
 			"station": glows.append([o.position+Vector2(0,20),130.,Color("ffe0a0"),o])
 # 낮에는 해가, 밤에는 가까운 불빛이 테두리와 몸을 물들인다.
 func light_people(list):
@@ -530,7 +548,7 @@ func light_people(list):
 				sum+=Vector3(g[2].r,g[2].g,g[2].b)*k
 				dir+=d.normalized()*k
 				all+=k
-		var n=clampf(all*1.25,0.,1.)*game.night
+		var n=smoothstep(0.,1.,clampf(all*1.3,0.,1.))*game.night
 		var tint=Color.WHITE
 		if n>.01:
 			var q=sum/maxf(all,.01)

@@ -236,3 +236,10 @@
 - tools/art.py, town.gd, weather.gd: 건물 원화의 푸른 반사광과 마른 붓 결, 화면 전체의 푸른 그늘, 종이 결, 위아래 흐림을 뺐다. 옆벽을 따뜻한 색으로 바꿨다. 밝은 곳 번짐은 노을과 밤에만 계산한다. 느린 기기에서는 유리 반사와 옆벽 창을 그리지 않는다(Town.lite).
 - game/diner.gd, game/dinercells.gd, tools/scene.py, game/toon/shark.png, diner.png: 골목식당의 홀과 주방, 상어 32장. street.gd, toby.gd, sound.gd에 연결했다. 대흥 윗길에서 표지판에 가리던 골목식당을 옆 빌라와 자리를 바꿔 문이 보이게 했다.
 - tests/route.gd에 골목식당 검사를 추가했다.
+
+## 3.2 창가의 사계절 (2026-12-31)
+
+- 3.1 애니풍을 유지하면서 산책 중 가게와 계절의 차이를 눈에 띄게 했다. 게임 규칙과 상어 그림은 그대로다.
+- tools/cast.py, game/toon/move 3벌, ink.gd, life.gd, street.gd에 실제 이동 거리와 연결한 발 디딤, 시선, 눈꺼풀 중간 그림, 회전과 제동 자세를 추가했다.
+- tools/art.py, streetlife.png, street_art.gd, town.gd에 7종의 생활 동작, 계절별 진열대, 차양 장식과 간판을 그렸다. 전경에 가려지던 두 인물을 2층으로 옮겼다.
+- weather.gd와 town.gd에서 나무 그늘, 가로등, 여름 아지랑이, 겨울 유리창과 야간 실내 빛을 보강했다. tests/route.gd에 원화 크기, 마지막 동작 칸과 이동 거리 검사를 추가했다.

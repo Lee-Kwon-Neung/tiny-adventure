@@ -415,15 +415,20 @@ func walk_together(dt):
 	var go=d.length()>(5 if game.moving==0 else 24)
 	if go:
 		var s=d.normalized()*minf(d.length(),dt*(236 if d.length()>90 else 178)*game.pace)
+		if not buddy.data[1]: buddy.start_at=t
+		if absf(d.x)>3. and buddy.data[2]!=signf(d.x): buddy.turn_at=t
 		buddy.position+=s
+		buddy.footstep(s)
 		buddy.stride+=dt*11*lerpf(1.,game.pace,.6)
 		buddy.dash=game.hero.dash and absf(d.x)>absf(d.y)
 		buddy.angle_walk=int(sign(d.y)) if minf(absf(d.x),absf(d.y))>d.length()*.32 else 0
 		buddy.side=absf(d.x)>absf(d.y)*.8
 		if absf(d.x)>3: buddy.data[2]=signf(d.x)
 		buddy.data[3]=d.y< -4 and not buddy.side
-	else: buddy.dash=false
-	if not go and idle:
+	else:
+		if buddy.data[1]: buddy.stopped_at=t
+		buddy.dash=false
+	if not go and (idle or game.mode=="talk"):
 		buddy.side=false
 		buddy.data[3]=false
 	buddy.data[0]=1-game.state.hero

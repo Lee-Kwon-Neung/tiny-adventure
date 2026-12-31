@@ -184,7 +184,8 @@ def lion_head0(c, x, y, view, e, lag=0):
     c.shape(FUR if e != PALE else 'dfe3e2', R(fx-14.5, y-10, 29, 24, 11.5)); c.fill(c.mask(E(fx+(4 if view else 0), y+7, 8, 5.4)), FUR2 if e != PALE else 'eef0ee')
     if e == PALE: gloom(c, fx-11, fx+11, y-9, 7)
     gx = fx+(4 if view else 2.6*c.quarter); gy = y-2.5
-    gy+=c.brow*.55
+    gy+=c.brow*.55+getattr(c,'lid',0)*1.45
+    gx+=c.look[0]*.44 if e==BASE else 0
     if e == SHOCK: gy = y-11
     if e == SLEEPY: gy = y+1.5
     if e == BULGE: gy = y-20
@@ -251,7 +252,14 @@ def bunny_head0(c, x, y, view, e, lag=0):
     if c.quarter: ex=(k-10,k+7.4)
     for i, q in enumerate(ex):
         s = 1 if i == 0 else -1; yy = y-1
-        if e == BASE: u, v = q+c.look[0], yy+c.look[1]; c.fill(c.mask(E(u, v, 1.95, 2.75)), INK); c.fill(c.mask(E(u+.35, v+1.15, 1.15, 1)), '8a5a5e'); c.fill(c.mask(E(u-.6, v-1, .72, .85)), 'ffffff')
+        if e == BASE:
+            u,v=q+c.look[0], yy+c.look[1]
+            lid=getattr(c,'lid',0)
+            c.fill(c.mask(E(u,v+lid,1.95,2.75*(1.-lid))),INK)
+            if lid>.2: c.arc(q,yy+.9,2.55,1.12,202,338,INK,1.14)
+            else:
+                c.fill(c.mask(E(u+.35,v+1.15,1.15,1)), '8a5a5e')
+                c.fill(c.mask(E(u-.6,v-1,.72,.85)), 'ffffff')
         if e == BLINK: c.arc(q, yy-.6, 2.6, 1.6, 10, 170, INK, 1.2)
         if e in (LAUGH, EAT, HUGE): c.arc(q, yy+(1.6 if e != HUGE else -2), 3.4, 3.4, 200, 340, INK, 1.3)
         if e == SHOCK: c.shape('ffffff', E(q, yy-.5, 4, 5)); c.fill(c.mask(E(q, yy, 1.2, 1.4)), INK)
@@ -398,19 +406,22 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None, diagona
         elif fy<77:
             c.fill(sole & c.mask(E(u,fy-2.6,3.7,1.75)),'996454')
             for q in (-1.6,0,1.6): c.pen([(u+q-.4,fy-3.3),(u+q+.4,fy-2)],'edac83',.66)
+    # 지지하는 발은 일정하게 뒤로, 올라가는 발은 무릎부터 가볍게.
+    planted=math.asin(max(-1.,min(1.,sw)))*2/math.pi
+    def travel(d): return d*(sw if d*up>0. else planted)
     if row == 1:
         lean = 2                                              # 구부정하게 앞으로 기운 걸음
         def arm(d):
             a = -sw*9*d; c.shape(sleeve, L(6.6, (x, 53+b), (x+a*.45, 57+b))); c.shape(skin, L(4.6, (x+a*.6, 59+b), (x+a, 63+b-abs(sw)*2))); hand(c, x+a+(1 if a >= 0 else -1), 64+b-abs(sw)*2, skin)
         if go: arm(-1)
-        leg(x-1, hip, x-sw*9-1, SOLE-4.5*max(0, -up))
-        if go: leg(x+1, hip, x+sw*9+1, SOLE-4.5*max(0, up))
+        leg(x-1, hip, x+travel(-1)*12-1, SOLE-4.5*max(0, -up))
+        if go: leg(x+1, hip, x+travel(1)*12+1, SOLE-4.5*max(0, up))
         outfit(c, who, x, top, 22, 23, 1); 
         if go: arm(1)
         else: c.shape(sleeve, L(6.6, (x-1, 54), (x, 58))); hand(c, x+.5, 63, skin)
         head(c, x+lean+(sw*.8 if go else 0), hy+1, 1, e, *[lag]); return c.finish()
     for d in (-1, 1):
-        leg(x+d*6, hip, x+d*6.5+(d*sw*4 if diagonal else 0), SOLE-(4.5*max(0, d*up) if go else 0)-(1.5 if go and d*sw > .5 else 0))
+        leg(x+d*6, hip, x+d*6.5+(travel(d)*7 if diagonal else 0), SOLE-(5.4*max(0,d*up) if go else 0))
     def arm(d, ex, ey, hx, hy2):
         c.shape(sleeve, L(6.8, (x+d*11, top+6), (x+d*ex, ey))); c.shape(skin, L(4.6, (x+d*ex, ey+1), (x+d*hx, hy2))); hand(c, x+d*hx, hy2, skin, -d)
     late = []
@@ -841,6 +852,21 @@ def moves(tag=''):
             c.tilt=1.35
             return hero(w,0,8,c=c)
         rows[2].append(glance)
+        # 마지막 줄의 빈 11칸: 눈꺼풀, 방향 전환, 출발 전 체중 이동, 멈춘 뒤의 귀와 갈기
+        def acting(side, lid=0., tilt=0., lag=0., squash=1., look=0.):
+            c=Cel(CW*DR,CH*DR,DR)
+            c.lid=lid; c.sway=lag; c.tilt=tilt; c.brow=-lid
+            c.ear_beat=lag*.52; c.look=(look,0)
+            return hero(w,side,8,BLINK if lid==1 else BASE,c=c,squash=(1.+(1.-squash)*.63,squash))
+        rows[2] += [lambda: acting(0,.56),lambda: acting(1,.56),lambda: acting(1,1),
+                    lambda: acting(1,tilt=-1.8,lag=-1.2,look=-2.4),
+                    lambda: acting(0,tilt=.35,look=2.1),
+                    lambda: acting(1,tilt=-1.4,lag=-2.5,squash=.93,look=1.),
+                    lambda: acting(1,tilt=2.2,lag=3.7,squash=.89,look=1.5),
+                    lambda: acting(1,tilt=1.5,lag=-3.8,squash=.965),
+                    lambda: acting(1,tilt=-.7,lag=2.3,squash=1.012),
+                    lambda: acting(0,lag=-3.3,squash=.957),
+                    lambda: acting(0,lag=1.7,squash=1.012)]
         for r,row in enumerate(rows):
             for i,f in enumerate(row): put(192+r*16+i,f())
     Image.fromarray(sheet).save(os.path.join(OUT, f'move{tag}.png'))

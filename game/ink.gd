@@ -114,6 +114,17 @@ var casts=false
 var idle=0.0
 var cold=false
 var stride=0.0
+# 발 위상은 실제로 이동한 거리로 계산한다. 효과음과 이동 판정은 원래 stride를 쓴다.
+var step_cycle=-1.
+var stopped_at=-9.
+func footstep(delta):
+	if step_cycle<0.: step_cycle=0.
+	var distance=Vector2(delta.x,delta.y*1.298).length()
+	step_cycle=fposmod(step_cycle+minf(distance,44.)/76.,1.)
+
+func gait():
+	return step_cycle if step_cycle>=0. else fposmod(stride*5.4/32.,1.)
+
 var coast=0.0
 var side=false
 var mood=-1
@@ -124,6 +135,7 @@ var skid_at=-9.0
 var turn_at=-9.0
 var start_at=-9.0
 var gaze=-1
+var listening=false
 var pop_at=-9.0
 var last_mood=-1
 var turn_face=-9.      # 표정이 바뀌기 시작한 때. 사이에 눈을 질끈 감는 그림을 한 장 넣는다
@@ -322,11 +334,13 @@ func supple(tex,area,x,y,w,h,bend):
 		uvs.append(Vector2(u1,v))
 	for i in n: draw_primitive(PackedVector2Array([points[i*2],points[i*2+1],points[i*2+3],points[i*2+2]]),PackedColorArray([shade[0],shade[0],shade[0],shade[0]]),PackedVector2Array([uvs[i*2],uvs[i*2+1],uvs[i*2+3],uvs[i*2+2]]),tex)
 # 눈 깜빡임: 간격이 매번 다르고, 가끔 두 번 연달아 깜빡인다.
-func blinking(k):
+func lids(k):
 	var q=(t+k*1.7)/3.4
 	var a=fposmod(sin(floorf(q)*12.99+k*4.1)*43758.5,1.)
 	var p=fposmod(q,1.)*3.4-.5-a*2.
-	return (p>0. and p<.13) or (a>.62 and p>.25 and p<.36)
+	if a>.62 and p>.24: p-=.24
+	if p<0. or p>.184: return 0
+	return 1 if p<.05 or p>.122 else 2
 
 func kind_casts(): return true
 func image_cell(tex,area,x,y,w,h,shade=Color.WHITE):
@@ -357,20 +371,28 @@ func snap():
 var angle_walk=0
 var damp_fur=0.
 var snow_cap=0.
+var litter=-1
 var hot_day=false
 var pool_depth=0.
 
 func season_detail(k,px,run,profile,rear,pose,hop,bend):
 	if crop<900. or pose in [9,10,18,20,21,34,35,38,39,42]: return
-	var bob=(absf(cos(stride*2.7*PI/8.-.55))*2. if run else 0.)
+	var bob=(absf(cos(gait()*TAU-.55))*2. if run else 0.)
 	var dy=hop+px*bob
 	var cx=px*(bend*.76+(2. if profile else 0.))
 	var head=Vector2(cx,(-49. if k==0 else -43.)*px-dy)
 	var white=Color("fffdf6")
+	if run and litter>=0 and pool_depth<.05 and pose<0:
+		for i in 4:
+			var u=fposmod(gait()*2.+.25*i,1.)
+			var sign_x=-1 if profile or i%2 else 1
+			var at=Vector2(sign_x*(7.+(12+i*3)*u),-2.-sin(u*PI)*(5.+i*2))*px
+			var hue="ffc8d9" if litter==0 else ("ffc452" if i%2 else "e98644")
+			piece("b_petal" if litter==0 else "b_leaf",at.x,at.y,(6+i)*px,Color(Color(hue),sin(u*PI)),.3+.7*absf(sin(i+u*PI)))
 	if run and pool_depth>.05:
 		# 수면과 신발이 만나는 두 박자. 바닥에 닿으면 가로로 퍼진다.
 		for i in 2:
-			var u=fposmod(stride*.3375+.5*i,1.)
+			var u=fposmod(gait()*2.+.5*i,1.)
 			var foot=Vector2((-8.+16.*i)*px,0)
 			var col=Color(.78,.93,1.,.86*(1.-u)*pool_depth)
 			draw_texture_rect(DISC,Rect2(foot-Vector2(16.*u,1.3)*px,Vector2(32.*u+1.,2.6)*px),false,col)
@@ -442,7 +464,7 @@ static func speech_shape(code):
 
 func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.ZERO,ratio=1.0):
 	var diagonal=angle_walk if run and mood<0 else 0
-	var flip=face if side or diagonal!=0 else 1
+	var flip=face if (side or diagonal!=0) and not listening else 1
 	var px=scale1
 	var pivot=Vector2(x,y)
 	var rest=fposmod(idle,18.)
@@ -463,6 +485,9 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	var tex=MOVE
 	var cut=[0,0]
 	var ghost=false
+	var blink=lids(k)
+	var phase=int(gait()*32.)%32
+	var stop=t-stopped_at
 	if pose>=0:
 		# 우는 얼굴은 분수로, 버럭은 김이 나는 화로 이어진다.
 		if pose==17 and t-pop_at>.3: cut=[7+int(t*11)%4,5]
@@ -471,22 +496,33 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		else:
 			tex=CAST
 			cut=pose_cell(k,pose)
-	elif run and t-start_at<.07: cut=[5 if side else 6,5]
-	elif run and (side or diagonal!=0) and t-turn_at<.175:
-		var dt_turn=t-turn_at
-		cut=[4,6] if dt_turn<.05 else [3 if dt_turn<.107 else 4,5]
+	elif listening and gaze>=0:
+		cut=[12+gaze,4] if blink==0 else ([5,6] if blink==1 else [15,4])
+	elif run and (side or diagonal!=0) and t-turn_at<.184:
+		# 방금 전 방향을 보고 있던 몸은 잠시 남겨 두고, 시선과 고개부터 새 방향을 향한다.
+		var turn=t-turn_at
+		if turn<.045:
+			flip=-face
+			cut=[8,6]
+		elif turn<.091: cut=[9,6]
+		elif turn<.135: cut=[4,6]
+		else: cut=[4,5]
+	elif run and side and t-start_at<.098: cut=[10 if t-start_at<.046 else 11,6]
+	elif run and t-start_at<.062: cut=[6,5]
 	elif diagonal!=0:
-		cut=move_rect(k,4+int(diagonal<0),int(stride*5.4)%32)
+		cut=move_rect(k,4+int(diagonal<0),phase)
 	elif run and dash and side:
-		cut=move_rect(k,3,int(stride*8.)%32)
+		cut=move_rect(k,3,phase)
 		ghost=true
-	elif run: cut=move_rect(k,2 if back else (1 if side else 0),int(stride*5.4)%32)
+	elif run: cut=move_rect(k,2 if back else (1 if side else 0),phase)
 	elif t-skid_at<.34 and side: cut=[clampi(int((t-skid_at)*9.),0,2),5]
+	elif not back and stop>=0. and stop<.20: cut=[(12 if side else 14)+int(stop>.09),6]
+	elif not back and blink>0:
+		cut=[5+blink,6] if side else ([5,6] if blink==1 else [15,4])
 	elif back or side:
 		tex=CAST
 		cut=FRAMES[k][(20 if back else 10)+8]
 	elif gaze>=0: cut=[12+gaze,4]
-	elif blinking(k): cut=[15,4]
 	else: cut=[int(fposmod(t/2.3+k*.37,1.)*12.),4]
 	if t-turn_face<.075 and t>=turn_face and not run and not back and not side:
 		tex=MOVE
@@ -495,8 +531,12 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	if tex==MOVE and cut.size()==2: cut=move_rect(k,6,(cut[1]-4)*16+cut[0])
 	if lift<.1 and crop>900.:
 		for foot in [-1,1]:
-			var planted=.6 if not run else clampf(.58-.55*foot*cos(stride*2.7*PI/8.),.06,1.)
-			oval(x+foot*6.*px,y-1.5*px,px*(4.+3.*planted),px*2.15,"402037%02x"%int(106.*planted))
+			var planted=.6 if not run else clampf(.58-.55*foot*cos(gait()*TAU),.06,1.)
+			var at=foot*6.
+			if run and side:
+				var step=sin(gait()*TAU)
+				at=flip*foot*(1.+12.*(step if foot*cos(gait()*TAU)>0. else asin(clampf(step,-1.,1.))*2./PI))
+			oval(x+at*px,y-1.5*px,px*(4.+3.*planted),px*2.15,"402037%02x"%int(106.*planted))
 	oval(x,y-1,px*(21 if ghost else 18)*(1.-.25*float(casts)),px*4,"40294361")
 	var settle_scale=Vector2.ONE
 	if run and pose<0 and t-start_at>=.07 and t-start_at<.21:
@@ -511,10 +551,12 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	var shake=sin(t*40)*1.4*px if pose in [2,14,15,38] else 0.
 	if casts and lift<=0.: drape(tex,Rect2(-CW*px*.5,3*px-CH*px,CW*px,CH*px),Rect2(cut[0]*HD,cut[1]*HD,cut[2]*HD,cut[3]*HD),0.,flip)
 	if ghost:
-		var smear=move_rect(k,3,posmod(int(stride*8.)-4,32))
+		var smear=move_rect(k,3,posmod(phase-4,32))
 		image_cell(tex,smear,-10*px,3*px,CW*px,CH*px,Color(1,.91,.76,.22))
 		for i in 3: draw_rect(Rect2(-px*(38+fposmod(t*90+i*17,26)),-px*(16+i*19),px*(18-i*3),px*1.6),Color(1,1,.95,.75))
 	var bend=sway(k,run)
+	if not run and stop>=0. and stop<.46 and pose<0:
+		bend+=sin(stop*21.)*exp(-stop*6.)*(4. if k==1 else 2.7)
 	supple(tex,cut,shake,3*px-hop,CW*px,CH*px,bend)
 	season_detail(k,px,run,(side or diagonal!=0) and pose<0,back or diagonal<0,pose,hop,bend)
 	if tex==MOVE and pose<0 and not run and not back and not side:

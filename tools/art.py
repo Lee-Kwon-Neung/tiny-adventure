@@ -926,7 +926,238 @@ def retitle():
 def shopfronts():
     """가게 몇 채만 미리 보기: python tools/art.py peek"""
     W = lambda v: round(v*Q); ims = [shop(j, W(FACADES[j][2]), W(FACADES[j][3])) for j in (0, 1, 2, 4, 5, 6, 8, 13)]; o = Image.new('RGB', (max(i.width for i in ims)*4, max(i.height for i in ims)*2), (205, 212, 205)); [o.paste(i, (k % 4*o.width//4, k//4*o.height//2), i) for k, i in enumerate(ims)]; o.save('/tmp/peek.png')
+def street_cels():
+    """동네 생활 원화. 96×72, 한 동작당 16장. 선과 색은 기존 상점과 공유한다."""
+    sheet=Image.new('RGBA',(96*HD*16,72*HD*9))
+    skin,ink,hair,red,gold,blue='ffd2a8','59404a','704339','df6153','ffcc61','74aaa9'
+    def person(c,x,y,smile=False,customer=False):
+        c.shape(hair,E(x-2,y-4,13.5,13))
+        if not customer: c.shape(hair,E(x-10,y-13,6.5,6))
+        c.shape(skin,R(x-12,y-10,25,22,10),E(x-11,y+2,3,3))
+        c.shape(hair,E(x-6,y-9,7,4),E(x+2,y-10,7,4),E(x+8,y-8,4,3))
+        for d in [-1,1]:
+            u=x+2+4*d
+            if smile: c.arc(u,y+1,2,1.8,192,345,ink,1.3)
+            else: c.fill(c.mask(E(u,y+.4,1,1.65)),ink)
+            c.fill(c.mask(E(x+2+7*d,y+4,2.1,1.3)),'ef9576')
+        c.arc(x+3,y+4,2.4,2.,8,160,ink,1)
+    def cook(c,a):
+        s,h=math.sin(a),math.cos(a)
+        x=33+s*2
+        c.shape('f8e4c4',R(x-15,31,30,35,9))
+        c.shape(red,R(x-10,37,18,28,4))
+        person(c,x,23+h*1.6,h>.81)
+        c.shape('fff4df',L(3.2,(x-11,16+h*1.6),(x+10,10+h*1.6)))
+        c.shape('ffe6c8',L(8,(x-9,40),(x-13,49),(x+4,48)))
+        c.shape(skin,E(x+7,48,4,4))
+        c.shape('95725f',R(6,60,84,9,1))
+        c.shape('9eaeb1',R(42,44,36,18,4),R(37,47,46,4,1))
+        c.shape('f6ecdb',E(60,44,19,4.8))
+        c.fill(c.mask(E(60,44,16,3.1)),'d98046')
+        c.pen([(58+11*s,44+2*h),(52+12*s,22+2*h)],ink,3.1)
+        c.pen([(58+11*s,44+2*h),(52+12*s,22+2*h)],'eac092',1.4)
+        c.shape('fff3d6',L(7,(x+10,40),(x+14,44),(52+12*s,30+2*h)))
+        c.shape(skin,E(53+12*s,29+2*h,4.2,4.3))
+        for i in range(3):
+            q=(a/math.tau+i*.34)%1
+            b=66+7*i+math.sin(a+i)*2; v=38-q*20
+            c.pen([(b,v),(b+2,v-4),(b,v-8)],'fff7db',.8+1.4*math.sin(q*math.pi))
+    def salon(c,a):
+        s,h=math.sin(a),math.cos(a)
+        c.shape(blue,R(10,30,29,37,7))
+        c.shape('fff8e5',R(20,31,16,36,3))
+        person(c,23+1.4*s,25+1.7*h,s<-.8)
+        c.shape('b46859',R(39,45,43,23,6))
+        c.shape('f6e9c7',P((49,40),(72,40),(86,65),(35,65)))
+        person(c,61,34+s,h<-.56,True)
+        c.shape('f8f3e5',L(7,(19,40),(22,50),(41,43)))
+        c.pen([(39,46),(49,28)],'c35b49',3)
+        for k in range(5): c.pen([(43+k,37-k*2),(48+k,40-k*2)],red,1)
+        c.shape(skin,E(41,44,4,4))
+        q=49+8*s; v=17+2*math.sin(2*a)
+        c.shape(blue,L(7,(35,37),(36,29),(q-8,v+1)))
+        for d in (-1,1):
+            f=d*(1.6+3.1*abs(math.sin(a*2)))
+            c.pen([(q-6,v-f*.65),(q+12,v+f)],ink,2.9)
+            c.pen([(q-6,v-f*.65),(q+12,v+f)],'d4e5d7',1.2)
+            c.shape(red,E(q-6,v-3*d,2.7,2.3))
+        c.shape(skin,E(q-10,v+1,3.8,4))
+        for i in range(3):
+            p=(a/math.tau*2+i*.3)%1
+            if p<.72: c.pen([(76+i*2,20+p*47),(78+i*2,23+p*47)],hair,1.3)
+    def grocer(c,a):
+        s=math.sin(a)
+        c.shape('f6ead1',R(26,34,33,33,8))
+        c.shape('74a17c',R(30,41,25,24,3))
+        person(c,42+2*s,25+3*max(0,s),True,True)
+        x,y=68+10*s,30+4*math.cos(a)
+        c.pen([(57,47),(x,y)],ink,3)
+        c.shape('ffdfac',E(x,y,11,12))
+        for d in (-6,0,6): c.pen([(x-3,y+10),(x+d,y-7)],'d6895c',1)
+        c.shape(red,E(x,y-1,5,4))
+        c.shape(skin,E(58,46,4,4))
+        c.shape('b57b55',R(7,56,82,11,2))
+        for i in range(7):
+            x=14+i*11
+            c.shape((red,gold,'92b770')[i%3],E(x,54,5.3,5))
+            c.pen([(x,50),(x+2,47)],'5d935f',2)
+    def cat_nap(c,a):
+        # 엉덩이를 높이고 앞다리를 길게 뻗은 뒤 배를 붙인다.
+        z=(1-math.cos(a))*.5
+        stretch=math.sin(a*.5)**4
+        f='f6b55c'
+        x=54+10*z
+        y=36+14*z
+        c.shape(f,L(5,(28,56),(15,50-22*stretch),(18+7*math.sin(a),39-28*stretch)))
+        c.shape(f,E(36,49-10*stretch,17,14+9*stretch),L(16,(31,50),(x,53)))
+        for i in [0,1]: c.shape('fff2de',L(6,(x-11,55+i*5),(x+i*3+14*stretch,55+i*5)))
+        c.shape(f,P((x-15,y-5),(x-14,y-19),(x-4,y-11)),P((x+4,y-11),(x+14,y-19),(x+15,y-5)),R(x-16,y-12,32,24,9))
+        c.fill(c.mask(E(x,y+6,9,5)),'fff3dc')
+        for j in (-5,0,5): c.pen([(x+j,y-11),(x+j,y-7)],'ad653e',2)
+        for j in (-7,7):
+            if z<.16: c.fill(c.mask(E(x+j,y,1.3,2.3)),ink)
+            else: c.arc(x+j,y,3,2,8,171,ink,1.2)
+        c.fill(c.mask(E(x,y+4,1.6,1.1)),ink)
+        if stretch>.35: c.shape(red,E(x,y+7,2.2,2.6))
+    def iron(c,a):
+        # 붕어빵 틀이 축을 따라 뒤집히며 손목도 따라간다
+        s=math.sin(a); h=math.cos(a)
+        x,y=59,45-10*max(0,s)
+        r=2+11*abs(h)
+        c.shape('777478',R(x-23,y-r,46,2*r,2.5))
+        c.pen([(x-25,y),(x-38,y+4)],'734a3c',5)
+        if abs(h)>.45:
+            for i in range(3):
+                u=x-14+i*14
+                if h>0: fish(c,u,y,.82)
+                else: c.shape('918285',E(u,y,5,r*.63))
+        c.shape('b8748e',L(7,(8,50),(14,54),(21,y+6)))
+        c.shape(skin,E(22,y+4,4.5,4))
+    def linen(c,a):
+        s=math.sin(a)
+        c.pen([(4,32),(4,66),(91,66),(91,30)],'7a5e58',2)
+        c.pen([(3,32),(45,36),(91,30)],ink,1.1)
+        c.shape('fae3d5',P((9,33),(48,35),(48+6*s,60),(8+5*s,58)))
+        for j in range(3):
+            for i in range(4): c.fill(c.mask(E(14+9*i+s*j*2,38+j*8+i*.4,2.2,1.8)),'df978b')
+        c.shape('92c5bd',P((58,33),(79,31),(88,39),(83,45),(78,42),(78+7*s,58),(57+6*s,60),(58,44),(53,47),(49,40)))
+        for j in (40,47,54): c.pen([(59+s*(j-33)*.2,j),(78+s*(j-33)*.2,j-2)],'fff0d4',1.7)
+        for x in (12,44,59,78): c.shape(gold,R(x,30 if x!=44 else 32,3,6,1))
+    def market(c,j):
+        # 봄 꽃화분, 여름 수박, 가을 감과 밤, 겨울 호빵
+        c.shape('cd8751',R(6,44,84,22,2))
+        c.pen([(8,60),(88,60)],'f4c384',2)
+        if j==0:
+            for i in range(6): pot(c,13+i*13,52,bloom=['ed8793','f7db80','faf1ec'][i%3],s=1.15 if i%2 else .83)
+        if j==1:
+            for x in (24,46,69):
+                c.shape('82b365',E(x,36,14,16))
+                for d in [-6,1,8]: c.pen([(x+d,22),(x+d-2,30),(x+d+1,37),(x+d,49)],'457952',2)
+            c.shape('e95449',P((32,48),(49,24),(64,48)))
+            c.pen([(31,48),(65,48)],'fff7d7',4)
+            c.pen([(31,51),(65,51)],'528e57',3)
+            for x in [43,50,56]: c.pen([(x,43),(x,41)],ink,1.3)
+        if j==2:
+            for i in range(9):
+                x=14+(i%5)*16+7*(i//5); y=46-12*(i//5)
+                c.shape('ef8c38',E(x,y,8,7))
+                c.pen([(x-4,y-6),(x+3,y-6)],'7c924a',3)
+            for i in range(3): c.shape('944937',E(58+i*9,51,5,5))
+        if j==3:
+            c.shape('dd934d',R(9,19,78,37,3))
+            c.lit('ffe1a0',R(12,24,72,26))
+            for i in range(5): c.shape(CREAM,E(20+i*14,42,7,6))
+            for x in [23,46,69]: c.pen([(x,35),(x-2,31),(x+1,28)],'fff4e8',1.6)
+        c.shape(CREAM,R(24,49,48,16,1))
+        text(c,48,49,['봄꽃','수박','단감','호빵'][j],ink,14)
+    def object_cel(c,i):
+        if i==0:
+            c.shape('9bc7c3',R(6,26,84,37,3))
+            c.shape('e2f4ed',P((6,26),(15,16),(87,16),(90,26)))
+            c.shape('71acad',P((11,24),(17,18),(81,18),(85,24)))
+            c.pen([(49,17),(47,26)],CREAM,2.5)
+            c.shape('f8ecce',R(7,27,82,5))
+            for x in (14,82): c.shape(ink,E(x,65,3,3))
+            c.shape('d45d39',R(14,33,9,17,3))
+            c.pen([(18,50),(18,56)],'bf8557',2)
+            text(c,55,36,'아이스크림',ink,14)
+        if i==1:
+            for x,y in [(26,51),(46,34),(68,54)]:
+                c.shape('ad4235',P((x-16,y-7),(x+16,y-7),(x+13,y+9),(x-13,y+9)))
+                c.shape('df6749',E(x,y-7,17,5))
+                c.fill(c.mask(E(x,y-7,14,3)),'835340')
+                for d in [-1,0,1]:
+                    c.pen([(x,y-6),(x+d*8,y-19)],'59855a',2)
+                    c.shape('89ab63',E(x+9*d,y-17,6,3.5))
+                c.shape('ffd6a0',E(x,y-21,4,4))
+        if i in (2,3,4):
+            c.shape('86604c',L(4,(28,27),(18,66)),L(4,(65,28),(76,66)))
+            c.shape('b57a51',R(20,8,53,49,3))
+            c.shape('fef0c9',R(23,11,47,43,2))
+            text(c,46,14,['오늘의','커트','특가'][i-2],red,14)
+            text(c,46,31,['백반','오천원','천원'][i-2],ink,14)
+        if i==5:
+            c.shape('614e47',P((15,7),(82,11),(78,65),(12,59)))
+            c.shape('fff2ce',P((18,10),(79,14),(75,62),(15,56)))
+            text(c,47,14,'영업시간',red,14)
+            text(c,47,32,'10~21',ink,16)
+        if i==6:
+            c.shape('804a43',L(2,(31,28),(47,9),(63,28)))
+            c.shape('ffe4a5',R(20,23,55,29,3))
+            text(c,47,27,'영업중',ink,18)
+        if i==7:
+            c.shape('fff6df',P((31,9),(65,7),(68,57),(34,60)))
+            text(c,49,11,'이사',red,14)
+            for y in [30,35,40]: c.pen([(38,y),(60,y-1)],ink,1)
+            for x in range(39,66,6): c.pen([(x,47),(x+1,59)],ink,1)
+    def fan(c,a):
+        c.shape(blue,L(4,(48,34),(48,61)),R(33,61,30,6,2))
+        c.shape(CREAM,E(48,29,22,22))
+        for j in range(3):
+            u=a+j*math.tau/3
+            c.fill(c.mask(L(10,(48,29),(48+14*math.cos(u),29+14*math.sin(u)))),'84b9bb')
+        for j in range(6):
+            dx,dy=21*math.cos(j*math.pi/6),21*math.sin(j*math.pi/6)
+            c.pen([(48-dx,29-dy),(48+dx,29+dy)],'ae907d',.7)
+        c.shape(red,E(48,29,4,4))
+    def garland(c,j):
+        # 계절별로 차양에 둘러 놓는 짧은 덩굴. 겹벚꽃, 나팔꽃, 단풍, 눈 쌓인 호랑가시나무
+        c.pen([(5,37),(26,44),(48,46),(70,44),(91,37)],'715040',2)
+        for i in range(10):
+            x=10+i*8.4; y=37+8*math.sin(i*math.pi/9)
+            d=1 if i%2 else -1
+            leaf=['8ab168','59996d','d56838','498873'][j]
+            c.shape(leaf,P((x-1,y+2),(x+d*7,y+4),(x+d*6,y+12),(x,y+8)))
+            if j==2:
+                c.shape('e99b32' if d<0 else 'f4c651',P((x,y+3),(x-7,y),(x-4,y-2),(x-4,y-8),(x-1,y-5),(x+2,y-12),(x+3,y-5),(x+8,y-6),(x+5,y-1),(x+8,y+1)))
+                c.pen([(x,y+7),(x+2,y-5)],'b56630',.85)
+            if j==3:
+                c.shape('fff9e9',E(x,y-2,6.2,4))
+                if i%3==0: c.shape(red,E(x,y+2,3,3),E(x+4,y+4,2.3,2.3))
+            if j<2 and (i%2==1 or j==0):
+                col=('f7bcc0' if i%3 else 'ffe4db') if j==0 else ('b2abed' if i%3 else 'f08b96')
+                c.shape(col,*[E(x+4*math.cos(k*1.256),y-2+4*math.sin(k*1.256),3.7,3.7) for k in range(5)])
+                c.fill(c.mask(E(x,y-2,2.9,2.9)),gold if j==0 else CREAM)
+    def banner(c,j):
+        c.shape('9b704b',R(24,4,3,64),R(24,5,46,2))
+        c.shape(['ffdfdf','bce3e2','ffda86','f8ebcc'][j],P((29,8),(67,8),(67,61),(47,56),(29,62)))
+        text(c,48,10,['봄꽃','수박','단감','호빵'][j],['b44951','276867','a33821','b0302a'][j],21,21)
+        c.shape('805947',R(16,65,22,4,1))
+    for j in range(4):
+        for col,draw in [(4,garland),(8,banner)]:
+            c=Cel(96,72)
+            draw(c,j)
+            sheet.paste(c.image(),((col+j)*96*HD,7*72*HD))
+    for row,draw in enumerate((cook,salon,grocer,cat_nap,iron,linen,fan,market,object_cel)):
+        for i in range(4 if row==7 else 8 if row==8 else 16):
+            c=Cel(96,72)
+            draw(c,math.tau*i/16 if row<7 else i)
+            sheet.paste(c.image(),(i*96*HD,row*72*HD))
+    sheet.save(os.path.join(ROOT,'toon','streetlife.png'))
+    print('streetlife',sheet.size)
+
 def main():
+    street_cels()
     extra_font(); os.makedirs(os.path.join(ROOT, 'toon'), exist_ok=True)
     W = lambda v: round(v*Q); parts = []
     for j, (_, _, w, h) in enumerate(FACADES):
@@ -962,4 +1193,4 @@ def main():
     print('atlas', sheet.size, len(at), 'cells')
     cast.INK = (52, 34, 42); cast.main(); cast.wear(); cast.INK = INK
     import scene; scene.main()
-if __name__ == '__main__': {'peek': shopfronts, 'title': retitle}.get(''.join(sys.argv[1:2]), main)()
+if __name__ == '__main__': {'peek': shopfronts, 'title': retitle, 'street': street_cels}.get(''.join(sys.argv[1:2]), main)()

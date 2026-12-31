@@ -948,10 +948,13 @@ func _process(dt):
 					pace=1.
 				face=int(sign(v.x))
 			back=v.y<-.6 and not hero.side
+			var foot_from=state.pos
 			attempt(Vector2(v.x,0)*dt*218*pace)
 			attempt(Vector2(0,v.y)*dt*168*pace)
+			hero.footstep(state.pos-foot_from)
 			if pace>1.3 and hero.side and int(t*7)!=int((t-dt)*7): life.throw("dust",state.pos+Vector2(-face*26,0),1,.3)
 		elif was_moving:
+			hero.stopped_at=t
 			# 달리다 멈추면 끼익 미끄러진다.
 			if pace>1.3 and hero.side:
 				hero.skid_at=t
@@ -975,6 +978,12 @@ func _process(dt):
 			if absf(d.x)<210 and absf(d.y)<90 and absf(d.x)>22: hero.gaze=0 if d.x<0 else 1
 		if hero.gaze<0 and fposmod(t,9.)>7.6: hero.gaze=2
 		if fposmod(t+.3,5.)>1.2: life.buddy.gaze=hero.gaze
+	hero.listening=mode=="talk"
+	life.buddy.listening=hero.listening
+	if mode=="talk" and near>=0:
+		var toward=spots[near].x-state.pos.x
+		hero.gaze=2 if absf(toward)<20. else int(toward>0.)
+		life.buddy.gaze=int(hero.position.x>life.buddy.position.x)
 	quiet=quiet+dt if mode=="walk" and not moving and joy==-2 else 0.
 	if quiet<=0.: reels=false
 	self_modulate.a=1.-smoothstep(3.8,5.0,quiet) if mode=="walk" and t-iris_at>1. else 1.
@@ -1025,7 +1034,7 @@ func _process(dt):
 		var hide=d.y<230 and absf(d.x)<(140 if roof else 160) and (d.y>84 if roof else d.y>70)
 		o.modulate.a=move_toward(o.modulate.a,.26 if hide else 1.0,dt*6)
 	hero.coast=move_toward(hero.coast,moving,dt*6.5)
-	hero.data=[state.hero,moving,face,back,eat_until>t or (town==0 and near==1 and quiet>=5 and fposmod(quiet,14.)<8.)]
+	hero.data=[state.hero,moving,face,back and mode!="talk",eat_until>t or (town==0 and near==1 and quiet>=5 and fposmod(quiet,14.)<8.)]
 	hero.t=t
 	hero.idle=quiet
 	hero.cold=not indoor and (weather.season==3 or weather.snow>.1)
@@ -1175,8 +1184,9 @@ func update_light(dt):
 	Town.SHADE=0. if indoor or fine==1 else maxf(.29*(1.-smoothstep(.3,.68,night)),.09*night)*(1.-.8*weather.moisture)*(1.-.5*weather.snow)
 	# 집에서는 겉옷과 모자를 벗는다
 	if mode!="select" and not nest.on and int(t*7.)!=int((t-dt)*7.): dress_step(["","_s","","_w"][weather.season])
-	var tick=int(t*6)
+	var tick=int(t*(6 if Town.lite else 12))
 	if tick==lighting_tick: return
+	var animate_only=not Town.lite and int(tick/2)==int(lighting_tick/2) and lighting_tick>=0
 	lighting_tick=tick
 	for m in leaf_mats+hang_mats+[lights]: m.set_shader_parameter("dusk",night)
 	if greens.size()>0 and greens[0].season!=weather.season:
@@ -1184,6 +1194,7 @@ func update_light(dt):
 			g.season=weather.season
 			g.queue_redraw()
 	for o in obstacles:
+		if animate_only and o.kind not in ["shop","cart","cat","keeper"]: continue
 		var d=o.position-camera
 		if abs(d.x)>screen.x/world_scale*.5+605 or d.y< -screen.y/world_scale*.64 or d.y>screen.y/world_scale*.38+410: continue
 		o.rain=weather.moisture
@@ -1202,6 +1213,11 @@ func update_light(dt):
 		o.evening=clampf(1-abs(hour-17)/2.0,0,1)
 		o.late=clampf(1-min(abs(hour-2),abs(hour-26))/4,0,1)
 		o.t=t
+		if o.kind=="shop":
+			for hanging in o.get_children():
+				if hanging is Town and hanging.kind=="laundry":
+					hanging.t=t
+					hanging.queue_redraw()
 		if o.kind=="pole": o.position.x=o.data[0]+(camera.x-o.data[0])*.014
 		o.queue_redraw()
 
@@ -1331,7 +1347,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v3.1",13,"ffda8c")
+		txt(0,264,"v3.2",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale
