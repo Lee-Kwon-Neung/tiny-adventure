@@ -97,6 +97,7 @@ const BH=228.0
 const ROOMS=preload("res://toon/rooms.png")
 const FOOD=preload("res://toon/food.png")
 static var BUST
+const ACTING=preload("res://toon/acting.png")
 static var MOVE
 const RIDE=preload("res://toon/ride.png")
 static var CAST2
@@ -117,10 +118,10 @@ var stride=0.0
 # 발 위상은 실제로 이동한 거리로 계산한다. 효과음과 이동 판정은 원래 stride를 쓴다.
 var step_cycle=-1.
 var stopped_at=-9.
-func footstep(delta):
+func footstep(delta,actor=0):
 	if step_cycle<0.: step_cycle=0.
 	var distance=Vector2(delta.x,delta.y*1.298).length()
-	step_cycle=fposmod(step_cycle+minf(distance,44.)/76.,1.)
+	step_cycle=fposmod(step_cycle+minf(distance,44.)/(66. if actor==1 else 76.),1.)
 
 func gait():
 	return step_cycle if step_cycle>=0. else fposmod(stride*5.4/32.,1.)
@@ -440,6 +441,10 @@ func season_detail(k,px,run,profile,rear,pose,hop,bend):
 			draw_texture_rect(DISC,Rect2(p-r,r*2.),false,Color(1,.99,.97,.38*sin(q*PI/.8)))
 
 # 20열 × 24행. 주인공당 32장 6동작을 먼저, 다음에 16장씩 표정·정지·전환을 배치한다.
+static func gesture_rect(k,clip,frame):
+	var suit=1 if worn=="_s" else (2 if worn=="_w" else 0)
+	return [CW*clampi(frame,0,11),CH*((suit*2+k)*4+clip),CW,CH]
+
 static func move_rect(k,clip,frame):
 	var index=k*240+clip*32+frame
 	return [index%20*CW,int(index/20)*CH,CW,CH]
@@ -488,7 +493,10 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	var blink=lids(k)
 	var phase=int(gait()*32.)%32
 	var stop=t-stopped_at
-	if pose>=0:
+	if pose==2 and t-pop_at<.62:
+		tex=ACTING
+		cut=gesture_rect(k,2,int((t-pop_at)*19.4))
+	elif pose>=0:
 		# 우는 얼굴은 분수로, 버럭은 김이 나는 화로 이어진다.
 		if pose==17 and t-pop_at>.3: cut=[7+int(t*11)%4,5]
 		elif pose==26 and t-pop_at>.35: cut=[11+int(t*8)%3,5]
@@ -514,9 +522,18 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 	elif run and dash and side:
 		cut=move_rect(k,3,phase)
 		ghost=true
+	elif run and side and (umbrella or pool_depth>.1 or damp_fur>.2):
+		tex=ACTING
+		cut=gesture_rect(k,3,int(gait()*12.))
 	elif run: cut=move_rect(k,2 if back else (1 if side else 0),phase)
 	elif t-skid_at<.34 and side: cut=[clampi(int((t-skid_at)*9.),0,2),5]
 	elif not back and stop>=0. and stop<.20: cut=[(12 if side else 14)+int(stop>.09),6]
+	elif not back and not side and stop>=.20 and stop<1.20:
+		tex=ACTING
+		cut=gesture_rect(k,0,int((stop-.2)*12.))
+	elif not back and not side and rest>=2.3 and rest<4.1:
+		tex=ACTING
+		cut=gesture_rect(k,1,int((rest-2.3)*6.67))
 	elif not back and blink>0:
 		cut=[5+blink,6] if side else ([5,6] if blink==1 else [15,4])
 	elif back or side:
@@ -570,6 +587,12 @@ func animal(x,y,k,scale1=1.0,run=0.0,face=1,back=false,eat=false,offset=Vector2.
 		var tip=Vector2(20 if not side or pose>=0 else 9,-28)*px+Vector2(0,dip)
 		if back: tip.x=-14*px
 		draw_texture_rect_region(CAST,Rect2(tip.x-44*px,tip.y-74*px,84*px,78*px),Rect2(k*144*HD,CH*14*HD,84*HD,78*HD))
+		if not cold:
+			for i in 6:
+				var u=fposmod(t*3.3+i*.371,1.)
+				var dx=(i-2.5)*12
+				var splash=tip+Vector2(dx+signf(dx)*6*u,-69.+dx*dx*.017-27.*u*(1.-u))*px
+				draw_line(splash,splash+Vector2(1,2)*px,Color(.86,.96,1.,.86*(1.-u)),1.6*px,true)
 	if pose in [11,12] or (pose==5): txt((24+sin(t*3)*3)*px,(-66-fposmod(t*9,12))*px,"z",int(13*px),W)
 	if pose in [9,10] and int(t*3)%2: box(24*px,-22*px,2*px,6*px,W)
 	draw_set_transform(offset,0,Vector2.ONE*ratio)

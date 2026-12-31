@@ -397,7 +397,13 @@ func room(r):
 	var o=org[r]
 	var a=Dish.AT["hall" if r==0 else "kitchen"]
 	draw_texture_rect_region(props,Rect2(o,Vector2(RW,WH+FD)*hs),Rect2(a[0],a[1],a[2],a[3]))
-	if r==0: view_out(0)
+	if r==0:
+		view_out(0)
+		var lamps=o+Vector2(RW*.5,34)*hs
+		preload("res://places.gd").paint(self,4,1,lamps.x,lamps.y,241*hs)
+		for i in 7:
+			var point=lamps+Vector2((i-3)*34,-13-2*(i-3)*(i-3))*hs
+			draw_texture_rect(DISC,Rect2(point-Vector2(14,14)*hs,Vector2(28,28)*hs),false,Color(1.,.73,.29,.12+.04*sin(t*2+i)))
 	else:
 		for i in clean:
 			var q=o+Vector2(304+(i%5)*22.,46. if i<5 else 92.)*hs

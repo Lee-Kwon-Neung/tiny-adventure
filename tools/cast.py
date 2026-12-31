@@ -183,10 +183,10 @@ def lion_head0(c, x, y, view, e, lag=0):
     fx = x+(5 if view == 1 else 2.7*c.quarter)
     c.shape(FUR if e != PALE else 'dfe3e2', R(fx-14.5, y-10, 29, 24, 11.5)); c.fill(c.mask(E(fx+(4 if view else 0), y+7, 8, 5.4)), FUR2 if e != PALE else 'eef0ee')
     if e == PALE: gloom(c, fx-11, fx+11, y-9, 7)
-    gx = fx+(4 if view else 2.6*c.quarter); gy = y-2.5
+    gx = fx+(4 if view else 2.6*c.quarter); gy = y-2.5-getattr(c,"push_up",0)
     gy+=c.brow*.55+getattr(c,'lid',0)*1.45
     gx+=c.look[0]*.44 if e==BASE else 0
-    if e == SHOCK: gy = y-11
+    if e == SHOCK: gy = y-11-getattr(c,"pop",0)
     if e == SLEEPY: gy = y+1.5
     if e == BULGE: gy = y-20
     if e in (HUGE, CRY): gy = y-7 if e == HUGE else y-10
@@ -278,6 +278,7 @@ def bunny_head0(c, x, y, view, e, lag=0):
             lift = {BASE: c.brow*s, LAUGH: 1.4, SHOCK: 3, SWEAT: .8, SPARK: 1.6}[e]; q2 = s*1.3 if e == SWEAT else 0
             c.pen([(q-2.6, yy-6.2-lift+q2), (q+2.6, yy-6.2-lift-q2)], '9a736c')
     if e != PALE: cheeks(c, (k-13,k+10.5) if c.quarter else (fx-14,fx+14) if view==0 else (k-9,), y+5, e)
+    y += getattr(c,'sniff',0)
     c.shape('e8776f', E(k, y+3.4, 1.7, 1.2), line=False); c.fill(c.mask(E(k-.5, y+3, .55, .35)), 'fbd0c6')
     if c.say in (2,3): mouth(c,k,y+7,e,.95)
     elif e in (BASE, BLINK) and c.say: c.shape('b8434a', E(k, y+8, 3.6, 3.6)); c.shape('ffffff', R(k-1.7, y+5, 3.6, 2.6, .5))
@@ -381,12 +382,21 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None, diagona
         c.ear_beat=1.8*math.cos(ph*2-.73)
         c.tilt=.84*math.sin(ph-.57)
     if go and who=='bunny':
-        jig = -3.4*abs(math.cos(ph-.27))**1.6
+        jig = -3.85*abs(math.cos(ph-.31))**2.2
+        c.ear_beat=2.7*math.sin(ph*2-.92)
+        c.tilt+=.7*math.sin(ph+.62)
         lag *= 1.28
         b *= 1.19
     elif go:
+        c.tilt+=1.28*math.sin(ph-.42)
         jig *= .74
         lag *= .83
+    wet=getattr(c,'wet',False)
+    reach=12 if who=='lion' else 10.5
+    lift=4.5 if who=='lion' else 6
+    if wet:
+        reach,lift=(11,10) if who=='lion' else (7,5.5)
+        if who=='bunny': jig+=1.1
     hy = 30+jig if who == 'lion' else 36+jig; top = 47+b; hip = 66
     if pose == 'tie':                                          # 쪼그려 앉아 신발끈
         c.shape(shoe, R(x-13, SOLE-6, 11, 5.4, 2.4)); c.shape(shoe, R(x+2, SOLE-6, 13, 5.4, 2.4))
@@ -414,8 +424,8 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None, diagona
         def arm(d):
             a = -sw*9*d; c.shape(sleeve, L(6.6, (x, 53+b), (x+a*.45, 57+b))); c.shape(skin, L(4.6, (x+a*.6, 59+b), (x+a, 63+b-abs(sw)*2))); hand(c, x+a+(1 if a >= 0 else -1), 64+b-abs(sw)*2, skin)
         if go: arm(-1)
-        leg(x-1, hip, x+travel(-1)*12-1, SOLE-4.5*max(0, -up))
-        if go: leg(x+1, hip, x+travel(1)*12+1, SOLE-4.5*max(0, up))
+        leg(x-1, hip, x+travel(-1)*reach-1, SOLE-lift*max(0, -up))
+        if go: leg(x+1, hip, x+travel(1)*reach+1, SOLE-lift*max(0, up))
         outfit(c, who, x, top, 22, 23, 1); 
         if go: arm(1)
         else: c.shape(sleeve, L(6.6, (x-1, 54), (x, 58))); hand(c, x+.5, 63, skin)
@@ -427,7 +437,9 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None, diagona
     late = []
     if pose in ('blow', 'yawn', 'cheer', 'cross', 'gasp', 'hold', 'wave0', 'wave1', 'five') or (pose or '').startswith('dance'): late = [pose]
     else:
-        for d in (-1, 1): arm(d, 15, 57+b-d*sw*3, 16.5+abs(sw), 63+b-d*sw*6)
+        for d in (-1, 1):
+            if d==1 and getattr(c,'gesture',None) is not None: continue
+            arm(d, 15, 57+b-d*sw*3, 16.5+abs(sw), 63+b-d*sw*6)
     outfit(c,who,x+(1 if diagonal else 0),top,23 if diagonal else 25,23,row)
     if who == 'bunny' and row == 2 and not diagonal: c.shape(WHITE, E(x, 68, 4.6, 4.4))
     if who == 'lion' and row == 2 and not diagonal: c.shape(skin, L(2.6, (x, 66), (x+2, 71))); c.shape(MANE, E(x+3, 74, 4, 4.4))
@@ -441,6 +453,11 @@ def hero(who, row, step, e=BASE, pose=None, c=None, tick=0, squash=None, diagona
         if who=='bunny': c.shape(WHITE,E(x-6,67,4.7,4.5))
         else: c.shape(skin,L(2.5,(x-4,66),(x-13,70),(x-18,65)));c.shape(MANE,E(x-19,63,4,4))
     head(c,x+(sw*1.2 if go else 0)+(2.2 if diagonal else 0),hy,row,e,lag)
+    if getattr(c,'gesture',None) is not None:
+        q,amount,beat=c.gesture
+        hx=16.5-amount*(3 if q==0 else 13+3*math.sin(beat))
+        hy2=63-amount*(36+c.push_up if q==0 else 2+3*math.cos(beat))
+        arm(1,15+5*amount if not q else 15,57-(11 if not q else -4)*amount,hx,hy2)
     m_y = hy+9
     if 'cross' in late:
         for d in (-1, 1): c.shape(sleeve, L(6.6, (x+d*12, 56), (x+d*3, 61)))
@@ -759,22 +776,34 @@ def npc2(c, kind, joy):
 
 # 달리기, 제동과 방향 전환
 def runner(who, i):
-    """전속력 달리기: 다리가 소용돌이로 변하고 귀와 갈기가 뒤로 날린다"""
+    """무릎이 먼저 나가고 발끝과 소매가 따라오는 전력질주."""
     c = Cel(CW*DR, CH*DR, DR); c.actor=True
     skin, sleeve, shoe = look(who); ph = i*math.tau/16; b = -(2.1 if who=='lion' else 3.65)*abs(math.sin(ph*2)); x = MID+1
     c.ear_beat=1.62*math.sin(ph*2-.3)+.55*math.cos(ph)
-    c.tilt=.83*math.sin(ph*2)
-    if 1<=i%4<2.5:
-        for j in range(3):
-            u=2+4*((i+j)%3); v=29+8*j+b
-            c.fill(c.mask(P((u,v),(24,v-1.6),(28,v+2))), (MANE if who=='lion' else WHITE) if j<2 else sleeve)
+    c.tilt=.86*math.sin(ph*2)+.83*math.sin(ph-.7)
+    c.sway=2*math.sin(ph-.6)
+    c.look=(1.,.4*math.cos(ph))
+    if who=='bunny': c.shape(WHITE,E(x-13,60+b,5,4.7))
     if who == 'lion': c.shape(skin, L(2.8, (x-9, 64+b), (x-20, 60+b+2*math.sin(ph*2)), (x-28, 57+b-3*math.sin(ph*2-.8)))); c.shape(MANE, E(x-30, 55+b-3*math.sin(ph*2-1.1), 4.2, 4.4))
-    c.shape(skin, E(x-2, 71, 13.5, 8.4)); 
-    for k in range(3): c.arc(x-2, 71, 12-k*3.6, 7.4-k*2.1, math.degrees(ph*2)+k*115, math.degrees(ph*2)+k*115+230, 'b98d68' if who == 'lion' else 'c9b7a4', 1.6)
-    for k in range(4): q = ph*2+k*math.tau/4; c.shape(shoe, E(x-2+12.5*math.cos(q), 71+7.4*math.sin(q), 5, 3))
-    top = 44+b; a = 5.2*math.sin(ph-.35)
-    c.shape(sleeve, L(6.6, (x-3, top+6), (x-12, top+8+a*.5))); c.shape(skin, L(4.6, (x-13, top+8+a*.5), (x-21, top+7+a))); hand(c, x-23, top+7+a, skin, -1)
-    outfit(c, who, x-1, top, 23, 21, 1); c.shape(sleeve, L(6.6, (x+1, top+6), (x-7, top+11-a*.5))); c.shape(skin, L(4.6, (x-8, top+11-a*.5), (x-16, top+12-a))); hand(c, x-18, top+12-a, skin, -1)
+    for d in (-1,1):
+        u,v=math.sin(ph)*d,math.cos(ph)*d
+        toe=x-2+u*(16 if who=='lion' else 14)
+        base=SOLE-abs(u)*3-max(0,v)*12
+        knee=x+u*8+max(0,v)*10
+        c.shape(skin,L(6,(x-1,61+b),(knee,68+b-6*max(0,v)),(toe,base-4)))
+        c.shape(shoe,L(5.3,(toe-2,base-3),(toe+4,base-3+u*1.6)))
+        c.pen([(toe-3,base-1.2),(toe+5,base-1.2+u*1.6)],'a8554d',1)
+        c.pen([(toe,base-5),(toe+1.5,base-3.6)],'fff8e4',1)
+    top=44+b
+    def swing(d):
+        s=d*math.sin(ph-.31)
+        ex=x-2+s*10+d*1.4
+        c.shape(sleeve,L(7,(x,top+7),(ex,top+13)))
+        c.shape(skin,L(5,(ex,top+13),(ex+5+s*6,top+7-s*2)))
+        hand(c,ex+5+s*6,top+7-s*2,skin)
+    swing(1)
+    outfit(c,who,x-1,top,23,21,1)
+    swing(-1)
     (lion_head if who == 'lion' else bunny_head)(c, x+6, (28 if who == 'lion' else 34)+b, 1, LAUGH, 7+2.4*math.sin(ph*2)); drop(c, x-20-(i % 4)*2, 22+(i % 4), .9); return c.finish()
 def skid(who, i):
     """끼익 멈추기: 발뒤꿈치로 버티며 몸이 뒤로 젖혀진다"""
@@ -832,7 +861,42 @@ def worker(kind, i):
     if kind == 2: c.shape('5a4038', *[E(fx+q, hy+w, 6, 5.6) for q, w in ((-14, 3), (-14, -4), (-8, -10), (0, -12), (8, -10))]); c.shape('e6c56a', R(fx-13, hy-12, 27, 5, 2.4)); face(c, fx+3, hy+2, 'joy' if s > 0 else 'dot', m='open')
     if kind == 3: c.shape('8a5540', E(fx-2, hy-8, 15, 9), R(fx-17, hy-8, 9, 24, 4.5)); c.fill(c.mask(E(fx-10, hy-9, 3.4, 3.2)), 'e8566c'); face(c, fx+3, hy+2, 'dot', m='smile')
     return c.finish()
+def gesture_sheet():
+    global SEASON
+    old=SEASON
+    H,W=CH*HD,CW*HD
+    sheet=np.zeros((24*H,12*W,4),np.uint8)
+    for SEASON in range(3):
+        for k,w in enumerate(('lion','bunny')):
+            for clip in range(4):
+                y=((SEASON*2+k)*4+clip)*H
+                for i in range(12):
+                    c=Cel(CW*DR,CH*DR,DR)
+                    ph=i*math.tau/12
+                    amount=math.sin(math.pi*i/11)**2
+                    c.sway=4*math.sin(ph-.2)*amount
+                    c.ear_beat=4*math.sin(ph*2-.4)*amount
+                    c.tilt=1.8*math.sin(ph)*amount
+                    c.look=(2*math.sin(ph),-.6*amount)
+                    if clip<2:
+                        c.sniff=1.1*amount*math.sin(ph*3)
+                        c.push_up=3*amount if clip==0 else 0
+                        if not k: c.gesture=(clip,amount,ph*2)
+                        frame=hero(w,0,8,BLINK if i==8 else BASE,c=c,squash=(1+.02*amount,1-.025*amount))
+                    elif clip==2:
+                        c.pop=4*math.sin(ph)*amount
+                        if SEASON==1 and k: c.pop=0
+                        c.ear_beat=4*(1-amount)
+                        frame=hero(w,0,8,SHOCK,'gasp',c,squash=(1+.05*math.cos(ph),1-.04*math.cos(ph)-(.065*amount if SEASON==1 else 0)))
+                    else:
+                        c.wet=True
+                        frame=hero(w,1,i*8/12,c=c)
+                    sheet[y:y+H,i*W:(i+1)*W]=settle(frame)
+    SEASON=old
+    Image.fromarray(sheet).save(os.path.join(OUT,'acting.png'))
+
 def moves(tag=''):
+    if not tag: gesture_sheet()
     # 한 캐릭터에 240칸. 32장짜리 6동작과 16장짜리 3동작을 20열로 접는다.
     H,W=CH*HD,CW*HD
     sheet=np.zeros((H*24,W*20,4),np.uint8)

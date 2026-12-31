@@ -92,6 +92,7 @@ func setup(host):
 	"""+FINISH)
 	shader_for(floor_pass,GRADE+"""
 	uniform float wet;
+	uniform float clearing;
 	uniform float clock;
 	uniform vec4 pools[10];
 	void fragment(){
@@ -122,6 +123,10 @@ func setup(host):
 			vec3 dark_=src*vec3(.60,.64,.74);
 			float line=smoothstep(.72,.86,min(src.r,src.g));
 			vec3 mirror=dark_+up*(.10+.46*film)*(1.-.85*dot(dark_,vec3(.33)));
+			// 낮은 구름 사이 저녁빛과 가로등의 긴 색띠
+			float streak=smoothstep(.52,.86,max(up.r,up.g))*smoothstep(.19,.87,film);
+			mirror+=streak*vec3(.24,.15,.07)*(1.-line);
+			mirror=mix(mirror,vec3(1.,.56,.53),clearing*(.14+.34*film)*smoothstep(15.,150.,deep));
 			mirror+=vec3(.07,.08,.10)*smoothstep(.66,.8,rough)*film;
 			src=mix(src,mix(mirror,src*.86,line*.6),show*.94);
 			// 빗방울이 만드는 동그란 물결
@@ -164,7 +169,9 @@ func update_scene(dt):
 	if previous>0.0 and moisture==0.0 and weather==1: afterglow=9.
 	afterglow=max(0.,afterglow-dt) if weather==1 else 0.
 	tone(game.hour)
-	floor_pass.set_shader_parameter("wet",moisture)
+	var clear_light=sin(PI*afterglow/9.)*(1.-game.night)
+	floor_pass.set_shader_parameter("clearing",clear_light)
+	floor_pass.set_shader_parameter("wet",maxf(moisture,.44*clear_light))
 	floor_pass.set_shader_parameter("clock",t)
 	wetten(dt)
 	# 맑은 날에는 색만 만지는 가벼운 쪽을 쓴다.
@@ -279,8 +286,8 @@ func wetten(dt):
 		wetland[2].set_meta("near",near_.slice(0,10))
 		wetland[2].queue_redraw()
 	if wetland[1].visible:
-		step_on("me",game.state.pos,0)
-		if game.life.buddy.visible: step_on("mate",game.life.buddy.position,0)
+		step_on("me",game.state.pos,2+game.state.hero)
+		if game.life.buddy.visible: step_on("mate",game.life.buddy.position,3-game.state.hero)
 		if game.toby.item.visible: step_on("toby",game.toby.pos,1)
 		for i in game.folks.size():
 			if absf(game.folks[i].position.x-game.camera.x)<900.: step_on(i,game.folks[i].position,0)
@@ -310,7 +317,7 @@ func draw_litter(on):
 
 func step_on(who,p,kind):
 	var last=steps.get(who)
-	var gap=17. if kind==0 else 11.
+	var gap=[17.,11.,18.,14.][kind]
 	if last==null or last[0].distance_to(p)>140.:
 		steps[who]=[p,1]
 		return
@@ -319,7 +326,7 @@ func step_on(who,p,kind):
 	var side_=-last[1]
 	steps[who]=[p,side_]
 	if absf(p.y)<112.: return       # 찻길은 차가 금방 지운다
-	prints.append([p+Vector2(-way.y,way.x*.6)*side_*(4.6 if kind==0 else 3.),way,kind,t])
+	prints.append([p+Vector2(-way.y,way.x*.6)*side_*(4.6 if kind!=1 else 3.),way,kind,t])
 	if prints.size()>260: prints.pop_front()
 
 func draw_tracks(on):
@@ -330,7 +337,16 @@ func draw_tracks(on):
 		var a=clampf(cover*1.6-.1,0.,1.)*clampf((48.-(t-q[3]))/10.,0.,1.)*.8
 		var col=Color(.56,.65,.84,a)
 		var w=q[1]
-		if q[2]==0:
+		if q[2]>=2:
+			var side_v=Vector2(-w.y,w.x)
+			var size=1. if q[2]==2 else .8
+			var heel=p-w*3.*size
+			on.draw_line(heel,p+w*3.5*size,col,6.*size,true)
+			on.draw_line(heel+side_v*3.,p+w*4.+side_v*3.,Color(.99,.99,1.,a),1.4,true)
+			for i in [-1.,1.]:
+				var at=p+w*i*2.4
+				on.draw_line(at-side_v*2.,at+side_v*2.,Color(.4,.52,.72,a),1.4,true)
+		elif q[2]==0:
 			on.draw_texture_rect(DISC,Rect2(p+w*2.6-Vector2(3.8,2.5),Vector2(7.6,5.)),false,col)
 			on.draw_texture_rect(DISC,Rect2(p-w*2.8-Vector2(2.8,1.9),Vector2(5.6,3.8)),false,col)
 		else:
@@ -399,6 +415,13 @@ func _draw():
 			var at=base+Vector2(fposmod(i*217.21,3460)-1730,sin(i*41)*104)*world_scale
 			if a<.64: draw_arc(at,1+a*9,0,PI,9,Color(.8,.9,1.,(.64-a)*moisture),1.)
 	if afterglow>0 and game.night<.4:
+		var glow=sin(afterglow*PI/9.)
+		var peach=Color(1.,.54,.56,.23*glow)
+		draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(u,0),Vector2(u,v*.7),Vector2(0,v*.7)]),PackedColorArray([peach,peach,Color(peach,0.),Color(peach,0.)]))
+		for i in 5:
+			var x=u*(.19+.16*i+.025*sin(i+t*.57))
+			var beam=Color(1.,.98,.75,glow*(.13+.05*sin(i*4)))
+			draw_polygon(PackedVector2Array([Vector2(x,0),Vector2(x+20+i*9,0),Vector2(x-v*.24,v),Vector2(x-v*.61,v)]),PackedColorArray([beam,beam,Color(beam,0.),Color(beam,0.)]))
 		var arc=[Color("ff8a81"),Color("ffae6b"),Color("ffe791"),Color("94db91"),Color("93d4eb"),Color("bca9f4")]
 		for i in arc.size():
 			draw_arc(Vector2(u*.63,u*.38+v*.07),u*.37-i*4,PI,TAU,70,Color(arc[i],min(.64,afterglow*.32,(9-afterglow)*.5)),5.)

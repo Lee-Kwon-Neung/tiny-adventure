@@ -243,3 +243,10 @@
 - tools/cast.py, game/toon/move 3벌, ink.gd, life.gd, street.gd에 실제 이동 거리와 연결한 발 디딤, 시선, 눈꺼풀 중간 그림, 회전과 제동 자세를 추가했다.
 - tools/art.py, streetlife.png, street_art.gd, town.gd에 7종의 생활 동작, 계절별 진열대, 차양 장식과 간판을 그렸다. 전경에 가려지던 두 인물을 2층으로 옮겼다.
 - weather.gd와 town.gd에서 나무 그늘, 가로등, 여름 아지랑이, 겨울 유리창과 야간 실내 빛을 보강했다. tests/route.gd에 원화 크기, 마지막 동작 칸과 이동 거리 검사를 추가했다.
+
+## 3.3 지붕 너머, 숲길까지 (2026-12-31)
+
+- 같은 집과 가로수가 반복되던 곳에 옥상·빌라·상점 소품과 바람에 흔들리는 잎을 그렸다. tools/art.py, game/toon/places.png, game/places.gd, town.gd, diner.gd에 반영했다. 높아진 건물이나 전선이 주인공을 가릴 때는 더 투명하게 보이도록 했다.
+- tools/cast.py, game/toon/move 세 벌, acting.png, ink.gd, life.gd, street.gd에서 다리 회전 효과를 실제 무릎과 신발 동작으로 바꾸고 두 친구의 보폭, 선글라스, 귀와 코 동작을 따로 그렸다.
+- weather.gd와 거리 그림에 비 갠 뒤의 빛, 우산·유리창 물방울, 바퀴 옆 물보라, 눈 쌓인 지붕과 인물별 신발 자국을 추가했다.
+- tests/route.gd에 그림판 크기와 옷별 마지막 칸, 토끼의 보폭을 확인하는 검사를 추가했다. 기존 조작과 도장·이동 규칙, 설거지 상어 원화는 유지했다.

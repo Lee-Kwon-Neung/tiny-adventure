@@ -1156,7 +1156,235 @@ def street_cels():
     sheet.save(os.path.join(ROOT,'toon','streetlife.png'))
     print('streetlife',sheet.size)
 
+def neighborhood():
+    """256×144 배경 원화. 지붕, 동네별 간판, 수관, 공원 순서."""
+    sheet=Image.new('RGBA',(6*256*HD,6*144*HD))
+    def save(c,col,row): sheet.paste(c.image(),(col*256*HD,row*144*HD))
+    def fresh(): return Cel(256,144)
+    red,teal,cream,ink,green='c74736','367e78','fff1cf','64424b','6e9a55'
+    def jar(c,x,y,s):
+        c.shape('78423a',E(x,y-13*s,14*s,15*s),R(x-9*s,y-27*s,18*s,27*s,2))
+        for dy in [8,17,21]: c.arc(x,y-s*dy,13*s,3*s,20,160,'c68153',1)
+        c.shape('643930',R(x-12*s,y-29*s,24*s,4*s,1.5))
+        c.pen([(x-8*s,y-19*s),(x-10*s,y-14*s)],'ffcc87',2*s)
+    def lantern(c,x,y,s,col=red):
+        c.shape(ink,R(x-5*s,y-14*s,10*s,28*s,1))
+        c.lit(col,R(x-10*s,y-11*s,20*s,22*s,8))
+        for d in [-7,-3,2,6]: c.pen([(x-8*s,y+d*s),(x,y+(d+1)*s),(x+8*s,y+d*s)],'ffb76b',.8)
+        c.shape('ffe69b',E(x-3*s,y-1*s,2*s,6*s),line=False)
+        c.pen([(x,y+14*s),(x+2*s,y+19*s)],red,2)
+    def roses(c,x,y,s):
+        for a,b,col in [(-7,3,green),(7,-3,'457957'),(6,6,'99b760')]:
+            c.shape(col,E(x+a*s,y+b*s,s*5,s*4))
+        c.shape('da3b5b',E(x,y,s*8,s*7),E(x-s*3,y-s*4,s*4,s*4))
+        c.arc(x,y,s*6,s*5,30,280,'ff9a94',s*2)
+        c.arc(x,y,s*3,s*3,190,480,'8f2d4b',s*1.8)
+    for i in range(6):
+        c=fresh()
+        x=[11,27,15,42,26,37][i]
+        y=[54,26,72,62,33,45][i]
+        w=[204,186,175,179,196,142][i]
+        color=['efc586','b3604c','80af9a','e3ac8f','d4a57e','b45e45'][i]
+        c.shape('876969',P((x+w,y),(x+w+23,y-13),(x+w+23,138),(x+w,142)))
+        face=c.shape(color,R(x,y,w,92,2))
+        if i in (1,3,5): bricks(c,face,None,i)
+        for a in range(2):
+            u=x+w+6+a*9
+            c.pen([(u,y+15-5*a),(u,y+39-5*a)],'5a5860',5)
+        c.shape('9b7163',P((x-3,y+1),(x+18,y-12),(x+w+26,y-12),(x+w+3,y+1)))
+        c.shape(cream,R(x-4,y-3,w+9,7,1))
+        if i in (0,4):
+            giwa(c,x-5,y-20,w+12,22,'527b74' if i==0 else '9c6654')
+            c.shape(cream,P((x+6,y),(x+53,y-29),(x+95,y)))
+            c.pen([(x+2,y),(x+53,y-30),(x+99,y)],ink,4)
+            c.shape(ink,E(x+52,y-9,6,6))
+            c.pen([(x+52,y-15),(x+52,y-4)],cream,1)
+        if i in (1,5):
+            c.shape('79605a',R(x+15,y-16,42,13,2))
+            for j in range(6): c.pen([(x+19+j*6,y-14),(x+19+j*6,y-6)],'c4aaa1',2)
+            for k in range(4): pot(c,x+w-13-k*14,y-3,green,red,.57)
+        for a in range(3):
+            u=x+10+a*(w-10)/3
+            window(c,u,y+12,(w-29)/3,39,a==i%3,['eca989','ffefbf','94ada6'][a])
+            c.shape(cream,R(u-3,y+51,(w-29)/3+6,4,1))
+        if i in (2,5):
+            for q in [x+9,x+w-12]: c.pen([(q,y-37),(q,y)],ink,2)
+            c.pen([(x+9,y-34),(x+w*.5,y-29),(x+w-12,y-34)],ink,1)
+            for k,col in enumerate(['f6eed6','80b8c6','f6edc0','db7271']):
+                q=x+16+k*27
+                c.shape(col,P((q,y-33+k),(q+17,y-32+k),(q+15,y-11+k),(q-3,y-13+k)))
+                c.pen([(q+2,y-34+k),(q+2,y-30+k)],'667487',2)
+        if i==3:
+            for q in range(4): jar(c,x+21+q*26,y-4,.83+.1*(q%2))
+        c.shape('8a7364',R(x-4,y+68,w+9,6,1))
+        for q in range(0,w,10): c.pen([(x+q,y+44),(x+q,y+67)],'765854',1.6)
+        c.shape(teal,R(x-2,y+42,w+5,3,1))
+        for j in range(4): pot(c,x+13+j*19,y+67,green,'fab07e' if j%2 else 'ef4766',.83)
+        save(c,i,0)
+    # 대흥역 철골과 주황색 유리 차양. 안내 글씨가 보이도록 윗부분만 그린다.
+    for i in range(2):
+        c=fresh()
+        rail='976251' if not i else '597f58'
+        for x in (12,233):
+            c.shape(rail,R(x,40,10,101,2))
+            c.shape('ebd0a0',R(x-3,132,16,10,1))
+            c.pen([(x+3,75),(x+3,129)],'ffdbac',2)
+        c.shape(rail,P((4,53),(38,23),(222,23),(251,53),(251,64),(4,64)))
+        for j in range(9):
+            x=9+j*26.4; u=40+j*20
+            c.shape('bee0de' if j%3 else 'f2f2cf',P((x,51),(u,26),(u+17,26),(x+22,51)))
+            c.pen([(x+6,49),(u+4,28)],'fffce6',2)
+        c.shape('e9832a' if not i else '8fae3d',R(5,56,245,8,1))
+        for x in [21,235]: c.lit('fff0aa',R(x-7,64,14,4,1))
+        if i:
+            for j in range(8): roses(c,17+j*31,53+3*math.sin(j),.82)
+        save(c,i,1)
+    c=fresh()
+    c.shape('784a3e',L(3,(107,141),(107,9),(154,9)))
+    c.shape('c13930',P((110,13),(151,13),(153,114),(133,109),(111,115)))
+    for x in [113,148]: c.pen([(x,17),(x,107)],'ffc655',1)
+    text(c,131,19,'붕어빵','fff4ce',22,22)
+    c.shape('ffbf50',E(129,96,9,6),P((136,96),(143,91),(143,101)))
+    c.shape(ink,E(124,95,1,1),line=False)
+    save(c,2,1)
+    c=fresh()
+    for x,y,s in [(26,132,.9),(50,132,.73),(65,136,.5)]: jar(c,x,y,s)
+    for x in (92,115,138,165): pot(c,x,134,green,red if x%2 else 'ffcf4a',1.1)
+    c.shape('c39375',R(10,134,228,7,2))
+    for i in range(5):
+        c.shape('c2a58c',R(176+i*10,110+i*5,57-i*10,6,1))
+    save(c,3,1)
+    c=fresh()
+    c.pen([(4,73),(78,94),(175,94),(251,72)],ink,2)
+    for i in range(7):
+        x=19+36*i; y=111-18*((i-3)/3)**2
+        lantern(c,x,y,1.15,red if i%2==0 else 'f4ae4a')
+    save(c,4,1)
+    c=fresh()
+    c.shape('86685a',R(7,81,241,58,2))
+    bricks(c,c.shape('be7c64',R(10,87,234,50,1)),None,22)
+    for x in [25,142]:
+        window(c,x,100,78,30,False,'f2dfc3')
+        for j in range(7): c.pen([(x+6+j*11,99),(x+6+j*11,131)],'775c60',2)
+    for i in range(7): pot(c,24+i*32,81,green,'ffb244' if i%2 else 'e95b64',.75+i%3*.25)
+    save(c,5,1)
+    # 세 수관을 각기 다른 방향으로 겹친다. 그림자까지 포함한 무채색 판.
+    for i in range(3):
+        c=fresh()
+        rng=np.random.default_rng(771+i)
+        lobes=[]
+        for j in range(35):
+            a=j*math.tau/35
+            lift=11*math.sin(3*a+i*4)+5*math.cos(8*a)
+            lobes.append(E(128+(90+lift)*math.cos(a),75+(42+lift*.55)*math.sin(a),rng.uniform(12,23),rng.uniform(8,17)))
+        m=c.shape('ae9183',E(128,76,93,45),*lobes,line=False)
+        for y,col in [(95,'ccc0ac'),(73,'ebe3cb'),(51,'fffce9')]:
+            shapes=[E(rng.uniform(12,236),rng.uniform(y-45,y),rng.uniform(9,34),rng.uniform(8,20)) for j in range(50)]
+            c.fill(m & c.mask(*shapes),col)
+        for j in range(68):
+            x,y=rng.uniform(18,235),rng.uniform(23,120)
+            if not m[int(y*DR),int(x*DR)]: continue
+            shade='fffbe2' if j%2 else 'ab9385'
+            c.shape(shade,P((x-7,y-4),(x,y-2),(x+2,y+4),(x-5,y+2)),P((x+3,y+1),(x+6,y-6),(x+11,y-7),(x+9,y-2)),line=False)
+            if j%3==0: c.pen([(x+5,y+3),(x+9,y)],shade,2.4)
+        save(c,i,2)
+    c=fresh()
+    for j in range(53):
+        x=7+j*4.5; y=137-(j*41%13)
+        c.pen([(x-2,y),(x+math.cos(j)*6,y-12-j%7)],green if j%2 else 'aac356',2)
+        if j%4: continue
+        h=y-19-j%19
+        c.pen([(x,y),(x+3,h)],'688949',1.6)
+        for k in range(8): c.shape('fff7df' if j%3 else 'ffcf42',E(x+3+4*math.sin(k*.785),h+4*math.cos(k*.785),2.8,2.8),line=False)
+        c.shape('e99d30',E(x+3,h,2.4,2.4),line=False)
+    save(c,3,2)
+    c=fresh()
+    for j in range(4):
+        for i in range(12-j*2):
+            x=106+14*j+6*math.sin(i*.64+j); y=5+i*10
+            d=1 if i%2 else -1
+            c.pen([(x,y),(106+14*j+6*math.sin(i*.64+j+.64),y+10)],'66734b',1.5)
+            c.shape([green,'91b459','4f8754'][i%3],P((x,y),(x+d*9,y-2),(x+d*13,y+7),(x+d*11,y+12),(x+d*2,y+8)))
+            c.pen([(x,y),(x+d*8,y+6)],'c3db78',1)
+    save(c,4,2)
+    c=fresh()
+    c.shape('eed9d3',E(111,102,94,17),E(77,79,46,28),E(126,60,39,38),E(171,78,36,23),E(200,96,38,12),line=False)
+    c.shape('fffbec',E(76,74,44,25),E(123,54,38,34),E(171,73,32,22),E(116,87,78,13),line=False)
+    save(c,5,2)
+    c=fresh()
+    for x in [54,200]: c.shape('906548',R(x,58,10,82,2))
+    c.shape('6b473a',R(8,48,240,60,8))
+    c.shape('3d796a',R(12,51,232,52,6))
+    c.pen([(17,57),(237,57)],cream,2)
+    text(c,128,60,'경의선숲길',cream,31)
+    for x in (32,222):
+        c.shape('fbcc74',E(x,80,6,6))
+        c.pen([(x,74),(x,86)],teal,2)
+    for j in range(3): pot(c,24+j*17,140,green,'ffd547',.9)
+    save(c,0,3)
+    c=fresh()
+    for i in range(2):
+        for d in [-1,1]:
+            x=128+(105-i*18)*d
+            c.pen([(x,140),(x,96),(128+d*78,47+i*14),(128+d*39,20+i*15),(128,12+i*14)],ink,6)
+            c.pen([(x,140),(x,96),(128+d*78,47+i*14),(128+d*39,20+i*15),(128,12+i*14)],teal,3)
+    for i in range(28):
+        a=(i+.5)*math.pi/28
+        roses(c,128+100*math.cos(a),118-98*math.sin(a)+6*math.cos(i*3),.83+.22*math.sin(i))
+    save(c,1,3)
+    c=fresh()
+    c.shape('476855',R(9,97,238,44,4))
+    for i in range(16):
+        x=13+15*i
+        c.shape('608751',E(x,98+6*math.sin(i),12,19))
+        c.shape('a0c656',E(x,88+5*math.sin(i),11,9))
+        if i%3: roses(c,x,99+10*math.sin(i*2),.74)
+    save(c,2,3)
+    c=fresh()
+    for j in range(3):
+        x=13+j*79
+        c.shape('bf8150',R(x,99,75,37,2))
+        for a in (106,114,126): c.pen([(x,a),(x+74,a)],'ebbd74',2)
+        for i in range(8):
+            u=x+10+i%4*17; y=83+i//4*12+math.sin(i*4)*3
+            c.shape(['f1b844','d94942','a3bf49'][j],E(u,y,9,9))
+            c.pen([(u,y-8),(u+5,y-12)],green,3)
+            c.pen([(u-5,y-5),(u-6,y-2)],'fff0bd',2)
+        c.shape(cream,R(x+18,105,40,22,1))
+        text(c,x+38,106,['배','사과','청포도'][j],ink,13)
+    save(c,3,3)
+    c=fresh()
+    for j in range(12):
+        x=8+j*20
+        h=43+(j*41)%53+17*math.cos(j*.8)
+        c.shape('b2a6a6',P((x-6,h),(x+6,h-7),(x+20,h-5),(x+20,142),(x-6,142)),line=False)
+        c.shape('f3d1ad' if j%2 else 'f7dfc4',R(x-6,h,17,143-h,1),line=False)
+        for a in range(6):
+            if h+a*9>132: break
+            for d in [-2,5]: c.shape('9f9298',R(x+d,h+a*9+3,3,5,0),line=False)
+    save(c,4,3)
+    c=fresh()
+    c.shape('755142',R(8,78,240,62,2))
+    for j in range(8):
+        x=12+29*j
+        c.shape('cc8258',R(x,82,26,57,1))
+        c.pen([(x+3,85),(x+3,136)],'ebb27e',2)
+    for x in [35,220]:
+        c.pen([(x,25),(x,93)],ink,4)
+        c.shape(teal,R(x-9,27,18,4,1))
+        c.lit('ffe681',R(x-7,32,14,25,3))
+        for dx in [-3,3]: c.pen([(x+dx,32),(x+dx,57)],ink,1)
+        c.shape(teal,R(x-9,57,18,4,1))
+        c.shape('577c50',E(x,96,22,15),E(x,83,13,13))
+    save(c,5,3)
+    # 같은 번지의 이웃집도 벽돌, 창의 배치와 층수가 다르다.
+    for j,col in enumerate(['ad5b43','edc784','dbad92','adc7b5','c07558','b2b7c9']):
+        im=flats(218,288,col,53+j,[4,3,3,4,3,4][j],None,j in (1,3,4),j not in (3,5))
+        sheet.paste(im,((j*256+18)*HD,4*144*HD))
+    sheet.save(os.path.join(ROOT,'toon','places.png'))
+
 def main():
+    neighborhood()
     street_cels()
     extra_font(); os.makedirs(os.path.join(ROOT, 'toon'), exist_ok=True)
     W = lambda v: round(v*Q); parts = []
@@ -1193,4 +1421,4 @@ def main():
     print('atlas', sheet.size, len(at), 'cells')
     cast.INK = (52, 34, 42); cast.main(); cast.wear(); cast.INK = INK
     import scene; scene.main()
-if __name__ == '__main__': {'peek': shopfronts, 'title': retitle, 'street': street_cels}.get(''.join(sys.argv[1:2]), main)()
+if __name__ == '__main__': {'peek': shopfronts, 'title': retitle, 'street': street_cels, 'places': neighborhood}.get(''.join(sys.argv[1:2]), main)()

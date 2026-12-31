@@ -951,7 +951,7 @@ func _process(dt):
 			var foot_from=state.pos
 			attempt(Vector2(v.x,0)*dt*218*pace)
 			attempt(Vector2(0,v.y)*dt*168*pace)
-			hero.footstep(state.pos-foot_from)
+			hero.footstep(state.pos-foot_from,state.hero)
 			if pace>1.3 and hero.side and int(t*7)!=int((t-dt)*7): life.throw("dust",state.pos+Vector2(-face*26,0),1,.3)
 		elif was_moving:
 			hero.stopped_at=t
@@ -965,6 +965,7 @@ func _process(dt):
 		if slide>0. and moving==0:
 			slide=maxf(0.,slide-dt*3.4)
 			attempt(Vector2(face*slide*dt*230,0))
+	if moving==0 and mode=="walk" and t-hero.stopped_at>.38 and not back: hero.side=false
 	was_moving=moving>0
 	hero.dash=pace>1.3 and moving>0
 	if moving>0 and not hero.side and hero.dash: hero.dash=false
@@ -1025,8 +1026,12 @@ func _process(dt):
 		var d=o.position-state.pos
 		var width={"shop":162,"tree":98,"station":129,"cart":119,"pole":24,"detail":41,"sign":65,"ladies":70,"keeper":32,"cat":24,"post":18,"npc":32,"stairs":87,"lamp":10,"worker":32,"myhome":162}[o.kind]
 		var h={"shop":375,"tree":235,"station":204,"cart":243,"pole":281,"detail":110,"sign":114,"ladies":98,"keeper":98,"cat":44,"post":230,"npc":98,"stairs":330,"lamp":104,"worker":98,"myhome":375}[o.kind]
+		if o.kind=="shop": h=maxi(h,Town.FACADES[o.data[1]][3]+110)
+		if o.kind=="myhome": h=467
 		var obscure=mode!="select" and d.y>0 and d.y<h and abs(d.x)<width
-		o.modulate.a=move_toward(o.modulate.a,.22 if obscure else 1.0,dt*7)
+		var opacity=.12 if obscure else 1.
+		if o.kind=="pole" and d.x<0 and d.x> -576 and absf(d.y-182.)<37.: opacity=.29
+		o.modulate.a=move_toward(o.modulate.a,opacity,dt*7)
 	# 장미 아치와 터널 지붕이 주인공 얼굴을 덮을 때만 비쳐 보인다.
 	for o in arches:
 		var d=o.position-state.pos
@@ -1063,6 +1068,8 @@ func _process(dt):
 		car.scale=Vector2(a,1)
 		car.t=t
 		car.rain=weather.moisture
+		car.powder=weather.snow
+		car.season=weather.season
 		car.dark=night
 		if beat: car.queue_redraw()
 		car.modulate.a=.44 if (car.position-state.pos).length()<88 and not trip.busy() else 1.0
@@ -1200,6 +1207,7 @@ func update_light(dt):
 		o.rain=weather.moisture
 		o.season=weather.season
 		o.powder=weather.snow
+		o.glow_time=weather.afterglow
 		o.local_hour=hour
 		o.dark=night
 		o.sun=breeze
@@ -1347,7 +1355,7 @@ func paint():
 		paper(-148,201,296,39,K)
 		txt(0,228,"친구를 누르면 산책이 시작돼요",17,W)
 		box(-36,249,72,20,K)
-		txt(0,264,"v3.2",13,"ffda8c")
+		txt(0,264,"v3.3",13,"ffda8c")
 		return
 	for i in spots.size():
 		var q=base+(spots[i]+here.marks[i]+Vector2(0,sin(t*3+i)*4))*world_scale

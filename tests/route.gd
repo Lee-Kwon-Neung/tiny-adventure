@@ -653,6 +653,10 @@ func run():
 			a.dress_now(tag)
 			if a.MOVE.get_size()!=Vector2(a.CW*20,a.CH*24)*a.HD: fail("movement sheet "+tag)
 			if a.BUST.get_height()!=12*a.BH or a.BUST2.get_height()!=4*a.BH: fail("speech sheet "+tag)
+			var suit=["","_s","_w"].find(tag)
+			if a.gesture_rect(1,3,11)!=[11*a.CW,(suit*8+7)*a.CH,a.CW,a.CH]: fail("gesture bounds "+tag)
+		if a.ACTING.get_size()!=Vector2(1728,4032): fail("acting sheet")
+		if a.Town.Places.SHEET.get_size()!=Vector2(3072,1728): fail("neighborhood sheet")
 		if a.Town.StreetArt.SHEET.get_size()!=Vector2(3072,1296): fail("street life sheet")
 		if a.move_rect(1,6,47)!=[19*a.CW,23*a.CH,a.CW,a.CH]: fail("last settle frame")
 		var origin_phase=a.hero.step_cycle
@@ -661,6 +665,9 @@ func run():
 		if a.hero.gait()!=0.: fail("feet moving against a wall")
 		a.hero.footstep(Vector2(19.,0.))
 		if not is_equal_approx(a.hero.gait(),.25): fail("contact phase")
+		a.hero.step_cycle=0.
+		a.hero.footstep(Vector2(16.5,0.),1)
+		if not is_equal_approx(a.hero.gait(),.25): fail("bunny foot contact")
 		a.hero.step_cycle=origin_phase
 		if a.move_rect(1,5,31)!=[11*a.CW,21*a.CH,a.CW,a.CH]: fail("last diagonal")
 		for i in 4:

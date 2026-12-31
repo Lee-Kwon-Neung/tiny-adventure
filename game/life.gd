@@ -418,7 +418,7 @@ func walk_together(dt):
 		if not buddy.data[1]: buddy.start_at=t
 		if absf(d.x)>3. and buddy.data[2]!=signf(d.x): buddy.turn_at=t
 		buddy.position+=s
-		buddy.footstep(s)
+		buddy.footstep(s,1-game.state.hero)
 		buddy.stride+=dt*11*lerpf(1.,game.pace,.6)
 		buddy.dash=game.hero.dash and absf(d.x)>absf(d.y)
 		buddy.angle_walk=int(sign(d.y)) if minf(absf(d.x),absf(d.y))>d.length()*.32 else 0

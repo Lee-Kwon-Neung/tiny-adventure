@@ -1,4 +1,6 @@
 extends "res://ink.gd"
+const Places=preload("res://places.gd")
+var glow_time=0.
 const StreetArt=preload("res://street_art.gd")
 const Climb=preload("res://climb.gd")
 
@@ -55,6 +57,10 @@ func _draw():
 	match kind:
 		"sky":
 			heaven(Rect2(-2150,-805,4300,808),local_hour,rain,15,1.)
+			if rain<.65:
+				for i in 8:
+					var x=fposmod(t*(6+i%3)+i*643,4500)-2250
+					Places.paint(self,5,2,x,-370+sin(i*31+t*.09)*84,320+sin(i*45+t*.16)*71,Color(1.,.92,.91,.5))
 		"boundary":
 			for j in 3:
 				draw_set_transform(Vector2(view_shift*(.49-.127*j),0))
@@ -64,6 +70,8 @@ func _draw():
 					ridge.append(Vector2(i*30.,y))
 				ridge.append(Vector2(2470,0))
 				draw_colored_polygon(ridge,Color(["d9c5c8","b2afbe","8799a6"][j]))
+			draw_set_transform(Vector2.ZERO)
+			Places.skyline(self)
 			draw_set_transform(Vector2(view_shift*.115,0))
 			for i in range(-19,20): cell("tower%d"%posmod(i*5+int(i/3),3),i*127+sin(i*7)*9,-58)
 			draw_set_transform(Vector2.ZERO)
@@ -123,6 +131,7 @@ func _draw():
 		"lamp":
 			oval(0,0,14,4,"3f4a3a40")
 			cell("lamp",0,0)
+			if powder>.1 or season==3: oval(0,-118,10,2+powder*3,"fdf9f5")
 		"stairs":
 			cell("stairs",0,0)
 		"myhome":
@@ -584,6 +593,10 @@ func ground2():
 		oval(0,q,12,10,"ffe08a")
 	for i in 90: oval(sin(i*31.7)*118,190+fposmod(i*53.9,480),4,2.4,["f59ab0","e8566c","fbe3e2"][i%3])
 
+	for x in [-1520,-822,-282,1380]:
+		Places.paint(self,1,3,x,718,226)
+	for i in 8: Places.paint(self,2,3,640+i*180,712,183)
+
 # 경의선숲길. 구글 지도로 확인한 대로 백범로 남쪽 골목 아래에서 백범로와 나란히 흐르고 대흥로가 가로지른다.
 func greenway():
 	for a in [-1,1]:
@@ -620,6 +633,8 @@ func greenway():
 	for i in 90:
 		var x=sin(i*23.1)*2100
 		if absf(x)>175: poly([x,730+i%29*10,x-6,728+i%29*10,x-3,724+i%29*10,x+4,725+i%29*10],["e5aa4f","f5ca47","d98a5a"][i%3])
+
+	Places.greenway(self)
 
 # 거리 쪽 외벽과 뒤로 물러난 옥상은 시차가 다르다. 이웃 건물까지의 여백만 옆벽에 쓴다.
 func architecture(j,a,h):
@@ -687,8 +702,9 @@ func shop(_title,j):
 	poly([-a,0,a,0,a+dx,low,-a+dx,low],Color(.17,.11,.27,.06+SHADE*.8).to_html())
 	oval(0,0,a,8,"59465435")
 	oval(0,0,a*.97,4,"34243a54")
+	Places.rooftops(self,j,a,h)
 	architecture(j,a,h)
-	cell("shop%d"%j,0,0)
+	if not Places.facade(self,j,w,h): cell("shop%d"%j,0,0)
 	if Cells.PANES.has(j):
 		inside(j)
 		if not lite: glass(j)
@@ -709,8 +725,7 @@ func shop(_title,j):
 		for n in 12: oval(-a+10+n*(2*a-20)/11.,-h*(.985 if j in [15,17,19,26,28,29,30,31] else .93),13,4+3*powder,"f6f4ee")
 		if season==3 and j<15:
 			for n in 12: oval(-a+16+n*(2*a-30)/11.,-h*.63+absf(sin(n*1.3))*4,3,4,["e0584c","f3d27c","86b09a"][n%3])
-	if rain>.1:
-		for i in 4: box(i*64-104,-112+fposmod(t*130+i*77+position.x,105),2,7,"a2d5e5b6")
+	Places.frontage(self,j,a,h)
 	# 이층 창 안에서 움직이는 사람 그림자
 	if (j<14 or j in [21,22,23,24,25,27,33,34]) and j not in [4,6,7,12] and dark>.2 and j%3!=1:
 		var nx=-a+48+sin(t*.7+j)*10
@@ -824,6 +839,7 @@ func icicles(j,a,h):
 
 func station(n):
 	oval(0,-1,98,8,"56465243")
+	Places.paint(self,place,1,0,-55,194)
 	cell("exit7" if place==1 else "exit6",0,0)
 	cell("pillar7" if place==1 else "pillar",104,8)
 	txt(104,-82,str(n),26,"ffe08a" if place==0 else "eaf09a")
@@ -842,7 +858,10 @@ func street_tree(x,y,h,k):
 		else: leafy(["gink","zelk"][k],x,y,h,"ffffff")
 		return
 	leafy(["gink","zelk"][k],x,y,h,"ffffff")
-	leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k])
+	if kind=="tree":
+		leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k])
+		Places.crown(self,x,y,h,k,LEAF[season][k])
+	else: leafy(["ginkleaf","zelkleaf"][k],x,y,h,LEAF[season][k])
 
 func tree():
 	oval(0,0,26,7,"50465a33")
@@ -883,6 +902,7 @@ func tree():
 func cart():
 	oval(0,0,106,11,"47394a3d")
 	oval(0,0,70,5,"3f294443")
+	Places.paint(self,2,1,-102+sin(t*1.8)*1.7,-10,256)
 	prop(1,0,0,158)
 	StreetArt.fish_press(self)
 	# 틀 위의 김과 처마 끝 전구. 손님 얼굴 위로 올라가지 않도록 수레 안쪽에서만 피운다.
@@ -920,11 +940,18 @@ func pole():
 func car(index):
 	oval(0,0,64,9,"4d385738")
 	cell("car%d"%index,0,1)
+	var bus=index in [3,6]
+	if powder>.06 or season==3:
+		var cap=[[0,-67,25],[0,-67,25],[40,-74,22],[-34,-85,59],[0,-67,25],[-2,-74,57],[-34,-85,59]][index]
+		for d in range(-4,5):
+			oval(cap[0]+d*cap[2]*.223,cap[1]+sin(d*2.),cap[2]*.175,2.+powder*3.2,"faf9f2")
 	if rain>.1:
-		for x in [-41,41]:
-			for i in 7:
-				var p=fposmod(t*2.8+i*.14,1.)
-				box(x-p*35,2-52*p*(1.-p),4,3,"b5ddea95")
+		for x in ([-61,57] if bus else [-39,36]):
+			oval(x-4,1,18,3,"bde0f482")
+			for i in 9:
+				var p=fposmod(t*2.8+i*.114,1.)
+				var top=Vector2(x-5-p*(25.+i*2),3.-(33.+i*6.)*p*(1.-p))
+				draw_line(top,top+Vector2(3.,(1.-p*2.)*4.),Color(.85,.94,1.,rain*(1.-p)),2.5,true)
 	if dark>.1:
 		draw_colored_polygon(PackedVector2Array([Vector2(62,-28),Vector2(168,-24),Vector2(172,7),Vector2(62,-18)]),Color(1,.88,.6,.15*dark))
 
